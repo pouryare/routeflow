@@ -1,4 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { cookies, headers } from "next/headers";
+import { COOKIE_NAME } from "@/lib/auth";
+import { requestHostname } from "@/lib/companyHost";
+import { getDb } from "@/lib/db";
+import { scopeForCompany, withDbScope } from "@/lib/database/scope";
+import { resolveHost } from "@/lib/repo/companyDomains";
+import { getSessionFromCookies, orgScopeId } from "@/lib/session";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import SoundSync from "@/components/SoundSync";
 import FxSync from "@/components/FxSync";
@@ -12,13 +19,28 @@ import { CONTRAST_INIT_SCRIPT } from "@/lib/contrast";
 import { ALL_FONT_VARS } from "@/app/fonts";
 import "./globals.css";
 
-/** Each page sets only its own name (see pageMetadata in lib/pageMeta.ts); the template
- *  adds the app name, so a tab reads «سفارش‌ها · RouteFlow». `default` is for a page that
- *  sets nothing, such as the redirecting front door. */
-export const metadata: Metadata = {
-  title: { template: "%s · RouteFlow", default: "RouteFlow" },
-  description: "سامانه فروش، پخش و مدیریت مسیر",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const session = await getSessionFromCookies((await cookies()).get(COOKIE_NAME)?.value);
+  const organizationId = session ? orgScopeId(session) : null;
+  let companyName: string | undefined;
+  if (organizationId != null) {
+    const company = await withDbScope(scopeForCompany(organizationId), () => getDb()
+      .prepare("SELECT name FROM organizations WHERE id = ? AND active = 1")
+      .get(organizationId)) as { name: string } | undefined;
+    companyName = company?.name.trim();
+  } else {
+    const hostname = requestHostname(await headers());
+    if (hostname) {
+      const host = await withDbScope("system", () => resolveHost(hostname));
+      if (host.kind === "company") companyName = host.name.trim();
+    }
+  }
+  const brand = companyName || "RouteFlow";
+  return {
+    title: { template: `%s · ${brand}`, default: brand },
+    description: "سامانه فروش، پخش و مدیریت مسیر",
+  };
+}
 
 /** `colorScheme: "dark light"` -- dark first, because it is the default and the order is
  *  the preference order. It tells the browser to render its own form controls, scrollbars

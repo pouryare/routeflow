@@ -530,7 +530,7 @@ export function pageMetaFor(pathname: string, view?: string): PageMeta {
 }
 
 /** The browser-tab title (and description) for a shell page. Only the page name goes here:
- *  the root layout's title template adds «· RouteFlow», so the tab reads «سفارش‌ها · RouteFlow». */
+ *  the root layout adds the current company's name or the platform brand. */
 export function pageMetadata(route: string, view?: string): Metadata {
   const m = pageMetaFor(route, view);
   return { title: m.title, description: m.overview };
