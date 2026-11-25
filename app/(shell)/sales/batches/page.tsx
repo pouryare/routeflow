@@ -6,7 +6,7 @@ import { getSessionFromCookies } from "@/lib/session";
 import BatchesPanel from "@/components/sales/BatchesPanel";
 import PageHeader from "@/components/meridian/PageHeader";
 
-import { MANAGE_ROLES } from "@/lib/roles";
+import { isOwner, MANAGE_ROLES } from "@/lib/roles";
 import { pageMetadata } from "@/lib/pageMeta";
 
 export const metadata = pageMetadata("/sales/batches");
@@ -27,7 +27,7 @@ export default async function BatchesPage() {
   return (
     <>
       <PageHeader route="/sales/batches" />
-      <BatchesPanel products={products} />
+      <BatchesPanel products={products} canManageProducts={isOwner(session.role)} />
     </>
   );
 }

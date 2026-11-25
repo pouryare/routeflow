@@ -4,6 +4,10 @@ import {
   canDecideDiscount,
   commissionBase,
   discountAmount,
+  discountApprovalTier,
+  discountEconomics,
+  normalizeDiscountEntry,
+  type DiscountPolicy,
   discountPercentOf,
   equalShares,
   routeDiscount,
@@ -12,7 +16,36 @@ import {
   validateShares,
 } from "@/lib/discounts";
 
+describe("discount approval limits", () => {
+  const lines = [{ packs_ordered: 1, packs_delivered: null, qty_per_pack: 1, kg_per_base_unit: 1,
+    unit_price_toman: 100_000, unit_cost_toman: 80_000 }];
+  const policy: DiscountPolicy = {
+    delivery: 4_000, commission: 5,
+    rep: { percent: 5, toman: 4_000, margin: 5 },
+    manager: { percent: 8, toman: 8_000, margin: 3 },
+    deputy: { percent: 12, toman: 12_000, margin: 0 },
+  };
+  it("requires all three limits and routes a manager's own deal to the deputy", () => {
+    expect(discountApprovalTier(lines, 100_000, 4_000, "phone_sales", policy)).toBe("rep");
+    expect(discountApprovalTier(lines, 100_000, 5_000, "phone_sales", policy)).toBe("manager");
+    expect(discountApprovalTier(lines, 100_000, 4_000, "group_manager", policy)).toBe("deputy");
+    expect(discountApprovalTier(lines, 100_000, 4_000, "rep_manager", policy)).toBe("owner");
+  });
+  it("escalates loss-making or uncosted orders to the CEO", () => {
+    expect(discountEconomics(lines, 88_000, policy)).toEqual({ breakEven: 88_422, contribution: -400 });
+    expect(discountApprovalTier(lines, 100_000, 12_000, "phone_sales", policy)).toBe("owner");
+    expect(discountApprovalTier([{ ...lines[0], unit_cost_toman: 0 }], 100_000, 2_000, "phone_sales", policy)).toBe("owner");
+  });
+});
+
 describe("discountAmount", () => {
+  it("prices a free pack and an agreed pack price against the server subtotal", () => {
+    expect(normalizeDiscountEntry("free_packs", 1, 1_100_000, 11)).toEqual({ kind: "amount", value: 100_000 });
+    expect(normalizeDiscountEntry("pack_price", 95_000, 1_000_000, 10)).toEqual({ kind: "amount", value: 50_000 });
+    expect(normalizeDiscountEntry("pack_amount", 5_000, 1_000_000, 10)).toEqual({ kind: "amount", value: 50_000 });
+    expect(normalizeDiscountEntry("target", 1_900_000, 2_000_000, 0)).toEqual({ kind: "amount", value: 100_000 });
+    expect(normalizeDiscountEntry("free_packs", 1, 1_100_000, 0).value).toBeNaN();
+  });
   it("takes a percent of the order, in whole toman", () => {
     expect(discountAmount("percent", 5, 1_000_000)).toBe(50_000);
     expect(discountAmount("percent", 3.33, 1_000_001)).toBe(33_300);

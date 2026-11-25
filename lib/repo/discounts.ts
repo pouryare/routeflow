@@ -10,8 +10,16 @@ import type { Db } from "@/lib/database/client";
 import { getDb } from "@/lib/db";
 import {
   canDecideDiscount,
+  DISCOUNT_REASONS,
   commissionBase,
   discountAmount,
+  discountCostReview,
+  discountEconomics,
+  normalizeDiscountEntry,
+  type DiscountEntryKind,
+  discountApprovalTier,
+  validDiscountPolicy,
+  type DiscountPolicy,
   discountPercentOf,
   isDiscountReason,
   routeDiscount,
@@ -24,16 +32,16 @@ import {
   type DiscountStatus,
   type ShareInput,
 } from "@/lib/discounts";
-import { lineTotalToman, type LineSnapshot } from "@/lib/orderMath";
+import { effectivePacks, lineTotalToman, type LineSnapshot } from "@/lib/orderMath";
 import { discountReport, type DiscountReport } from "@/lib/discountReport";
 import { refreshOrderFigures } from "./orderFigures";
-import { linesByOrder } from "./orderLines";
+import { linesByOrder, orderPricingSnapshot } from "./orderLines";
 import { advanceOrder, OrderError } from "./orders";
 
 export class DiscountError extends OrderError {}
 
 export interface DiscountRequest {
-  kind: DiscountKind;
+  kind: DiscountEntryKind;
   value: number;
   reason: string;
   note?: string | null;
@@ -42,6 +50,7 @@ export interface DiscountRequest {
 }
 
 export interface DiscountRow {
+  pricing_snapshot?: string | null;
   id: number;
   organization_id: number;
   order_id: number;
@@ -60,6 +69,7 @@ export interface DiscountRow {
 }
 
 export interface DiscountSettings {
+  policy?: DiscountPolicy | null;
   /** A discount below this percent passes without approval; 0 means every discount waits. */
   auto_pass_pct: number;
   /** How much of an approved discount comes out of commission (100 = all of it). */
@@ -68,17 +78,35 @@ export interface DiscountSettings {
 
 export async function discountSettings(organizationId: number, db: Db = getDb()): Promise<DiscountSettings> {
   const row = await db
-    .prepare("SELECT discount_auto_pass_pct, discount_commission_pct FROM organizations WHERE id = ?")
-    .get(organizationId) as { discount_auto_pass_pct: number; discount_commission_pct: number } | undefined;
-  return { auto_pass_pct: Number(row?.discount_auto_pass_pct ?? 0), commission_pct: Number(row?.discount_commission_pct ?? 100) };
+    .prepare("SELECT discount_auto_pass_pct, discount_commission_pct, discount_policy FROM organizations WHERE id = ?")
+    .get(organizationId) as { discount_auto_pass_pct: number; discount_commission_pct: number; discount_policy: unknown } | undefined;
+  return {
+    auto_pass_pct: Number(row?.discount_auto_pass_pct ?? 0),
+    commission_pct: Number(row?.discount_commission_pct ?? 100),
+    ...(validDiscountPolicy(row?.discount_policy) ? { policy: row.discount_policy } : {}),
+  };
 }
 
 export async function saveDiscountSettings(organizationId: number, s: DiscountSettings, db: Db = getDb()): Promise<void> {
   if (!(s.auto_pass_pct >= 0 && s.auto_pass_pct <= 100)) throw new DiscountError("حد تخفیف بدون تأیید باید بین ۰ و ۱۰۰ باشد");
   if (!(s.commission_pct >= 0 && s.commission_pct <= 100)) throw new DiscountError("سهم کسر از پورسانت باید بین ۰ و ۱۰۰ باشد");
   await db
-    .prepare("UPDATE organizations SET discount_auto_pass_pct = ?, discount_commission_pct = ? WHERE id = ?")
-    .run(s.auto_pass_pct, s.commission_pct, organizationId);
+    .prepare("UPDATE organizations SET discount_auto_pass_pct = ?, discount_commission_pct = ?, discount_policy = CASE WHEN ? THEN ?::jsonb ELSE discount_policy END WHERE id = ?")
+    .run(s.auto_pass_pct, s.commission_pct, s.policy !== undefined, s.policy ? JSON.stringify(s.policy) : null, organizationId);
+}
+
+function eligible(asker: Asker, decider: Decider, group: number | null, lines: LineSnapshot[], gross: number, amount: number, policy?: DiscountPolicy | null) {
+  if (asker.id === decider.id) return false;
+  if (decider.role === "owner" || decider.role === "platform_owner") return true;
+  if (!policy) return discountCostReview(lines, gross, amount) === "covered" && canDecideDiscount(asker, decider, group);
+  const tier = discountApprovalTier(lines, gross, amount, asker.role, policy);
+  if (decider.role === "rep_manager") return tier === "deputy";
+  return tier === "manager" && canDecideDiscount(asker, decider, group);
+}
+
+function requiresExceptionReason(lines: LineSnapshot[], gross: number, amount: number, policy?: DiscountPolicy | null) {
+  return discountCostReview(lines, gross, amount) !== "covered" ||
+    (!!policy && discountEconomics(lines, gross - amount, policy).contribution < 0);
 }
 
 /** What the order's lines come to before any discount, delivered quantities where there are some. */
@@ -101,9 +129,10 @@ interface OrderBrief {
   created_by: number;
 }
 
-async function orderBrief(db: Db, organizationId: number, orderId: number): Promise<OrderBrief> {
+async function orderBrief(db: Db, organizationId: number, orderId: number, lock = false): Promise<OrderBrief> {
   const order = await db
-    .prepare("SELECT id, status, group_id, customer_id, order_type, created_by FROM orders WHERE id = ? AND organization_id = ?")
+    .prepare(`SELECT id, status, group_id, customer_id, order_type, created_by FROM orders
+      WHERE id = ? AND organization_id = ? ${lock ? "FOR UPDATE" : ""}`)
     .get(orderId, organizationId) as OrderBrief | undefined;
   if (!order) throw new DiscountError("سفارش پیدا نشد");
   return order;
@@ -135,12 +164,14 @@ export async function requestDiscount(
   if (shareProblem) throw new DiscountError(shareProblem);
 
   return await db.tx(async () => {
-    const order = await orderBrief(db, organizationId, orderId);
+    const order = await orderBrief(db, organizationId, orderId, true);
     if (order.status !== "DRAFT" && order.status !== "PENDING_REVIEW") {
       throw new DiscountError("برای سفارش تأییدشده تخفیف ثبت نمی‌شود");
     }
-    const total = await grossTotal(db, orderId);
-    const problem = validateDiscount(input.kind, input.value, total);
+    const lines = (await linesByOrder(db, [orderId])).get(orderId) ?? [];
+    const total = lines.reduce((sum, line) => sum + lineTotalToman(line), 0);
+    const { kind, value } = normalizeDiscountEntry(input.kind, input.value, total, lines.length === 1 ? effectivePacks(lines[0]) : 0);
+    const problem = validateDiscount(kind, value, total);
     if (problem) throw new DiscountError(problem);
     await assertSharesInOrg(db, organizationId, input.shares);
 
@@ -149,17 +180,21 @@ export async function requestDiscount(
     await db.prepare("DELETE FROM discount_commission_shares WHERE discount_id IN (SELECT id FROM order_discounts WHERE order_id = ? AND status = 'pending')").run(orderId);
     await db.prepare("DELETE FROM order_discounts WHERE order_id = ? AND status = 'pending'").run(orderId);
 
-    const amount = discountAmount(input.kind, input.value, total);
+    const amount = discountAmount(kind, value, total);
     const settings = await discountSettings(organizationId, db);
-    const routing = routeDiscount(asker, discountPercentOf(amount, total), settings.auto_pass_pct);
+    const costReview = discountCostReview(lines, total, amount);
+    const isOwner = asker.role === "owner" || asker.role === "platform_owner";
+    const routing = costReview === "covered" || isOwner
+      ? routeDiscount(asker, discountPercentOf(amount, total), settings.auto_pass_pct)
+      : "needs_approval";
     const id = Number(
       (await db
         .prepare(
           `INSERT INTO order_discounts (organization_id, order_id, kind, value, amount_toman, reason, note,
-                                         status, requested_by, requested_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
+                                         status, requested_by, requested_at, pricing_snapshot)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)`
         )
-        .run(organizationId, orderId, input.kind, input.value, amount, input.reason, input.note ?? null, asker.id, new Date().toISOString())).lastInsertRowid
+        .run(organizationId, orderId, kind, value, amount, input.reason, input.note ?? null, asker.id, new Date().toISOString(), orderPricingSnapshot(lines))).lastInsertRowid
     );
     for (const s of input.shares) {
       await db
@@ -169,7 +204,15 @@ export async function requestDiscount(
         )
         .run(organizationId, id, orderId, s.user_id, s.ledger, s.share_pct);
     }
-    if (routing !== "needs_approval") await settle(db, organizationId, id, "approved", asker.id, null);
+    const autoApprove = settings.policy
+      ? isOwner || discountApprovalTier(lines, total, amount, asker.role, settings.policy) === "rep"
+      : routing !== "needs_approval";
+    if (autoApprove) {
+      const reason = isOwner && requiresExceptionReason(lines, total, amount, settings.policy)
+        ? input.note?.trim() || DISCOUNT_REASONS.find(({ id }) => id === input.reason)?.label || input.reason
+        : null;
+      await settle(db, organizationId, id, "approved", asker.id, reason);
+    }
     return await readDiscount(db, organizationId, id);
   });
 }
@@ -226,12 +269,29 @@ export async function decideDiscount(
   db: Db = getDb()
 ): Promise<DiscountRow> {
   const d = await db.tx(async () => {
+    const candidate = await readDiscount(db, organizationId, id);
+    const order = await orderBrief(db, organizationId, candidate.order_id, true);
     const row = await readDiscount(db, organizationId, id);
     if (row.status !== "pending") throw new DiscountError("این درخواست قبلاً تعیین‌تکلیف شده است");
-    const order = await orderBrief(db, organizationId, row.order_id);
     const asker = await db.prepare("SELECT id, role FROM users WHERE id = ?").get(row.requested_by) as Asker | undefined;
-    if (!asker || !canDecideDiscount(asker, decider, order.group_id)) {
+    const settings = await discountSettings(organizationId, db);
+    const lines = (await linesByOrder(db, [row.order_id])).get(row.order_id) ?? [];
+    const gross = lines.reduce((sum, line) => sum + lineTotalToman(line), 0);
+    const amount = discountAmount(row.kind, row.value, gross);
+    if (!asker || !eligible(asker, decider, order.group_id, lines, gross, amount, settings.policy)) {
       throw new DiscountError("شما اجازهٔ تعیین‌تکلیف این تخفیف را ندارید");
+    }
+    if (verdict === "approved") {
+      if (order.status !== "DRAFT" && order.status !== "PENDING_REVIEW") {
+        throw new DiscountError("وضعیت سفارش تغییر کرده است؛ تخفیف قابل تأیید نیست");
+      }
+      if ((row.pricing_snapshot && row.pricing_snapshot !== orderPricingSnapshot(lines)) ||
+        amount !== Number(row.amount_toman) || validateDiscount(row.kind, row.value, gross)) {
+        throw new DiscountError("مبلغ سفارش تغییر کرده است؛ درخواست تخفیف را دوباره ثبت کنید");
+      }
+      if (requiresExceptionReason(lines, gross, amount, settings.policy) && !note?.trim()) {
+        throw new DiscountError("برای تأیید این استثنا، دلیل تصمیم را وارد کنید");
+      }
     }
     await settle(db, organizationId, id, verdict, decider.id, note ?? null);
     return row;
@@ -291,6 +351,10 @@ export async function discountOfOrder(organizationId: number, orderId: number, d
 }
 
 export interface PendingDiscountCard {
+  cost_review?: ReturnType<typeof discountCostReview>;
+  break_even_toman?: number;
+  contribution_toman?: number;
+  exception_reason_required?: boolean;
   id: number;
   order_id: number;
   order_no: string;
@@ -325,9 +389,12 @@ export async function pendingForDecider(organizationId: number, decider: Decider
     kind: DiscountKind; value: number; amount_toman: number; reason: string; note: string | null;
     requested_at: string; requested_by: number; requested_by_name: string; requested_by_role: string;
   }[];
-  const mine = rows.filter((r) => canDecideDiscount({ id: r.requested_by, role: r.requested_by_role }, decider, r.group_id));
+  const settings = await discountSettings(organizationId, db);
+  const mine = rows.filter((r) => decider.role === "rep_manager"
+    ? !!settings.policy && r.requested_by !== decider.id
+    : canDecideDiscount({ id: r.requested_by, role: r.requested_by_role }, decider, r.group_id));
   if (mine.length === 0) return [];
-  const grossBy = await grossTotals(db, mine.map((r) => r.order_id));
+  const linesBy = await linesByOrder(db, mine.map((r) => r.order_id));
   const shareRows = await db
     .prepare(
       `SELECT s.discount_id, u.display_name, s.share_pct FROM discount_commission_shares s JOIN users u ON u.id = s.user_id
@@ -336,15 +403,22 @@ export async function pendingForDecider(organizationId: number, decider: Decider
     .all(...mine.map((r) => r.id)) as unknown as { discount_id: number; display_name: string; share_pct: number }[];
   const out: PendingDiscountCard[] = [];
   for (const r of mine) {
-    const gross = grossBy.get(r.order_id) ?? 0;
+    const lines = linesBy.get(r.order_id) ?? [];
+    const gross = lines.reduce((sum, line) => sum + lineTotalToman(line), 0);
     const amount = discountAmount(r.kind, r.value, gross);
+    const review = discountCostReview(lines, gross, amount);
+    if (!eligible({ id: r.requested_by, role: r.requested_by_role }, decider, r.group_id, lines, gross, amount, settings.policy)) continue;
     const shares = shareRows
       .filter((s) => s.discount_id === r.id)
       .map(({ display_name, share_pct }) => ({ display_name, share_pct }));
+    const economics = settings.policy && review !== "unknown" ? discountEconomics(lines, gross - amount, settings.policy) : null;
     out.push({
       id: r.id, order_id: r.order_id, order_no: r.order_no, customer_name: r.customer_name,
       gross_toman: gross, amount_toman: amount, percent: discountPercentOf(amount, gross), reason: r.reason, note: r.note,
-      requested_by_name: r.requested_by_name, requested_at: r.requested_at, shares,
+      requested_by_name: r.requested_by_name, requested_at: r.requested_at, shares, cost_review: review,
+      break_even_toman: economics?.breakEven,
+      contribution_toman: economics ? Math.round(economics.contribution) : undefined,
+      exception_reason_required: requiresExceptionReason(lines, gross, amount, settings.policy),
     });
   }
   return out;

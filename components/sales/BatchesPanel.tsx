@@ -41,7 +41,7 @@ const MANUAL_MOVES: BatchStatus[] = ["active", "quarantined", "recalled"];
 /** The column titles, which a phone card repeats in front of each value (lib/tableCards). */
 const HEAD = ["کالا", "کد", "انقضا", "موجودی", "وضعیت", ""];
 
-export default function BatchesPanel({ products }: { products: Product[] }) {
+export default function BatchesPanel({ products, canManageProducts = false }: { products: Product[]; canManageProducts?: boolean }) {
   const [batches, setBatches] = useState<Batch[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [traceFor, setTraceFor] = useState<number | null>(null);
@@ -136,6 +136,7 @@ export default function BatchesPanel({ products }: { products: Product[] }) {
       <form onSubmit={create} className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-surface p-4 md:grid-cols-3">
         <SmartPicker
           scope="batch-products"
+          manage={canManageProducts ? { label: "افزودن یا مدیریت کالاها", href: "/sales/products" } : undefined}
           label="کالا"
           items={products.map((p) => ({ id: String(p.id), label: p.name }))}
           value={form.product_id}

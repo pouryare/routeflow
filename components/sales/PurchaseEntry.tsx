@@ -200,6 +200,7 @@ export default function PurchaseEntry({ products, prices = [] }: { products: Pro
       <div className="grid gap-[var(--space-2)] md:grid-cols-4">
         <SmartPicker
           scope="purchase-products"
+          manage={{ label: "افزودن یا مدیریت کالاها", href: "/sales/products" }}
           label="کالا"
           items={products.map((p) => ({ id: String(p.id), label: p.name }))}
           value={pickProduct}

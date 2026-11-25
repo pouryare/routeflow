@@ -13,8 +13,69 @@
  */
 
 import { roundToman } from "./money";
+import { effectivePacks, lineCostToman, lineTotalToman, type LineSnapshot } from "./orderMath";
+
+/** Compare each line with its recorded inventory cost at the order's effective discount rate. */
+export function discountCostReview(lines: LineSnapshot[], gross: number, amount: number) {
+  const sold = lines.filter((line) => effectivePacks(line) > 0);
+  if (!sold.length || sold.some((line) => !(line.unit_cost_toman > 0))) return "unknown";
+  if (sold.some((line) => lineTotalToman(line) * (gross - amount) < lineCostToman(line) * gross)) return "below_cost";
+  return "covered";
+}
 
 export type DiscountKind = "percent" | "amount";
+const DISCOUNT_ENTRY_KINDS = ["percent", "amount", "target", "pack_price", "pack_amount", "free_packs"] as const;
+export type DiscountEntryKind = typeof DISCOUNT_ENTRY_KINDS[number];
+export const isDiscountEntryKind = (kind: unknown): kind is DiscountEntryKind =>
+  DISCOUNT_ENTRY_KINDS.some((entry) => entry === kind);
+
+export function normalizeDiscountEntry(kind: DiscountEntryKind, value: number, total: number, packs: number): { kind: DiscountKind; value: number } {
+  if (kind === "target") return { kind: "amount", value: Number.isSafeInteger(value) && value >= 0 ? total - value : NaN };
+  if (kind === "pack_price" || kind === "pack_amount" || kind === "free_packs") {
+    if (!(packs > 0 && Number.isSafeInteger(value) && value > 0) || (kind === "free_packs" && value > packs)) {
+      return { kind: "amount", value: NaN };
+    }
+    if (kind === "pack_price") return { kind: "amount", value: total - value * packs };
+    if (kind === "pack_amount") return { kind: "amount", value: value * packs };
+    return { kind: "amount", value: roundToman(total * value / packs) };
+  }
+  return { kind, value };
+}
+
+export const DISCOUNT_TIERS = ["rep", "manager", "deputy"] as const;
+export type DiscountTier = typeof DISCOUNT_TIERS[number];
+export type DiscountLimit = { percent: number; toman: number; margin: number };
+export type DiscountPolicy = Record<DiscountTier, DiscountLimit> & { delivery: number; commission: number };
+
+export function validDiscountPolicy(value: unknown): value is DiscountPolicy {
+  if (!value || typeof value !== "object") return false;
+  const p = value as DiscountPolicy;
+  const pct = (n: number) => Number.isFinite(n) && n >= 0 && n <= 100;
+  const money = (n: number) => Number.isSafeInteger(n) && n >= 0;
+  return money(p.delivery) && pct(p.commission) && p.commission < 100 &&
+    DISCOUNT_TIERS.every((tier) => {
+      const limit = p[tier];
+      return !!limit && pct(limit.percent) && money(limit.toman) && pct(limit.margin);
+    });
+}
+
+export function discountApprovalTier(lines: LineSnapshot[], gross: number, amount: number, role: string, policy: DiscountPolicy) {
+  const net = gross - amount;
+  const { contribution } = discountEconomics(lines, net, policy);
+  if (discountCostReview(lines, gross, amount) !== "covered" || net <= 0 || contribution < 0) return "owner";
+  const first = role === "rep_manager" ? 3 : role === "group_manager" ? 2 : 0;
+  return DISCOUNT_TIERS.slice(first).find((tier) => {
+    const limit = policy[tier];
+    return amount <= limit.toman && discountPercentOf(amount, gross) <= limit.percent &&
+      (contribution / net) * 100 >= limit.margin;
+  }) ?? "owner";
+}
+
+export function discountEconomics(lines: LineSnapshot[], net: number, policy: DiscountPolicy) {
+  const cost = lines.reduce((sum, line) => sum + lineCostToman(line), 0) + policy.delivery;
+  const retained = (100 - policy.commission) / 100;
+  return { breakEven: Math.ceil(cost / retained), contribution: net * retained - cost };
+}
 
 /** The ledger a share is charged in: the seller's, the driver's or the group manager's. */
 export type ShareLedger = "sales" | "driver" | "manager";
@@ -160,7 +221,7 @@ export function applyDeductions(accrued: number, deductions: number): { applied:
 }
 
 export interface DiscountBody {
-  kind: DiscountKind;
+  kind: DiscountEntryKind;
   value: number;
   reason: DiscountReason;
   note: string | null;
@@ -175,7 +236,9 @@ export function parseDiscountBody(raw: unknown): { ok: true; discount: DiscountB
   if (raw === undefined || raw === null) return { ok: true, discount: null };
   if (typeof raw !== "object") return { ok: false, error: "تخفیف نامعتبر است" };
   const r = raw as Record<string, unknown>;
-  if (r.kind !== "percent" && r.kind !== "amount") return { ok: false, error: "نوع تخفیف نامعتبر است" };
+  if (!isDiscountEntryKind(r.kind)) {
+    return { ok: false, error: "نوع تخفیف نامعتبر است" };
+  }
   const value = Number(r.value);
   if (!Number.isFinite(value)) return { ok: false, error: "مقدار تخفیف نامعتبر است" };
   if (!isDiscountReason(r.reason)) return { ok: false, error: "دلیل تخفیف را انتخاب کنید" };

@@ -17,6 +17,7 @@ import { convertOnDelivery } from "./crm/conversion";
 import { tryEmitEvent } from "./events";
 import { dueDateFor, isTermKind } from "@/lib/paymentTerms";
 import { tehranTodayIso } from "@/lib/jalali";
+import { linesByOrder, orderPricingSnapshot } from "./orderLines";
 
 /** A refusal the caller shows the user, not a bug. */
 export class OrderError extends Error {}
@@ -252,11 +253,20 @@ export async function advanceOrder(
 
     /* A discount nobody has approved yet holds the order at review: confirming would lock a price the
        company has not agreed to (lib/discounts.ts). Whoever answers the discount lets it through. */
-    if (action === "passReview") {
+    if (t.to === "CONFIRMED" || action === "plan" || action === "freeze" || action === "startRoute") {
       const waiting = await conn
         .prepare("SELECT 1 FROM order_discounts WHERE order_id = ? AND status = 'pending' LIMIT 1")
         .get(orderId);
       if (waiting) throw new OrderError("تخفیف این سفارش هنوز تأیید نشده است");
+      const approved = await conn
+        .prepare("SELECT pricing_snapshot FROM order_discounts WHERE order_id = ? AND organization_id = ? AND status = 'approved' LIMIT 1")
+        .get(orderId, organizationId) as { pricing_snapshot: string | null } | undefined;
+      if (approved?.pricing_snapshot) {
+        const lines = (await linesByOrder(conn, [orderId])).get(orderId) ?? [];
+        if (approved.pricing_snapshot !== orderPricingSnapshot(lines)) {
+          throw new OrderError("قیمت یا تعداد اقلام از زمان تأیید تخفیف تغییر کرده است؛ تخفیف باید دوباره بررسی شود");
+        }
+      }
     }
 
     if (action === "reopen") {

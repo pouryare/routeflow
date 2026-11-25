@@ -7,7 +7,8 @@ import {
   equalShares,
   validateDiscount,
   validateShares,
-  type DiscountKind,
+  normalizeDiscountEntry,
+  type DiscountEntryKind,
   type DiscountReason,
   type ShareLedger,
 } from "./discounts";
@@ -25,7 +26,7 @@ export const payerKey = (p: { user_id: number; ledger: ShareLedger }) => `${p.le
 
 export interface DiscountDraft {
   open: boolean;
-  kind: DiscountKind;
+  kind: DiscountEntryKind;
   /** The keypad's committed string; "" when empty. */
   value: string;
   reason: DiscountReason | "";
@@ -59,12 +60,20 @@ export interface DraftSummary {
 }
 
 /** What the discount comes to against an order worth `total`, and whether it can be sent. */
-export function summarize(d: DiscountDraft, total: number, payers: readonly Payer[]): DraftSummary {
-  const value = valueOf(d.value);
-  const amount = d.value === "" ? 0 : discountAmount(d.kind, value, total);
+export function summarize(d: DiscountDraft, total: number, payers: readonly Payer[], packs = 0): DraftSummary {
+  const { kind, value } = normalizeDiscountEntry(d.kind, valueOf(d.value), total, packs);
+  const amount = d.value === "" ? 0 : discountAmount(kind, value, total);
   const base = { amount, net: Math.max(0, total - amount), percent: total > 0 ? (amount / total) * 100 : 0 };
   if (d.value === "") return { ...base, problem: "مقدار تخفیف را وارد کنید" };
-  const v = validateDiscount(d.kind, value, total);
+  if ((d.kind === "pack_price" || d.kind === "pack_amount" || d.kind === "free_packs") &&
+      (packs <= 0 || !Number.isSafeInteger(valueOf(d.value)) || valueOf(d.value) <= 0 ||
+       (d.kind === "free_packs" && valueOf(d.value) > packs))) {
+    return { ...base, problem: "برای یک قلم کالا، مبلغ هر بسته یا تعداد بستهٔ رایگان را به‌صورت عدد صحیح وارد کنید" };
+  }
+  if (d.kind === "target" && (valueOf(d.value) < 0 || valueOf(d.value) >= total)) {
+    return { ...base, problem: "مبلغ توافقی باید بین صفر و مبلغ قبل از تخفیف باشد" };
+  }
+  const v = validateDiscount(kind, value, total);
   if (v) return { ...base, problem: v };
   if (d.reason === "") return { ...base, problem: "دلیل تخفیف را انتخاب کنید" };
   const sh = validateShares(shareInputs(d, payers));

@@ -214,6 +214,7 @@ export default function OrderForm({
   );
 
   const total = resolved.reduce((sum, l) => sum + l.total, 0);
+  const singleLinePacks = resolved.length === 1 ? resolved[0].packs : 0;
   const totalKg = resolved.reduce((sum, l) => sum + l.kg, 0);
 
   // The limit warns, never blocks. For months the debt figures will be behind reality,
@@ -278,8 +279,8 @@ export default function OrderForm({
       setError("جمع سفارش از حداقل کمتر است؛ دلیل را انتخاب کنید");
       return;
     }
-    if (discount.open && summarize(discount, total, payers).problem) {
-      setError(summarize(discount, total, payers).problem);
+    if (discount.open && summarize(discount, total, payers, singleLinePacks).problem) {
+      setError(summarize(discount, total, payers, singleLinePacks).problem);
       return;
     }
     const recent = theirs && theirs.for === customer.id ? theirs.recent : [];
@@ -519,6 +520,7 @@ export default function OrderForm({
         <div className="grid gap-[var(--space-2)] md:grid-cols-4">
           <SmartPicker
             scope="order-products"
+            manage={canDiscountFreely ? { label: "افزودن یا مدیریت کالاها", href: "/sales/products" } : undefined}
             label="کالا"
             items={products.map((p) => ({ id: String(p.id), label: p.sell_off ? `${p.name} · تصفیه` : p.name }))}
             pinned={pinnedProducts}
@@ -531,6 +533,7 @@ export default function OrderForm({
 
           <SmartPicker
             scope="order-packagings"
+            manage={canDiscountFreely ? { label: "افزودن بسته‌بندی یا تعیین قیمت", href: "/sales/products" } : undefined}
             label="بسته‌بندی"
             items={(product?.packagings ?? [])
               .filter((k) => k.price_toman !== null)
@@ -559,7 +562,7 @@ export default function OrderForm({
       </section>
 
       {lines.length > 0 && (
-        <DiscountSection draft={discount} onChange={setDiscount} total={total} payers={payers} needsApproval={!canDiscountFreely} />
+        <DiscountSection draft={discount} onChange={setDiscount} total={total} singleLinePacks={singleLinePacks} payers={payers} needsApproval={!canDiscountFreely} />
       )}
 
       {onboardingGaps.length > 0 && customer && (

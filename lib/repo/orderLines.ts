@@ -1,5 +1,12 @@
 import type { Db } from "@/lib/database/client";
 import type { LineSnapshot } from "@/lib/orderMath";
+import { createHash } from "node:crypto";
+
+export function orderPricingSnapshot(lines: LineSnapshot[]): string {
+  return createHash("sha256").update(JSON.stringify(lines.map((line) => [
+    line.packs_ordered, line.packs_delivered, line.unit_price_toman, line.unit_cost_toman, line.qty_per_pack,
+  ]))).digest("hex");
+}
 
 /** The money-and-weight columns of every line of the given orders, grouped by order.
  *

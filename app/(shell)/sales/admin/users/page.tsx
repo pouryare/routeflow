@@ -21,6 +21,7 @@ import AssetsCard from "@/components/admin/AssetsCard";
 import { MANAGE_ROLES, ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
 import { faJalaliDate } from "@/lib/jalali";
 import { AVATAR_PRESETS } from "@/lib/avatarPresets";
+import { ASSIGNABLE_ROLES } from "@/lib/flows/userAdd";
 
 interface UserRow {
   id: number;
@@ -196,11 +197,15 @@ const EMPTY = {
   username: "",
   password: "",
   display_name: "",
-  role: "driver" as Role,
+  role: "delivery_driver" as Role,
   group_id: "" as string,
   staff_code: "",
   phone: "",
 };
+
+/** Roles a tenant owner may grant. The platform owner is a vendor account created only
+ *  through the bootstrap script, never from a tenant-facing control. */
+const TENANT_ASSIGNABLE_ROLES = ASSIGNABLE_ROLES(ROLES);
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserRow[] | null>(null);
@@ -225,6 +230,21 @@ export default function AdminUsersPage() {
   }, []);
 
   useRunAfterMount(load);
+
+  const createGroup = {
+    label: "ساخت گروه تازه",
+    field: "نام گروه",
+    submit: async (name: string) => {
+      const res = await fetch("/api/admin/groups", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.id) throw new Error(friendlyError(data.error, "گروه ذخیره نشد؛ دوباره تلاش کنید"));
+      const id = Number(data.id);
+      setGroups((current) => [...current.filter((g) => g.id !== id), { id, name }]);
+      return String(id);
+    },
+  };
 
   async function send(url: string, method: string, payload: unknown): Promise<boolean> {
     const res = await fetch(url, {
@@ -299,6 +319,7 @@ export default function AdminUsersPage() {
           key={addFlow.key}
           open={addFlow.open}
           groups={groups}
+          createGroup={createGroup}
           onCreated={() => void load()}
           onClose={() => setAddFlow((f) => ({ ...f, open: false }))}
           onReopen={() => setAddFlow((f) => ({ ...f, open: true }))}
@@ -330,10 +351,10 @@ export default function AdminUsersPage() {
             className="mb-0"
           />
           <div className="flex flex-col gap-1 text-xs text-text-muted">نقش
-            <SmartPicker scope="admin-roles" label="نقش" items={ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))} value={form.role} onChange={(id) => setForm({ ...form, role: id as Role })} />
+            <SmartPicker scope="admin-roles" label="نقش" items={TENANT_ASSIGNABLE_ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))} value={form.role} onChange={(id) => setForm({ ...form, role: id as Role })} />
           </div>
           <div className="flex flex-col gap-1 text-xs text-text-muted">گروه
-            <SmartPicker scope="admin-groups" label="گروه" items={groups.map((g) => ({ id: String(g.id), label: g.name }))} value={form.role === "owner" ? "" : form.group_id} onChange={(id) => setForm({ ...form, group_id: id })} placeholder={form.role === "owner" ? "بدون گروه (مالک)" : "گروه را انتخاب کنید"} />
+            <SmartPicker scope="admin-groups" label="گروه" create={createGroup} items={groups.map((g) => ({ id: String(g.id), label: g.name }))} value={form.role === "owner" ? "" : form.group_id} onChange={(id) => setForm((current) => ({ ...current, group_id: id }))} placeholder={form.role === "owner" ? "بدون گروه (مالک)" : "گروه را انتخاب کنید"} />
           </div>
           <label className="flex flex-col gap-1 text-xs text-text-muted">شناسه همکار<FieldInput
             value={form.staff_code}
@@ -419,17 +440,22 @@ export default function AdminUsersPage() {
                       />
                     </td>
                     <td className="p-2">
-                      <SmartPicker
-                        scope="admin-roles"
-                        label={`نقش ${u.display_name}`}
-                        items={ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))}
-                        value={u.role}
-                        onChange={(id) => void send(`/api/admin/users/${u.id}`, "PATCH", { role: id })}
-                      />
+                      {u.role === "platform_owner" ? (
+                        <span className="text-text-muted">{ROLE_LABEL.platform_owner}</span>
+                      ) : (
+                        <SmartPicker
+                          scope="admin-roles"
+                          label={`نقش ${u.display_name}`}
+                          items={TENANT_ASSIGNABLE_ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))}
+                          value={u.role}
+                          onChange={(id) => void send(`/api/admin/users/${u.id}`, "PATCH", { role: id })}
+                        />
+                      )}
                     </td>
                     <td className="p-2">
                       <SmartPicker
                         scope="admin-groups"
+                        create={createGroup}
                         label={`گروه ${u.display_name}`}
                         items={groups.map((g) => ({ id: String(g.id), label: g.name }))}
                         value={u.group_id === null ? "" : String(u.group_id)}

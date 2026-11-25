@@ -75,7 +75,8 @@ export default function PurchaseOrderForm({ suppliers, products }: { suppliers: 
               ))}
             </ul>
           ) : null}
-          <SmartPicker scope="po-products" label="کالا" items={products} value={product} onChange={setProduct} placeholder="کالا" />
+          <SmartPicker scope="po-products" label="کالا" items={products} value={product} onChange={setProduct} placeholder="کالا"
+            manage={{ label: "افزودن یا مدیریت کالاها", href: "/sales/products" }} />
           <KeypadField label="تعداد" value={qty} onChange={setQty} unit="عدد" />
           <KeypadField label="قیمت یکی (اختیاری)" value={cost} onChange={setCost} unit="تومان" />
           <button type="button" disabled={!product || q <= 0} onClick={addLine} className="inline-flex min-h-[44px] items-center gap-[var(--space-2)] self-start rounded-[var(--radius-md)] border border-[var(--border)] px-[var(--space-3)] text-[length:var(--text-sm)]">

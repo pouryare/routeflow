@@ -102,6 +102,9 @@ export default async function SalesTodayPage() {
       {/* A7: owner only, the same people the accounting pages these tiles open let in. */}
       {isOwner(session.role) && <MoneyTiles t={await moneyTilesFor(session.organizationId)} />}
 
+      {session.role === "rep_manager" && <DiscountDeckEntry
+        approvals={await pendingForDecider(session.organizationId, { id: session.user.id, role: session.role, group_id: session.groupId })}
+      />}
       {MANAGE_ROLES.includes(session.role) && (
         <div className="mb-3 flex flex-wrap gap-2">
           <CreditDeckEntry approvals={await pendingForDeck(session.organizationId, await approvalScopeFor(session))} />

@@ -48,11 +48,12 @@ beforeAll(async () => {
     (await db.prepare("INSERT INTO customers (customer_code, business_name, group_id, synced_at, organization_id) VALUES ('C1', 'رستوران', ?, ?, 1)").run(ctx.group, now)).lastInsertRowid
   );
   ctx.product = await createProduct(db, { name: "کره", kg_per_base_unit: 0.25, organization_id: 1 });
+  await db.prepare("UPDATE products SET avg_cost_toman = 1000 WHERE id = ?").run(ctx.product);
   ctx.packaging = await createPackaging(db, { product_id: ctx.product, name: "جعبه", qty_per_pack: 100 });
   await setPrice(db, { product_id: ctx.product, price_toman: 10_000, valid_from: "2026-01-01" });
 });
 
-const seller = () => ({ id: ctx.seller, role: "phone_sales" });
+const seller = () => ({ id: ctx.seller, role: "phone_sales" as const });
 const draft = async () =>
   (await createOrder(getDb(), {
     customer_id: ctx.customer,
@@ -63,7 +64,7 @@ const draft = async () =>
     lines: [{ product_id: ctx.product, packaging_id: ctx.packaging, packs: 2 }],
   })).id;
 const gmDecider = () => ({ id: ctx.gm, role: "group_manager", group_id: ctx.group });
-const ownerDecider = () => ({ id: ctx.owner, role: "owner", group_id: null });
+const ownerDecider = () => ({ id: ctx.owner, role: "owner" as const, group_id: null });
 const pct = (value: number, shares: { user_id: number; ledger: "sales" | "driver" | "manager"; share_pct: number }[] = []) => ({
   kind: "percent" as const, value, reason: "competitor", shares,
 });
@@ -96,6 +97,31 @@ describe("requestDiscount", () => {
     expect(small.status).toBe("approved");
     expect(big.status).toBe("pending");
     await saveDiscountSettings(1, { auto_pass_pct: 0, commission_pct: 100 });
+  });
+
+  it("enforces the deputy's limits and records a CEO exception reason", async () => {
+    const db = getDb();
+    const deputyId = Number((await db.prepare(
+      "INSERT INTO users (username, password_hash, display_name, role, group_id, organization_id, active, created_at) VALUES ('deputy', 'x', 'Deputy', 'rep_manager', ?, 1, 1, ?)"
+    ).run(ctx.otherGroup, new Date().toISOString())).lastInsertRowid);
+    const deputy = { id: deputyId, role: "rep_manager", group_id: ctx.otherGroup };
+    await saveDiscountSettings(1, { auto_pass_pct: 0, commission_pct: 100, policy: {
+      delivery: 0, commission: 0,
+      rep: { percent: 0, toman: 0, margin: 0 },
+      manager: { percent: 5, toman: 1000, margin: 0 },
+      deputy: { percent: 20, toman: 4000, margin: 0 },
+    } });
+    try {
+      const escalated = await requestDiscount(1, await draft(), seller(), pct(10));
+      await expect(decideDiscount(1, escalated.id, "approved", gmDecider())).rejects.toBeInstanceOf(DiscountError);
+      await expect(decideDiscount(1, escalated.id, "approved", deputy)).resolves.toMatchObject({ status: "approved" });
+
+      const loss = await requestDiscount(1, await draft(), seller(), pct(100));
+      await expect(decideDiscount(1, loss.id, "approved", ownerDecider())).rejects.toBeInstanceOf(DiscountError);
+      await expect(decideDiscount(1, loss.id, "approved", ownerDecider(), "Clear expiring stock")).resolves.toMatchObject({ status: "approved", decision_note: "Clear expiring stock" });
+    } finally {
+      await saveDiscountSettings(1, { auto_pass_pct: 0, commission_pct: 100, policy: null });
+    }
   });
 
   it("refuses a bad amount, a missing reason, shares that do not total 100 and strangers", async () => {
@@ -194,6 +220,15 @@ describe("the order waits for its discount", () => {
     await expect(advanceOrder(1, id, "passReview", { id: ctx.owner, role: "owner" })).rejects.toThrow(/تخفیف/);
     await decideDiscount(1, d.id, "approved", ownerDecider());
     expect(await advanceOrder(1, id, "passReview", { id: ctx.owner, role: "owner" })).toBe("CONFIRMED");
+  });
+
+  it("blocks confirmation if pricing changes after approval", async () => {
+    const id = await draft();
+    const discount = await requestDiscount(1, id, seller(), { ...pct(10), kind: "amount", value: 1000 });
+    await submitOrder(1, id, seller());
+    await decideDiscount(1, discount.id, "approved", ownerDecider());
+    await getDb().prepare("UPDATE order_lines SET packs_ordered = packs_ordered + 1 WHERE order_id = ?").run(id);
+    await expect(advanceOrder(1, id, "passReview", ownerDecider())).rejects.toThrow(/تغییر کرده/);
   });
 
   it("what the customer owes is net of the discount once delivered", async () => {

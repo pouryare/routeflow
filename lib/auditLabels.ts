@@ -60,6 +60,7 @@ const COLUMNS: Record<string, string> = {
   valid_from: "از تاریخ",
   name: "نام",
   discount_auto_pass_pct: "تخفیف بدون تأیید (٪)",
+  discount_policy: "سقف‌ها و هزینه‌های تخفیف",
   discount_commission_pct: "سهم تخفیف از پورسانت (٪)",
   step_up_required: "کد دومرحله‌ای برای کارهای حساس",
   task_push_minutes: "یادآوری کار (دقیقه پیش از موعد)",

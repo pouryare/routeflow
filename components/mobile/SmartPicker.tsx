@@ -6,6 +6,7 @@ import { Icon } from "@/components/meridian/Icon";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import { AnswerButton, AnswerList, AnswerSearch, SkipButton } from "@/components/tapflow/Answer";
 import { getRecentsUser } from "@/lib/recentsUser";
+import { matchesQuery } from "@/lib/persian";
 import { loadHistory, rank, record, saveHistory, usual, type History } from "@/lib/recents";
 
 /** Clock read kept out of render: only called from the tap handler. */
@@ -27,6 +28,8 @@ export default function SmartPicker({
   placeholder,
   clearLabel,
   pinned,
+  create,
+  manage,
 }: {
   scope: string;
   /** What is being chosen, as a word -- the sheet's title and the field's accessible name. */
@@ -41,13 +44,16 @@ export default function SmartPicker({
   /** Ids the screen knows belong first (F62: this customer's usual products), shown above
    *  this person's own «پرکاربردها» under their own heading. Nothing is hidden by it. */
   pinned?: { label: string; ids: string[] };
+  create?: PickerCreateAction;
+  manage?: { label: string; href: string };
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [history, setHistory] = useState<History>({});
 
   const chosen = items.find((i) => i.id === value);
-  const ranked = useMemo(() => rank(items, history, q, 0, 8), [items, history, q]);
+  const ordered = scope === "admin-roles";
+  const ranked = useMemo(() => ordered ? items.filter((item) => matchesQuery(item.label, q)) : rank(items, history, q, 0, 8), [ordered, items, history, q]);
   const more = useMemo(() => items.filter((i) => rank([i], history, q, 0, 1).length > 0).length - ranked.length, [items, history, q, ranked]);
   const first = useMemo(
     () => (q || !pinned ? [] : pinned.ids.map((id) => items.find((i) => i.id === id)).filter((i): i is (typeof items)[number] => !!i)),
@@ -59,14 +65,14 @@ export default function SmartPicker({
   );
 
   const show = () => {
-    setHistory(loadHistory(getRecentsUser(), scope));
+    setHistory(ordered ? {} : loadHistory(getRecentsUser(), scope));
     setQ("");
     setOpen(true);
   };
   const pick = (id: string) => {
     const next = record(history, id, stamp());
     setHistory(next);
-    saveHistory(getRecentsUser(), scope, next);
+    if (!ordered) saveHistory(getRecentsUser(), scope, next);
     onChange(id);
     setOpen(false);
   };
@@ -79,12 +85,12 @@ export default function SmartPicker({
       </button>
       <BottomSheet open={open} title={label} onClose={() => setOpen(false)} closeLabel="بستن فهرست">
         <div className="smartpicker">
-          <HelpRow>
+          {!ordered && <HelpRow>
             <HelpHint title={`انتخاب ${label}`} label={`راهنمای انتخاب ${label}`}>
               <p className="mhelp__what">موردهایی که بیشتر انتخاب کرده‌اید بالای فهرست می‌آیند و با یک لمس انتخاب می‌شوند.</p>
               <p className="mhelp__how">برای پیدا کردن بقیه، نام را در کادر جستجو بنویسید.</p>
             </HelpHint>
-          </HelpRow>
+          </HelpRow>}
           {first.length > 0 && pinned && (
             <>
               <div className="tf-group">{pinned.label}</div>
@@ -111,6 +117,8 @@ export default function SmartPicker({
           )}
           <AnswerSearch value={q} onChange={setQ} label={`جستجوی ${label}`} autoFocus={frequent.length === 0 && first.length === 0} />
           <AnswerList label={`فهرست ${label}`} items={ranked} selected={value} onPick={pick} />
+          {create && open && <PickerCreate create={create} initial={q} onCreated={pick} />}
+          {manage && <a className="block min-h-11 py-2 text-accent" href={manage.href}>{manage.label}</a>}
           {more > 0 && <p className="tf-note">برای دیدن بقیه نام را جستجو کنید</p>}
           {clearLabel && value !== "" && (
             <SkipButton
@@ -126,5 +134,39 @@ export default function SmartPicker({
         </div>
       </BottomSheet>
     </>
+  );
+}
+
+export type PickerCreateAction = { label: string; field: string; submit: (name: string) => Promise<string> };
+
+export function PickerCreate({ create, initial = "", onCreated }: { create: PickerCreateAction; initial?: string; onCreated: (id: string, name: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  return draft === null ? (
+    <AnswerButton icon="plus" onPress={() => setDraft(initial.trim())}>{create.label}</AnswerButton>
+  ) : (
+    <div className="flex flex-col gap-2">
+      <label>{create.field}
+        <input className="block w-full rounded border border-border bg-surface p-2" value={draft} maxLength={60}
+          onChange={(event) => setDraft(event.target.value)} disabled={saving} />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <AnswerButton icon="plus" isDisabled={saving || !draft.trim()} onPress={async () => {
+        setSaving(true);
+        setError("");
+        try {
+          const name = draft.trim();
+          const id = await create.submit(name);
+          setDraft(null);
+          onCreated(id, name);
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "ذخیره نشد؛ دوباره تلاش کنید");
+        } finally {
+          setSaving(false);
+        }
+      }}>{saving ? "در حال ذخیره…" : create.label}</AnswerButton>
+      <SkipButton onPress={() => { setDraft(null); setError(""); }} isDisabled={saving}>انصراف</SkipButton>
+    </div>
   );
 }

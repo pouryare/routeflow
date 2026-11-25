@@ -10,6 +10,8 @@ import { EMPTY_CONTEXT, type FlowContext } from "@/lib/crm/flows/types";
 import { generatePassword, generateUsername } from "@/lib/credentials";
 import { ROLES } from "@/lib/roles";
 import { credentialsMessage, userAddChips, userAddFlow, userAddRequest } from "@/lib/flows/userAdd";
+import { PickerCreate, type PickerCreateAction } from "@/components/mobile/SmartPicker";
+import { answerStep } from "@/lib/crm/flows/machine";
 
 const FAILURE = "حساب ساخته نشد. اینترنت را بررسی کنید و دوباره تلاش کنید.";
 const flow = userAddFlow(ROLES);
@@ -24,12 +26,14 @@ export default function UserAddFlow({
   onClose,
   onReopen,
   onCreated,
+  createGroup,
 }: {
   open: boolean;
   groups: { id: number; name: string }[];
   onClose: () => void;
   onReopen?: () => void;
   onCreated: () => void;
+  createGroup: PickerCreateAction;
 }) {
   const toast = useToast();
   const [creds] = useState(() => ({ username: generateUsername(), password: generatePassword() }));
@@ -91,6 +95,10 @@ export default function UserAddFlow({
       onState={setState}
       onSaved={onSaved}
       onClose={onClose}
+      renderAfterStep={(step) => step.id === "group" && <PickerCreate create={createGroup} onCreated={(id, name) => {
+        const updated = { ...ctx, lists: { ...ctx.lists, group: [...(ctx.lists?.group ?? []), { id: Number(id), label: name }] } };
+        setState(answerStep(flow, updated, state, `g${id}`));
+      }} />}
       done={
         <FlowDone
           key={state.answers.length}

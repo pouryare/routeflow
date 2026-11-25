@@ -37,6 +37,7 @@ export interface TapFlowProps {
   onClose: () => void;
   /** Renders the basics / link / pin / hours steps; each calls submit(optionId, value). */
   renderCustom?: (api: CustomStepApi) => ReactNode;
+  renderAfterStep?: (step: ResolvedStep) => ReactNode;
   /** Shown in place of the question once the flow has saved. */
   done?: ReactNode;
   /** Known working hours: time answers show the moved time when it changes. */
@@ -90,6 +91,7 @@ export default function TapFlow(p: TapFlowProps) {
               {CUSTOM.has(view.kind)
                 ? p.renderCustom?.({ step: view, state: p.state, submit })
                 : <StepBody flow={p.config.id} key={`${view.id}-${p.state.answers.length}`} view={view} submit={submit} hours={p.hours} onNavigate={navigate} navigateUrl={p.navigateUrl} vars={p.ctx.vars} items={p.ctx.items ?? []} suggest={p.suggest} />}
+              {p.renderAfterStep?.(view)}
               {view && (view.skipable || view.timeStep) ? (
                   <Button variant="ghost" className="flow-drawer__skip" onPress={() => submit(SKIP)}>
                     <Icon name="arrow-left" size="md" />

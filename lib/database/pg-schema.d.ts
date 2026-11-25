@@ -1280,6 +1280,7 @@ export interface OrderDiscounts {
   note: string | null;
   order_id: number;
   organization_id: number;
+  pricing_snapshot: string | null;
   reason: string;
   requested_at: string;
   requested_by: number;
@@ -1424,6 +1425,7 @@ export interface Organizations {
   delivery_note_footer: string | null;
   discount_auto_pass_pct: Generated<number>;
   discount_commission_pct: Generated<number>;
+  discount_policy: Json | null;
   due_reminder_days: string | null;
   duplicate_order_hours: Generated<number>;
   effects: Generated<string>;

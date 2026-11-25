@@ -116,7 +116,11 @@ export function AnswerList({
       className="tf-list"
       selectionMode="single"
       selectedKeys={selected ? [selected] : []}
-      onAction={(k) => onPick(String(k))}
+      onSelectionChange={(keys) => {
+        if (keys === "all") return;
+        const key = keys.values().next().value;
+        if (key !== undefined) onPick(String(key));
+      }}
       renderEmptyState={() => <p className="tf-note">{empty}</p>}
     >
       {items.map((i) => (

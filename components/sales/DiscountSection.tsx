@@ -5,7 +5,7 @@ import { ChipGroup } from "@/components/mobile/ChipGroup";
 import KeypadField from "@/components/mobile/KeypadField";
 import AmountSlider from "@/components/mobile/AmountSlider";
 import { faNum, faToman } from "@/lib/format";
-import { DISCOUNT_REASONS, type DiscountKind, type DiscountReason } from "@/lib/discounts";
+import { DISCOUNT_REASONS, isDiscountEntryKind, type DiscountReason } from "@/lib/discounts";
 import {
   LEDGER_LABEL,
   emptyDraft,
@@ -26,6 +26,7 @@ export default function DiscountSection({
   draft,
   onChange,
   total,
+  singleLinePacks,
   payers,
   needsApproval,
 }: {
@@ -33,6 +34,7 @@ export default function DiscountSection({
   onChange: (d: DiscountDraft) => void;
   /** What the order's lines come to before the discount. */
   total: number;
+  singleLinePacks: number;
   payers: Payer[];
   /** False for the owner, whose own discount applies at once. */
   needsApproval: boolean;
@@ -52,7 +54,16 @@ export default function DiscountSection({
     );
   }
 
-  const s = summarize(draft, total, payers);
+  const s = summarize(draft, total, payers, singleLinePacks);
+  const examples = {
+    percent: "مثال: ۵٪ از سفارش ۲٬۰۰۰٬۰۰۰ تومانی، یعنی ۱۰۰٬۰۰۰ تومان تخفیف.",
+    amount: "مثال: ۱۰۰٬۰۰۰ تومان را یک بار از مبلغ کل سفارش کم می‌کنیم.",
+    target: "مثال: برای سفارش ۲٬۰۰۰٬۰۰۰ تومانی که روی ۱٬۹۰۰٬۰۰۰ توافق شده، مبلغ توافقی را وارد کنید.",
+    pack_price: "مثال: برای توافق روی هر بسته ۹۵٬۰۰۰ تومان، عدد ۹۵٬۰۰۰ را وارد کنید.",
+    pack_amount: "مثال: ۵٬۰۰۰ تومان تخفیف برای هر بسته در سفارش ۱۰ بسته‌ای، یعنی ۵۰٬۰۰۰ تومان تخفیف کل.",
+    free_packs: "مثال: برای خرید ۱۰ بسته و هدیهٔ ۱ بسته، ۱۱ بسته در سفارش بگذارید و اینجا عدد ۱ را وارد کنید.",
+  };
+  const valueLabels = { percent: "درصد تخفیف", amount: "مبلغ تخفیف", target: "مبلغ نهایی توافق‌شده", pack_price: "قیمت توافقی هر بسته", pack_amount: "مبلغ تخفیف هر بسته", free_packs: "تعداد بستهٔ رایگان" };
   const picked = new Set(draft.payers.map((p) => p.key));
   const sharesShown = draft.payers.length > 1;
 
@@ -76,16 +87,23 @@ export default function DiscountSection({
           label: "نوع تخفیف",
           mode: "single",
           neutral: "none",
-          options: [{ id: "percent", label: "درصد" }, { id: "amount", label: "مبلغ" }],
+          options: [{ id: "percent", label: "درصد" }, { id: "amount", label: "مبلغ ثابت سفارش" }, { id: "target", label: "مبلغ توافقی سفارش" },
+            ...(singleLinePacks ? [{ id: "pack_price", label: "قیمت هر بسته" }, { id: "pack_amount", label: "تخفیف ثابت هر بسته" }, { id: "free_packs", label: "بستهٔ رایگان" }] : [])],
           value: draft.kind,
-          onChange: (v) => onChange({ ...draft, kind: (v === "amount" ? "amount" : "percent") as DiscountKind, value: "" }),
+          onChange: (v) => onChange({ ...draft, kind: isDiscountEntryKind(v) ? v : "percent", value: "" }),
         }}
       />
+      <p className="text-sm text-[var(--muted)]">
+        {examples[draft.kind]}
+      </p>
+      <p className="text-sm text-[var(--muted)]">
+        اگر بهای کالا نامشخص باشد یا قیمت پس از تخفیف بهای یکی از کالاها را پوشش ندهد، تأیید مدیرعامل لازم است.
+      </p>
       <KeypadField
-        label={draft.kind === "percent" ? "درصد تخفیف" : "مبلغ تخفیف"}
+        label={valueLabels[draft.kind]}
         value={draft.value}
         onChange={(v) => onChange({ ...draft, value: v })}
-        unit={draft.kind === "percent" ? "٪" : "تومان"}
+        unit={draft.kind === "percent" ? "٪" : draft.kind === "free_packs" ? "بسته" : "تومان"}
         decimal={draft.kind === "percent"}
       />
       {/* A quick coarse pick in 5 % notches up to 30 %; anything finer or higher is typed on the keypad above. */}
@@ -157,8 +175,8 @@ export default function DiscountSection({
         )}
         <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
           {needsApproval
-            ? "سفارش تا تأیید مدیر یا مالک تأیید نهایی نمی‌شود."
-            : "تخفیف شما به‌عنوان مالک بلافاصله اعمال می‌شود."}
+            ? "اگر تخفیف از سقف شما بیشتر باشد، سفارش تا تأیید مسئول مربوط منتظر می‌ماند."
+            : "تخفیف شما به‌عنوان مدیرعامل با ثبت دلیل اعمال می‌شود."}
         </span>
       </div>
     </section>

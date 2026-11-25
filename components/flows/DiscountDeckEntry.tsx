@@ -18,6 +18,7 @@ export default function DiscountDeckEntry({ approvals }: { approvals: PendingDis
   const router = useRouter();
   const undoable = useUndoableAction();
   const [deck, setDeck] = useState({ key: 0, open: false });
+  const [reasons, setReasons] = useState<Record<number, string>>({});
   if (approvals.length === 0) return null;
 
   const decide = (a: PendingDiscountCard, verdict: string) =>
@@ -27,7 +28,7 @@ export default function DiscountDeckEntry({ approvals }: { approvals: PendingDis
         const res = await fetch(`/api/sales/discounts/${a.id}/decide`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(discountRequest(verdict)),
+          body: JSON.stringify({ ...discountRequest(verdict), note: reasons[a.id] }),
         });
         return res.ok ? { ok: true } : { ok: false, error: ((await res.json().catch(() => null)) as { error?: string } | null)?.error };
       },
@@ -58,6 +59,15 @@ export default function DiscountDeckEntry({ approvals }: { approvals: PendingDis
           render={(a) => (
             <>
               <strong>{a.customer_name}</strong>
+              {a.cost_review === "unknown" && <p>بهای یک یا چند کالا ثبت نشده است؛ پیش از تأیید، هزینه را بررسی کنید.</p>}
+              {a.cost_review === "below_cost" && <p>قیمت پس از تخفیف، بهای ثبت‌شدهٔ دست‌کم یک کالا را پوشش نمی‌دهد.</p>}
+              {a.break_even_toman !== undefined && <p>نقطهٔ سربه‌سر سفارش {faToman(a.break_even_toman)} · سود پس از هزینه {faToman(a.contribution_toman ?? 0)}</p>}
+              {a.exception_reason_required && <label className="block">
+                برای تأیید این استثنا، دلیل را ثبت کنید.
+                <input className="block w-full border border-border" maxLength={300} value={reasons[a.id] ?? ""}
+                  placeholder="مثال: فروش موجودی نزدیک به انقضا"
+                  onChange={(e) => setReasons({ ...reasons, [a.id]: e.target.value })} />
+              </label>}
               <span>سفارش {a.order_no} · از {a.requested_by_name}</span>
               <span>{faToman(a.amount_toman)} تخفیف ({faNum(Math.round(a.percent * 10) / 10)}٪ از {faToman(a.gross_toman)})</span>
               <span>دلیل: {reasonLabel(a.reason)}{a.note ? ` · ${a.note}` : ""}</span>
