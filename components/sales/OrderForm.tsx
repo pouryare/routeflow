@@ -326,6 +326,8 @@ export default function OrderForm({
       if (json.first_today) void celebrate();
       void flyTo("/sales/orders"); // the new order flies into its tab (owner, 2026-11-05)
       router.push(`/sales/orders/${json.id}`);
+    } catch {
+      setError("نتیجهٔ ثبت سفارش مشخص نیست. پیش از تلاش دوباره، فهرست سفارش‌ها را بررسی کنید.");
     } finally {
       setBusy(false);
     }
