@@ -10,6 +10,7 @@ process.env.SESSION_SECRET = "test-secret";
 const { getDb } = await import("@/lib/db");
 const { digestBody } = await import("@/lib/morningDigest");
 const { queueMorningDigests } = await import("@/lib/repo/morningDigest");
+const { listNotificationGroups, unreadGroupCount, markGroupsRead, markGroupsUnread } = await import("@/lib/repo/notifications");
 
 afterAll(() => fs.rmSync(path.dirname(dbPath), { recursive: true, force: true }));
 
@@ -56,7 +57,20 @@ describe("queueMorningDigests", () => {
     expect(rows[0].title_fa).toBe("خلاصهٔ صبح");
     expect(rows[0].body_fa).toContain("سفارش‌های بی‌مسیر: ۱");
     // The next day is a new digest.
-    expect(await queueMorningDigests(1, "2026-10-21T04:00:00Z")).toBe(1);
+    const concurrent = await Promise.all([
+      queueMorningDigests(1, "2026-10-21T04:00:00Z"),
+      queueMorningDigests(1, "2026-10-21T04:00:00Z"),
+    ]);
+    expect(concurrent.sort()).toEqual([0, 1]);
+    const groups = await listNotificationGroups(1, owner);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ group_key: "owner.digest", count: 1, unread_count: 1, href: "/sales/today" });
+    expect(groups[0].latest_at).toBe("2026-10-21T04:00:00Z");
+    expect(await unreadGroupCount(1, owner)).toBe(1);
+    await markGroupsRead(1, owner, [groups[0].group_key]);
+    expect(await unreadGroupCount(1, owner)).toBe(0);
+    await markGroupsUnread(1, owner, [groups[0].group_key]);
+    expect(await unreadGroupCount(1, owner)).toBe(1);
     // The catalogue carries the type, so the owner can turn it off in notification settings.
     const t = await db.prepare("SELECT default_push, default_telegram FROM notification_types WHERE code = 'owner.digest' AND organization_id IS NULL").get() as { default_push: number; default_telegram: number };
     expect(t).toEqual({ default_push: 1, default_telegram: 1 });

@@ -41,14 +41,19 @@ export async function queueMorningDigests(organizationId: number, asOfIso: strin
           AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = users.id AND n.group_key = ?)`
     )
     .all(organizationId, ...OWNER_ROLES, groupKey) as unknown as UserRow[];
-  const insert = db.prepare(
-    `INSERT INTO notifications (organization_id, user_id, type_code, title_fa, body_fa, group_key, priority, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 'NORMAL', ?)`
-  );
+  let queued = 0;
   for (const user of owners) {
     const session = ownerSession({ ...user, organization_id: organizationId });
     const body = digestBody((await todayFor(session)).panels, await weekLine(session, asOf));
-    await insert.run(organizationId, user.id, TYPE, DIGEST_TITLE, body, groupKey, asOfIso);
+    queued += await db.tx(async () => {
+      await db.prepare("SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))").get(`morning-digest:${user.id}`, groupKey);
+      const result = await db.prepare(
+        `INSERT INTO notifications (organization_id, user_id, type_code, title_fa, body_fa, group_key, priority, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, 'NORMAL', ?
+         WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE organization_id = ? AND user_id = ? AND group_key = ?)`
+      ).run(organizationId, user.id, TYPE, DIGEST_TITLE, body, groupKey, asOfIso, organizationId, user.id, groupKey);
+      return Number(result.changes);
+    });
   }
-  return owners.length;
+  return queued;
 }

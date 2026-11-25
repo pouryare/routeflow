@@ -11,9 +11,13 @@ import { useRunAfterMount } from "@/lib/useRunAfterMount";
 import { Icon } from "@/components/meridian/Icon";
 import { useCallback, useState } from "react";
 import { faNum } from "@/lib/format";
+import { faJalaliDateTime } from "@/lib/jalali";
 import SwipeRow from "@/components/mobile/SwipeRow";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 interface Item {
+  href: string | null;
   id: number;
   title_fa: string;
   body_fa: string | null;
@@ -21,6 +25,7 @@ interface Item {
   read_at: string | null;
 }
 interface FeedGroup {
+  href: string | null;
   group_key: string;
   latest_at: string;
   count: number;
@@ -33,7 +38,8 @@ interface FeedGroup {
   items: Item[];
 }
 
-export default function NotificationCenter({ onUnread }: { onUnread: (n: number) => void }) {
+export default function NotificationCenter({ onUnread, onNavigate }: { onUnread: (n: number) => void; onNavigate?: () => void }) {
+  const router = useRouter();
   const [groups, setGroups] = useState<FeedGroup[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -110,7 +116,14 @@ export default function NotificationCenter({ onUnread }: { onUnread: (n: number)
             <Button
               variant="ghost"
               className="notifrow"
+              aria-expanded={g.count === 1 && g.href ? undefined : open === g.group_key}
               onPress={() => {
+                if (g.count === 1 && g.href) {
+                  if (g.unread_count) void markGroup(g.group_key);
+                  onNavigate?.();
+                  router.push(g.href);
+                  return;
+                }
                 setOpen(open === g.group_key ? null : g.group_key);
                 if (g.unread_count) void markGroup(g.group_key);
               }}
@@ -140,14 +153,27 @@ export default function NotificationCenter({ onUnread }: { onUnread: (n: number)
                 تماس با راننده
               </a>
             )}
-            {open === g.group_key && g.count > 1 && (
+            {open === g.group_key && (
               <ul className="m-0 list-none bg-[var(--surface-raised)] p-0">
                 {g.items.map((it) => (
                   <li
                     key={it.id}
                     className="px-[var(--space-5)] py-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]"
                   >
-                    {it.body_fa ?? it.title_fa}
+                    {it.href ? (
+                      <Link className="block min-h-11 whitespace-pre-wrap py-2 text-accent" href={it.href} onClick={onNavigate}>
+                        {it.body_fa ?? it.title_fa}
+                      </Link>
+                    ) : g.count > 1 ? (
+                      <details>
+                        <summary className="min-h-11 cursor-pointer py-2">
+                          {it.title_fa} · <time dateTime={it.created_at}>{faJalaliDateTime(it.created_at)}</time>
+                        </summary>
+                        <p className="whitespace-pre-wrap pb-2">{it.body_fa ?? it.title_fa}</p>
+                      </details>
+                    ) : (
+                      <p className="whitespace-pre-wrap py-2">{it.body_fa ?? it.title_fa}</p>
+                    )}
                   </li>
                 ))}
               </ul>

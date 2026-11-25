@@ -396,6 +396,7 @@ export async function fanOutNotifications(
 }
 
 export interface FeedGroup {
+  href: string | null;
   group_key: string;
   latest_at: string;
   count: number;
@@ -405,8 +406,25 @@ export interface FeedGroup {
   entity_type: string | null;
   entity_id: number | null;
   priority: string;
-  items: { id: number; title_fa: string; body_fa: string | null; created_at: string; read_at: string | null }[];
+  items: { id: number; title_fa: string; body_fa: string | null; created_at: string; read_at: string | null; href: string | null }[];
 }
+
+function notificationHref(row: { type_code: string; entity_type: string | null; entity_id: number | null }): string | null {
+  if (row.type_code === "owner.digest") return "/sales/today";
+  const id = Number(row.entity_id);
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  switch (row.entity_type) {
+    case "order": return `/sales/orders/${id}`;
+    case "customer": return `/crm/${id}`;
+    case "cheque": return "/sales/cheques";
+    case "task": return "/sales/pocket";
+    case "payment": return "/sales/payments";
+    default: return null;
+  }
+}
+
+const DIGEST_FEED_KEY = "owner.digest";
+const FEED_KEY_SQL = "CASE WHEN type_code = 'owner.digest' THEN 'owner.digest' ELSE group_key END";
 
 export async function listNotificationGroups(
   organizationId: number,
@@ -415,7 +433,8 @@ export async function listNotificationGroups(
 ): Promise<FeedGroup[]> {
   const rows = await getDb()
     .prepare(
-      `SELECT id, type_code, title_fa, body_fa, entity_type, entity_id, group_key, priority, created_at, read_at
+      `SELECT id, type_code, title_fa, body_fa, entity_type, entity_id, group_key, priority, created_at, read_at,
+              BOOL_OR(read_at IS NULL) OVER (PARTITION BY ${FEED_KEY_SQL}) AS group_unread
          FROM notifications
         WHERE organization_id = ? AND user_id = ?
         ORDER BY created_at DESC, id DESC
@@ -432,14 +451,18 @@ export async function listNotificationGroups(
     priority: string;
     created_at: string;
     read_at: string | null;
+    group_unread: boolean;
   }[];
 
   const byKey = new Map<string, FeedGroup>();
   for (const r of rows) {
-    let g = byKey.get(r.group_key);
+    const digest = r.type_code === DIGEST_FEED_KEY;
+    const key = digest ? DIGEST_FEED_KEY : r.group_key;
+    let g = byKey.get(key);
     if (!g) {
       g = {
-        group_key: r.group_key,
+        group_key: key,
+        href: notificationHref(r),
         latest_at: r.created_at,
         count: 0,
         unread_count: 0,
@@ -450,11 +473,12 @@ export async function listNotificationGroups(
         priority: r.priority,
         items: [],
       };
-      byKey.set(r.group_key, g);
+      byKey.set(key, g);
     }
+    if (digest && g.count > 0) continue;
     g.count += 1;
-    if (!r.read_at) g.unread_count += 1;
-    g.items.push({ id: r.id, title_fa: r.title_fa, body_fa: r.body_fa, created_at: r.created_at, read_at: r.read_at });
+    if (digest ? r.group_unread : !r.read_at) g.unread_count += 1;
+    g.items.push({ id: r.id, title_fa: r.title_fa, body_fa: r.body_fa, created_at: r.created_at, read_at: r.read_at, href: notificationHref(r) });
   }
   const groups = [...byKey.values()].sort((a, b) =>
     a.latest_at > b.latest_at ? -1 : a.latest_at < b.latest_at ? 1 : 0
@@ -465,7 +489,7 @@ export async function listNotificationGroups(
 export async function unreadGroupCount(organizationId: number, userId: number): Promise<number> {
   const row = await getDb()
     .prepare(
-      `SELECT COUNT(DISTINCT group_key) c FROM notifications
+      `SELECT COUNT(DISTINCT (${FEED_KEY_SQL})) c FROM notifications
         WHERE organization_id = ? AND user_id = ? AND read_at IS NULL`
     )
     .get(organizationId, userId) as { c: number };
@@ -497,7 +521,7 @@ export async function markGroupsRead(organizationId: number, userId: number, gro
   await getDb()
     .prepare(
       `UPDATE notifications SET read_at = ?
-        WHERE organization_id = ? AND user_id = ? AND read_at IS NULL AND group_key IN (${ph})`
+        WHERE organization_id = ? AND user_id = ? AND read_at IS NULL AND (${FEED_KEY_SQL}) IN (${ph})`
     )
     .run(now, organizationId, userId, ...groupKeys);
 }
@@ -508,7 +532,8 @@ export async function markGroupsUnread(organizationId: number, userId: number, g
     await getDb()
       .prepare(
         `UPDATE notifications SET read_at = NULL
-          WHERE id = (SELECT max(id) FROM notifications WHERE organization_id = ? AND user_id = ? AND group_key = ?)`
+          WHERE id = (SELECT id FROM notifications WHERE organization_id = ? AND user_id = ? AND (${FEED_KEY_SQL}) = ?
+            ORDER BY created_at DESC, id DESC LIMIT 1)`
       )
       .run(organizationId, userId, key);
   }

@@ -141,7 +141,7 @@ export default function NotificationBell({
         </Button>
         <Popover.Content placement={inHeader ? "bottom end" : "top end"} offset={8} className="notif-pop">
           <Popover.Dialog aria-label="اعلان‌ها" data-pane="notifications" className="notif-pop__dialog">
-            <NotificationCenter onUnread={setUnread} />
+            <NotificationCenter onUnread={setUnread} onNavigate={() => setOpen(false)} />
           </Popover.Dialog>
         </Popover.Content>
       </Popover>
