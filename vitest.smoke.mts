@@ -10,6 +10,7 @@ const dirname = path.dirname(new URL(import.meta.url).pathname);
 export default defineConfig({
   test: {
     environment: "node",
+    isolate: true,
     include: ["tests/smoke/**/*.test.ts"],
     /* Loads .env.local inside the worker, where SESSION_SECRET is actually needed. */
     setupFiles: ["tests/smoke/setup.ts"],

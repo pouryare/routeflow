@@ -7,6 +7,8 @@
 // again after any change to the server. It only reads: it creates no table and changes no setting.
 // Exit status is 1 when anything is marked FAIL, so a deploy script or a timer can stop on it.
 //
+// --ci-template checks the migrated rf_template database in CI as the migration role.
+// It still verifies the test app role and its row-level policies.
 // Optional: PG_APP_ROLE (checks the app role can connect and sees only what its scope allows),
 // COVERAGE_BACKUP_DIR (checks backup-status.json is recent), RF_EXPECT_PGBACKREST=0 to skip the
 // backup checks on a development machine.
@@ -25,10 +27,19 @@ if (!url) {
   process.exit(2);
 }
 
+const ciTemplate = process.argv.includes("--ci-template");
+if (ciTemplate && (process.env.CI !== "true" ||
+    !["localhost", "127.0.0.1"].includes(new URL(url).hostname) ||
+    new URL(url).pathname !== "/rf_template")) {
+  console.error("--ci-template requires the disposable rf_template database on the CI runner.");
+  process.exit(2);
+}
+
 const results = [];
 const record = (level, name, detail = "") => results.push({ level, name, detail });
 const ok = (name, detail) => record("ok", name, detail);
 const warn = (name, detail) => record("WARN", name, detail);
+const skip = (name, detail) => record("SKIP", name, detail);
 const fail = (name, detail) => record("FAIL", name, detail);
 
 const client = new pg.Client({ connectionString: url });
@@ -50,7 +61,8 @@ try {
   }
 
   const me = (await q("SELECT current_user AS u, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user"))[0];
-  if (me.rolsuper) warn("connected as a superuser", `${me.u}: fine for migrations, but the app must not run as this role (it would skip row-level security)`);
+  if (ciTemplate) ok("template inspection role", `${me.u} inspects migrations; the app role is tested separately`);
+  else if (me.rolsuper) warn("connected as a superuser", `${me.u}: fine for migrations, but the app must not run as this role (it would skip row-level security)`);
 
   const wanted = ["postgis", "pg_trgm", "btree_gist", "pg_stat_statements"];
   const have = new Set((await q("SELECT extname FROM pg_extension")).map((r) => r.extname));
@@ -122,11 +134,14 @@ try {
 
   // The app role: not a superuser, does not bypass row-level security, and sees only what its scope allows.
   const appRole = process.env.PG_APP_ROLE;
-  if (process.env.PG_SCOPED !== "1") {
+  if (ciTemplate) {
+    skip("PG_SCOPED", "production login configuration is outside the CI template check");
+  } else if (process.env.PG_SCOPED !== "1") {
     warn("PG_SCOPED", "not set; the app connects as the table owner and only switches role, so a query that reaches the database could switch back (docs/postgres-server.md)");
   }
   if (!appRole) {
-    warn("PG_APP_ROLE", "not set; the app would run as the table owner and row-level security would not apply to it");
+    if (ciTemplate) fail("PG_APP_ROLE", "CI must verify the application role");
+    else warn("PG_APP_ROLE", "not set; the app would run as the table owner and row-level security would not apply to it");
   } else {
     const r = (await q("SELECT rolsuper, rolbypassrls, rolcanlogin FROM pg_roles WHERE rolname = $1", [appRole]))[0];
     if (!r) {
@@ -163,8 +178,10 @@ try {
   }
 
   // Backups: WAL is being archived, and the last backup finished recently.
-  if (process.env.RF_EXPECT_PGBACKREST === "0") {
-    warn("backups", "skipped (RF_EXPECT_PGBACKREST=0)");
+  if (ciTemplate) {
+    skip("backups", "the CI database is disposable");
+  } else if (process.env.RF_EXPECT_PGBACKREST === "0") {
+    skip("backups", "RF_EXPECT_PGBACKREST=0");
   } else {
     if ((await setting("archive_mode")) === "on") {
       ok("archive_mode", "on");
@@ -215,5 +232,6 @@ const width = Math.max(...results.map((r) => r.name.length));
 for (const r of results) console.log(`${r.level.padEnd(4)}  ${r.name.padEnd(width)}  ${r.detail}`);
 const failed = results.filter((r) => r.level === "FAIL").length;
 const warned = results.filter((r) => r.level === "WARN").length;
-console.log(`\n${results.length - failed - warned} ok, ${warned} warning(s), ${failed} failure(s).`);
+const skipped = results.filter((r) => r.level === "SKIP").length;
+console.log(`\n${results.length - failed - warned - skipped} ok, ${skipped} skipped, ${warned} warning(s), ${failed} failure(s).`);
 process.exit(failed ? 1 : 0);

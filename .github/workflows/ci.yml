@@ -119,8 +119,8 @@ jobs:
         run: |
           for f in db/server/install.sh deploy/routeflow deploy/monitor/routeflow-monitor scripts/prepare-ci-demo.sh scripts/release/{pack,fetch-node}.sh; do bash -n "$f"; done
           for f in scripts/pg/*.mjs scripts/_db.mjs; do node --check "$f"; done
-          RF_EXPECT_PGBACKREST=0 PG_APP_ROLE=routeflow_app \
-            DATABASE_URL=postgres://postgres:ci@localhost:5432/rf_template node scripts/pg/doctor.mjs
+          PG_APP_ROLE=routeflow_app \
+            DATABASE_URL=postgres://postgres:ci@localhost:5432/rf_template node scripts/pg/doctor.mjs --ci-template
 
       - name: Restore Turbopack compiler cache
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
