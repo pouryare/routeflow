@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
 : "${DATABASE_URL:?DATABASE_URL is required (the server; the demo goes to its own database)}"
 DEMO_DB="rf_skeletons_ci"
 export SESSION_SECRET="${SESSION_SECRET:-ci-secret-not-for-production-0123456789}"
@@ -14,8 +15,8 @@ export DEMO_PASSWORD="${DEMO_PASSWORD:-$(head -c 12 /dev/urandom | base64 | tr -
 PORT="${PORT:-3101}"
 
 # A fixed anchor date, so the demo is the same dataset on every run.
-npm run seed:demo -- --scale=smoke --as-of=2026-10-01 --db="$DEMO_DB" --force > "$WORK/seed.log" 2>&1 || { cat "$WORK/seed.log"; exit 1; }
-npm run build > "$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log"; exit 1; }
+source scripts/prepare-ci-demo.sh
+prepare_ci_demo "$WORK" "$DEMO_DB" --as-of=2026-10-01
 
 DATABASE_URL="$(node -e 'const u=new URL(process.env.DATABASE_URL);u.pathname="/"+process.argv[1];console.log(u.toString())' "$DEMO_DB")" npx next start -p "$PORT" > "$WORK/server.log" 2>&1 &
 SERVER=$!
@@ -32,21 +33,21 @@ if [[ "${SKELETON_BENCHMARK:-false}" != true ]]; then
   exit
 fi
 
-summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
-for run in serial parallel-1 parallel-2; do
-  workers=2
-  if [[ "$run" == serial ]]; then workers=1; fi
+summary=${GITHUB_STEP_SUMMARY:-/dev/null}
+for run in serial layout-1 layout-2; do
+  readiness=layout
+  if [[ "$run" == serial ]]; then readiness=legacy; fi
   cp -a lib/skeletons "$WORK/$run"
   start=$SECONDS
-  SKELETON_OUTPUT_DIR="$WORK/$run" SKELETON_WORKERS="$workers" node scripts/capture-skeletons.mjs
-  echo "Skeleton capture $run ($workers workers): $((SECONDS - start)) seconds" >> "$summary"
+  SKELETON_OUTPUT_DIR="$WORK/$run" SKELETON_WORKERS=1 SKELETON_READINESS="$readiness" node scripts/capture-skeletons.mjs
+  echo "Skeleton capture $run: $((SECONDS - start)) seconds" | tee -a "$summary"
 done
 
-for run in parallel-1 parallel-2; do
+for run in layout-1 layout-2; do
   if diff -qr "$WORK/serial" "$WORK/$run" > "$WORK/$run.diff"; then
-    echo "$run matches the serial snapshots byte for byte." >> "$summary"
+    echo "$run matches the serial snapshots byte for byte." | tee -a "$summary"
   else
-    echo "$run differs from the serial snapshots:" >> "$summary"
-    cat "$WORK/$run.diff" >> "$summary"
+    echo "$run differs from the serial snapshots:" | tee -a "$summary"
+    sed "s|$WORK/||g" "$WORK/$run.diff" | tee -a "$summary"
   fi
 done

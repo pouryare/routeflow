@@ -141,6 +141,30 @@ async function snapshot(page) {
 
 /* Waits for the page's own placeholders to go: client pages fetch after hydration. */
 async function settle(page) {
+  if (process.env.SKELETON_READINESS === "layout") {
+    try {
+      await page.waitForFunction(() => {
+        const root = document.querySelector(".route-fade");
+        if (!root || document.readyState !== "complete" || document.fonts.status !== "loaded" ||
+            root.querySelector(".skeleton") || !root.textContent?.trim()) {
+          delete window.__routeflowCaptureLayout;
+          return false;
+        }
+        const geometry = Array.from(root.querySelectorAll("*"), (element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          return `${x},${y},${width},${height}`;
+        }).join(";");
+        const signature = root.textContent + geometry;
+        const previous = window.__routeflowCaptureLayout;
+        if (previous?.signature === signature) return performance.now() - previous.since >= 250;
+        window.__routeflowCaptureLayout = { signature, since: performance.now() };
+        return false;
+      }, null, { polling: 100, timeout: 5000 });
+      return;
+    } catch {
+      // Fall back on pages whose layout moves continuously or has not loaded yet.
+    }
+  }
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.waitForFunction(() => !document.querySelector(".route-fade .skeleton"), null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(600);
