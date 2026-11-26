@@ -34,7 +34,8 @@ export interface Variant {
 }
 
 const HELD_DIR = process.env.ROUTEFLOW_HELD_DIR ?? path.join(process.cwd(), "data", "held");
-const heldPath = (stem: string, ext: string) => path.join(HELD_DIR, `${stem}.${ext}`);
+// Staged uploads are written at runtime, including on installations with a custom held directory.
+const heldPath = (stem: string, ext: string) => path.join(/* turbopackIgnore: true */ HELD_DIR, `${stem}.${ext}`);
 
 // ---- drivers ----
 
@@ -213,7 +214,7 @@ export async function sendHeld(f: StoredFileRow): Promise<boolean> {
   if (pick.hold) return false;
   const d = driverFor(pick.storage);
   for (const ext of variantsOf(f)) {
-    const body = await fs.readFile(heldPath(f.stem, ext));
+    const body = await fs.readFile(/* turbopackIgnore: true */ heldPath(f.stem, ext));
     await d.put(keyFor(pick.storage, f, ext), body, contentTypeOf(ext));
   }
   await updateStoredFile(f.id, { upload_state: "stored", held_since: null, storage_id: pick.storage?.id ?? null });
@@ -239,7 +240,7 @@ export async function readFile(stem: string, ext: string, kind: FileKind): Promi
   } else {
     if (!variantsOf(f).includes(ext)) return null;
     if (f.upload_state === "held") {
-      body = await fs.readFile(heldPath(stem, ext)).catch(() => null);
+      body = await fs.readFile(/* turbopackIgnore: true */ heldPath(stem, ext)).catch(() => null);
     } else {
       const s = await storageOf(f);
       body = await driverFor(s).get(keyFor(s, f, ext)).catch(() => null);
