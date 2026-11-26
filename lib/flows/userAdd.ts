@@ -1,16 +1,9 @@
 import type { FlowConfig, FlowContext, FlowOption } from "@/lib/crm/flows/types";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
 
-/** Creating an account: pick the role, pick the group, type the person's name, optionally a phone.
- *  The username and the one-time password are made by the host (lib/credentials) and shown once on
- *  the done screen. Nothing here asks for a password.
- *
- *  An owner belongs to no group (the server requires a group for every other role), so choosing
- *  «owner» skips the group question. The platform owner is never offered: that account is made by
- *  a script, not a screen.
- *
- *  Contract with `userAddRequest`: values.role, values.group (id, absent for an owner),
- *  values.display_name, values.phone (optional); vars.username, vars.password; ctx.lists.group. */
+import { hasAllGroups } from "@/lib/userGroups";
+
+/** Creates accounts with generated credentials and role-specific group selection. */
 type Vals = { values: Record<string, string> };
 
 export const ASSIGNABLE_ROLES = (roles: readonly Role[]): Role[] => roles.filter((r) => r !== "platform_owner");
@@ -26,7 +19,7 @@ export function userAddFlow(roles: readonly Role[]): FlowConfig {
         kind: "choice",
         q: "این حساب برای چه نقشی است؟",
         options: ASSIGNABLE_ROLES(roles).map(
-          (r): FlowOption => ({ id: r, label: ROLE_LABEL[r], put: { role: r }, next: r === "owner" ? "name" : "group" }),
+          (r): FlowOption => ({ id: r, label: ROLE_LABEL[r], put: { role: r }, next: hasAllGroups(r) ? "name" : r === "group_manager" ? "groups" : "group" }),
         ),
       },
       group: {
@@ -34,6 +27,14 @@ export function userAddFlow(roles: readonly Role[]): FlowConfig {
         kind: "choice",
         q: "در کدام گروه کار می‌کند؟",
         options: (ctx): FlowOption[] => (ctx.lists?.group ?? []).map((g) => ({ id: `g${g.id}`, label: g.label, put: { group: String(g.id) }, next: "name" })),
+      },
+      groups: {
+        id: "groups",
+        kind: "multi",
+        q: "مدیر فروش در کدام گروه‌ها کار می‌کند؟",
+        minChoices: 1,
+        choices: (ctx) => (ctx.lists?.group ?? []).map((g) => ({ id: String(g.id), label: g.label })),
+        options: [{ id: "ok", label: "ادامه", next: "name" }],
       },
       name: {
         id: "name",
@@ -69,6 +70,7 @@ export function userAddRequest(ctx: FlowContext, st: Vals) {
     password: ctx.vars.password,
     display_name: (st.values.display_name ?? "").trim(),
     role: st.values.role,
+    ...(st.values.groups ? { group_ids: st.values.groups.split(",").map(Number) } : {}),
     group_id: st.values.group ? Number(st.values.group) : null,
     staff_code: null,
     phone: st.values.phone ? st.values.phone.trim() : null,
@@ -81,6 +83,8 @@ export function credentialsMessage(name: string, username: string, password: str
 }
 
 export function userAddChips(ctx: FlowContext, st: Vals): string[] {
-  const group = (ctx.lists?.group ?? []).find((g) => String(g.id) === st.values.group)?.label;
-  return [(st.values.display_name ?? "").trim(), ROLE_LABEL[st.values.role as Role] ?? "نامشخص", ...(group ? [group] : [])];
+  const role = st.values.role as Role;
+  const ids = (st.values.groups ?? st.values.group ?? "").split(",");
+  const groups = (ctx.lists?.group ?? []).filter((g) => ids.includes(String(g.id))).map((g) => g.label);
+  return [(st.values.display_name ?? "").trim(), ROLE_LABEL[role] ?? "نامشخص", ...(hasAllGroups(role) ? ["همه گروه‌ها"] : groups)];
 }

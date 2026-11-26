@@ -5,6 +5,7 @@ import { insertUser, listUsers } from "@/lib/repo/usersAdmin";
 import { hashPassword } from "@/lib/auth";
 import { requireRole } from "@/lib/session";
 import { MANAGE_ROLES, OWNER_ROLES } from "@/lib/roles";
+import { hasAllGroups, validGroupIds } from "@/lib/userGroups";
 import { guardStepUp } from "@/lib/repo/stepUp";
 import { lastSignInByUser } from "@/lib/repo/loginEvents";
 import { isUniqueViolation } from "@/lib/database/errors";
@@ -61,21 +62,23 @@ export async function POST(req: NextRequest) {
   }
 
   // A new owner or manager can reach everyone's data: the code is asked first.
-  if ((MANAGE_ROLES as readonly string[]).includes(role)) {
+  if (MANAGE_ROLES.includes(role) || hasAllGroups(role)) {
     const stepUp = await guardStepUp(req, guard.session, "create_manager");
     if (stepUp) return stepUp;
   }
 
-  const groupId = Number.isInteger(body?.group_id) ? (body!.group_id as number) : null;
-  // An owner is unscoped by design. A non-owner with no group reaches nothing at all --
-  // scopeGroupIds returns [] and groupFilter becomes " AND 1 = 0" -- so the account would
-  // log in successfully and then show an empty app. That is a bug, not a valid state.
-  if (role !== "owner" && groupId === null) {
+  const rawGroups = body?.group_ids ?? (body?.group_id == null ? [] : [body.group_id]);
+  const groupIds = hasAllGroups(role) ? [] : validGroupIds(rawGroups);
+  if (!groupIds?.length && !hasAllGroups(role)) {
     return NextResponse.json({ ok: false, error: "برای این نقش، انتخاب گروه الزامی است" }, { status: 400 });
   }
-  // The group must be this company's: a user placed in another tenant's group would read that tenant's data.
-  if (groupId !== null && !await groupExists(groupId, guard.session.organizationId)) {
-    return NextResponse.json({ ok: false, error: "گروه پیدا نشد" }, { status: 400 });
+  if (!groupIds || (role !== "group_manager" && groupIds.length > 1)) {
+    return NextResponse.json({ ok: false, error: "تعداد گروه‌ها برای این نقش نامعتبر است" }, { status: 400 });
+  }
+  for (const id of groupIds) {
+    if (!await groupExists(id, guard.session.organizationId)) {
+      return NextResponse.json({ ok: false, error: "گروه پیدا نشد" }, { status: 400 });
+    }
   }
 
   const staffCode = typeof body?.staff_code === "string" && body.staff_code.trim() ? body.staff_code.trim() : null;
@@ -87,7 +90,8 @@ export async function POST(req: NextRequest) {
       passwordHash: hashPassword(password),
       displayName,
       role,
-      groupId,
+      groupId: groupIds[0] ?? null,
+      additionalGroupIds: groupIds.slice(1),
       staffCode,
       phone,
       organizationId: guard.session.organizationId,

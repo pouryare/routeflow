@@ -51,14 +51,14 @@ export async function myClaims(organizationId: number, userId: number): Promise<
 }
 
 /** The claims this person may decide today (oldest first), by the same rule `decideClaim` applies. */
-export async function claimsToDecide(who: { role: string; organizationId: number; userId: number; groupId: number | null }): Promise<ClaimRow[]> {
+export async function claimsToDecide(who: { role: string; organizationId: number; userId: number; groupId: number | null; groupIds?: number[] }): Promise<ClaimRow[]> {
   const limit = (await thresholdsFor(who.organizationId)).expense_claim_limit_toman;
   const rows = ((await getDb().prepare(`${SELECT} WHERE c.organization_id = ? AND c.status = 'pending' ORDER BY c.id`).all(who.organizationId)) as unknown as ClaimRow[]).map(plain);
   return rows.filter((r) => canDecideClaim(who, { userId: r.user_id, groupId: r.group_id, amountToman: r.amount_toman }, limit));
 }
 
 export async function decideClaim(
-  who: { role: string; organizationId: number; userId: number; groupId: number | null },
+  who: { role: string; organizationId: number; userId: number; groupId: number | null; groupIds?: number[] },
   id: number,
   verdict: "approve" | "reject",
   reason?: string | null,

@@ -315,14 +315,14 @@ async function statementsFor(db: Db, ids: number[], period: Period): Promise<Sta
 export async function allStatements(
   db: Db,
   period: Period,
-  opts: { groupId?: number | null; organizationId: number | null }
+  opts: { groupId?: number | null; groupIds?: number[]; organizationId: number | null }
 ): Promise<Statement[]> {
-  const groupId = opts.groupId;
+  const groupIds = opts.groupIds ?? (opts.groupId === undefined ? undefined : opts.groupId === null ? [] : [opts.groupId]);
   const org = orgClause("u.organization_id", opts.organizationId);
   // A manager with no group can reach nobody. Returning [] rather than falling through
   // to the unscoped query is the same rule groupFilter follows: the empty case must read
   // as "nothing", never as "everything".
-  if (groupId === null) return [];
+  if (groupIds?.length === 0) return [];
 
   /* People who HOLD phone_sales, whoever their primary.
    *
@@ -335,7 +335,7 @@ export async function allStatements(
    * keyed on the kind of work actually done. That is the point of the split, not a
    * duplicate to be deduplicated. */
   const people = (
-    groupId === undefined
+    groupIds === undefined
       ? await db
           .prepare(
             `SELECT u.id FROM users u JOIN user_roles r ON r.user_id = u.id AND r.role = 'phone_sales'
@@ -345,9 +345,9 @@ export async function allStatements(
       : await db
           .prepare(
             `SELECT u.id FROM users u JOIN user_roles r ON r.user_id = u.id AND r.role = 'phone_sales'
-              WHERE u.active = 1 AND u.group_id = ?${org.sql} ORDER BY u.display_name`
+              WHERE u.active = 1 AND u.group_id IN (${groupIds.map(() => "?").join(", ")})${org.sql} ORDER BY u.display_name`
           )
-          .all(groupId, ...org.params)
+          .all(...groupIds, ...org.params)
   ) as unknown as { id: number }[];
 
   return await statementsFor(db, people.map((p) => p.id), period);

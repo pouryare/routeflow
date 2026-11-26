@@ -69,8 +69,7 @@ export const MANAGE_ROLES: Role[] = ["platform_owner", "owner", "group_manager"]
  *  about yet, the lists they are filed into, and the runs built from them.
  *
  *  The managers, plus the rep manager, who looks after the sales reps and hands them work. Scope
- *  is the same group scoping every manager gets (a rep manager sees the pins of their own group),
- *  never an owner's organisation-wide view. DISTINCT from MANAGE_ROLES on purpose: widening
+ *  is limited to the manager's assigned groups or all groups in the deputy's company. DISTINCT from MANAGE_ROLES on purpose: widening
  *  MANAGE_ROLES itself would hand a rep manager the accounting, cheques and batches too. */
 export const PIN_POOL_ROLES: Role[] = [...MANAGE_ROLES, "rep_manager"];
 
@@ -113,7 +112,7 @@ export const isDeputy = (role: string) => role === "rep_manager";
  *  no one is offered a form whose save will be refused. */
 export const SELL_ROLES: Role[] = ["platform_owner", "owner", "group_manager", "phone_sales", "field_rep", "delivery_driver"];
 /** The read-only partner login: one page, no company data. */
-/** A group manager, who runs one group (the one role the Academy and handover rules name directly). */
+/** A group manager, who runs assigned groups (the one role the Academy and handover rules name directly). */
 export const isPhoneSales = (r: Role | string | null | undefined): boolean => r === "phone_sales";
 export const isGroupManager = (r: Role | string | null | undefined): boolean => r === "group_manager";
 export const isShareholder = (r: Role | string | null | undefined): boolean => r === "shareholder";
@@ -169,8 +168,8 @@ export function roleLabel(role: string): string {
 export const ROLE_DESCRIPTION: Record<Role, string> = {
   platform_owner: "دسترسی به همه سازمان‌ها — فقط برای پشتیبانی سامانه",
   owner: "دسترسی کامل به همه گروه‌ها، حساب‌ها و گزارش‌های سازمان خودش",
-  group_manager: "همه مشتریان، مناطق و سفارش‌های گروه خودش",
-  rep_manager: "تأیید تخفیف‌های ارجاعی شرکت در سقف تعیین‌شده؛ مدیریت نمایندگان گروه خودش",
+  group_manager: "همه مشتریان، مناطق و سفارش‌های گروه‌های خودش",
+  rep_manager: "تأیید تخفیف‌های ارجاعی شرکت در سقف تعیین‌شده؛ مدیریت نمایندگان همه گروه‌های شرکت",
   phone_sales: "فقط سفارش‌هایی که خودش ثبت کرده، تماس‌هایش و پورسانت خودش",
   field_rep: "بازدیدها و مسیرهای میدانی خودش — مشتری‌های گروه خودش",
   delivery_driver: "فقط مسیر و تحویل‌های امروز خودش",

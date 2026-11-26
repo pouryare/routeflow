@@ -5297,6 +5297,7 @@ html[data-fx="off"] .tourhand { display: none; }
 .meridian .mwork__row.button { height: auto; min-height: 44px; justify-content: flex-start; font-weight: 400; }
 /* Notification feed: the row is a HeroUI ghost Button laid out as a start-aligned column of text. */
 .meridian .notifrow.button { display: flex; width: 100%; height: auto; min-height: 44px; align-items: flex-start; justify-content: flex-start; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: 0; text-align: start; font-weight: 400; }
+.meridian .notifrow__read.button { min-height: 44px; min-width: 44px; padding-inline: var(--space-2); gap: var(--space-1); font-size: var(--text-xs); color: var(--accent); }
 .meridian .notifrow__all.button { color: var(--accent); }
 /* Saved-list rows on the map: the name row loads the list, the sheet rows are start-aligned. */
 .meridian .leadlist__row.button { flex: 1 1 0; min-width: 0; height: auto; min-height: 44px; justify-content: flex-start; gap: var(--space-2); font-weight: 400; }
@@ -5839,3 +5840,59 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
 .meridian .catalogue__say { margin: 0; color: var(--accent-text); }
 .meridian .catalogue__show { display: flex; flex-direction: column; gap: 16px; }
 .meridian .catalogue__show .catalogue__img, .meridian .catalogue__show .catalogue__noimg { width: 100%; height: auto; max-height: 50vh; aspect-ratio: 4 / 3; }
+
+/* Role chart connectors follow the cards on wide screens and the RTL tree on phones. */
+.role-chart, .role-chart__branches {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.role-chart__node, .role-chart__branches { position: relative; }
+.role-chart__card { position: relative; }
+.role-chart__branches {
+  margin-inline-start: 0.75rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 1px solid var(--border);
+}
+.role-chart__branches > .role-chart__node { padding-top: 0.75rem; }
+.role-chart__branches > .role-chart__node::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: 100%;
+  top: 2.125rem;
+  width: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+@media (min-width: 1024px) {
+  .role-chart__node { min-width: 0; }
+  .role-chart__card { width: min(100%, 18rem); margin-inline: auto; }
+  .role-chart__branches {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: start;
+    margin: 0;
+    padding: 0.75rem 0 0;
+    border: 0;
+  }
+  .role-chart__branches::before,
+  .role-chart__branches > .role-chart__node::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    inset-inline-start: 50%;
+    height: 0.75rem;
+    border-inline-start: 1px solid var(--border);
+  }
+  .role-chart__branches > .role-chart__node::before {
+    top: 0;
+    inset-inline: 0;
+    width: auto;
+  }
+  .role-chart__branches > .role-chart__node:first-child::before { inset-inline-start: 50%; }
+  .role-chart__branches > .role-chart__node:last-child::before { inset-inline-end: 50%; }
+  .role-chart__branches > .role-chart__node { padding-inline: 0.25rem; }
+  .role-chart > .role-chart__node > .role-chart__branches {
+    grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 1fr));
+  }
+}

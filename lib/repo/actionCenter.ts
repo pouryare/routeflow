@@ -9,7 +9,7 @@
 
 import { thresholdsFor } from "@/lib/repo/thresholds";
 import { getDb } from "@/lib/db";
-import { groupFilter, orderFilter, type Session } from "@/lib/session";
+import { assignedGroupIds, groupFilter, orderFilter, type Session } from "@/lib/session";
 import { FULFILLED_ORDER_STATUSES, sqlStatusList } from "@/lib/orderStateMachine";
 import { customerDebtsForOrgOnce } from "@/lib/repo/payments";
 import { stockLevels } from "@/lib/repo/stock";
@@ -78,7 +78,7 @@ async function alertCandidates(session: Session): Promise<Candidate[]> {
         session.role === "owner" ||
         session.role === "platform_owner" ||
         a.group_id === null ||
-        a.group_id === session.groupId
+        assignedGroupIds(session).includes(a.group_id)
     )
     .map((a) => {
       const ageDays = (now - Date.parse(a.created_at)) / DAY_MS;

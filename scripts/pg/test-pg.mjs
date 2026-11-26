@@ -13,13 +13,15 @@ import { dropDatabases, freshDatabase } from "./fresh-database.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const TEMPLATE = "rf_template";
+// LIKE treats underscores as wildcards. Escape the prefix so rf_template never matches.
+const TEST_DATABASES = String.raw`rf\_t\_%`;
 const base = process.env.DATABASE_URL;
 if (!base) {
   console.error("DATABASE_URL is required (a database to connect to for CREATE DATABASE)");
   process.exit(2);
 }
 
-await dropDatabases(base, TEMPLATE, "rf_t_%");
+await dropDatabases(base, TEMPLATE, TEST_DATABASES);
 const templateUrl = await freshDatabase(base, TEMPLATE);
 
 /* The suite connects as the app's own role, as the server does, so row-level security and the
@@ -45,11 +47,25 @@ const args = [
   "--reporter=dot",
   ...process.argv.slice(2),
 ];
-const run = spawnSync("npx", args, {
-  cwd: ROOT,
-  stdio: "inherit",
-  env: { ...process.env, ROUTEFLOW_PG_TEMPLATE: TEMPLATE, PG_APP_ROLE: APP_ROLE, PG_POOL_MAX: process.env.PG_POOL_MAX ?? "3" },
-});
-if (run.error) console.error("Vitest could not start:", run.error);
-if (run.signal) console.error(`Vitest terminated by signal ${run.signal}`);
-process.exit(run.status ?? 1);
+// Bound the number of template copies on disk during the full suite. Focused runs
+// retain Vitest's normal filtering and can pass their own --shard argument.
+const cli = process.argv.slice(2);
+const batches = cli.every((arg) => arg.startsWith("--maxWorkers=")) ? 8 : 1;
+let status = 0;
+for (let batch = 1; batch <= batches; batch++) {
+  const shard = batches > 1 ? ["--shard", `${batch}/${batches}`] : [];
+  try {
+    const run = spawnSync("npx", [...args, ...shard], {
+      cwd: ROOT,
+      stdio: "inherit",
+      env: { ...process.env, ROUTEFLOW_PG_TEMPLATE: TEMPLATE, PG_APP_ROLE: APP_ROLE, PG_POOL_MAX: process.env.PG_POOL_MAX ?? "3" },
+    });
+    if (run.error) console.error("Vitest could not start:", run.error);
+    if (run.signal) console.error(`Vitest terminated by signal ${run.signal}`);
+    status ||= run.status ?? 1;
+  } finally {
+    // Keep rf_template for the schema verifier and doctor. Only drop test copies.
+    await dropDatabases(base, "rf_t_cleanup", TEST_DATABASES);
+  }
+}
+process.exit(status);

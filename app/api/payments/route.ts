@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parsePlace } from "@/lib/entryPlace";
 import { entryPlacesFor, saveEntryPlace } from "@/lib/repo/entryPlaces";
 import { isId } from "@/lib/inputChecks";
-import { canReachGroup, requireRole } from "@/lib/session";
+import { assignedGroupIds, canReachGroup, requireRole } from "@/lib/session";
 import {
   recordPayment,
   listPayments,
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
   const scope: PaymentScope = isOwner(session.role)
     ? null
     : session.role === "group_manager"
-      ? { groupIds: session.groupId === null ? [] : [session.groupId] }
+      ? { groupIds: assignedGroupIds(session) }
       : { salespersonId: session.user.id };
 
   /* ?page=N: one page of the list and the receipts the totals cards need, instead of all of them

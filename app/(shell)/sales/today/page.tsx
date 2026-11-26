@@ -103,17 +103,17 @@ export default async function SalesTodayPage() {
       {isOwner(session.role) && <MoneyTiles t={await moneyTilesFor(session.organizationId)} />}
 
       {isDeputy(session.role) && <DiscountDeckEntry
-        approvals={await pendingForDecider(session.organizationId, { id: session.user.id, role: session.role, group_id: session.groupId })}
+        approvals={await pendingForDecider(session.organizationId, { id: session.user.id, role: session.role, group_id: session.groupId, group_ids: session.managedGroupIds })}
       />}
       {MANAGE_ROLES.includes(session.role) && (
         <div className="mb-3 flex flex-wrap gap-2">
           <CreditDeckEntry approvals={await pendingForDeck(session.organizationId, await approvalScopeFor(session))} />
           <DiscountDeckEntry
-            approvals={await pendingForDecider(session.organizationId, { id: session.user.id, role: session.role, group_id: session.groupId })}
+            approvals={await pendingForDecider(session.organizationId, { id: session.user.id, role: session.role, group_id: session.groupId, group_ids: session.managedGroupIds })}
           />
           <ClaimsInboxEntry
             count={
-              (await claimsToDecide({ role: session.role, organizationId: session.organizationId, userId: session.user.id, groupId: session.groupId })).length +
+              (await claimsToDecide({ role: session.role, organizationId: session.organizationId, userId: session.user.id, groupId: session.groupId, groupIds: session.managedGroupIds })).length +
               // Owner only: advance requests waiting for them, and people who owe money and have paid nothing back for too long.
               (isOwner(session.role) ? (await pendingAdvanceRequests(session.organizationId)).length + (await loanRemindersCount(session.organizationId)) : 0)
             }

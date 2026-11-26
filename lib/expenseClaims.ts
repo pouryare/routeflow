@@ -11,13 +11,13 @@ export const CLAIM_LABEL: Record<ClaimStatus, string> = {
 
 /** Who may decide a claim: the owner any claim; a group manager one up to the limit, from their own group, never their own. */
 export function canDecideClaim(
-  who: { role: string; userId: number; groupId: number | null },
+  who: { role: string; userId: number; groupId: number | null; groupIds?: number[] },
   claim: { userId: number; groupId: number | null; amountToman: number },
   managerLimitToman: number,
 ): boolean {
   if (claim.userId === who.userId && who.role !== "owner" && who.role !== "platform_owner") return false;
   if (who.role === "owner" || who.role === "platform_owner") return true;
-  return who.role === "group_manager" && claim.groupId === who.groupId && claim.amountToman <= managerLimitToman;
+  return who.role === "group_manager" && (who.groupIds ? claim.groupId !== null && who.groupIds.includes(claim.groupId) : claim.groupId === who.groupId) && claim.amountToman <= managerLimitToman;
 }
 
 /** A cost may be claimed up to this many days after the day it happened. */

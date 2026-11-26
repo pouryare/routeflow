@@ -203,11 +203,11 @@ async function driverStatementsFor(db: Db, driverIds: number[], period: Period):
 export async function allDriverStatements(
   db: Db,
   period: Period,
-  opts: { groupId?: number | null; organizationId: number | null }
+  opts: { groupId?: number | null; groupIds?: number[]; organizationId: number | null }
 ): Promise<DriverStatement[]> {
-  const groupId = opts.groupId;
+  const groupIds = opts.groupIds ?? (opts.groupId === undefined ? undefined : opts.groupId === null ? [] : [opts.groupId]);
   const org = orgClause("u.organization_id", opts.organizationId);
-  if (groupId === null) return [];
+  if (groupIds?.length === 0) return [];
 
   /* People who HOLD a van role, whoever their primary — the driver ledger's counterpart to
      commissionLedger, and for the same reason: it fails silently when it matches nobody. A
@@ -217,7 +217,7 @@ export async function allDriverStatements(
      A person holding both kinds appears in BOTH ledgers, keyed on the kind of work actually
      done. That is the point of the split, not a duplicate to be deduplicated. */
   const people = (
-    groupId === undefined
+    groupIds === undefined
       ? await db
           .prepare(
             `SELECT u.id FROM users u
@@ -230,12 +230,12 @@ export async function allDriverStatements(
       : await db
           .prepare(
             `SELECT u.id FROM users u
-              WHERE u.active = 1 AND u.group_id = ?${org.sql}
+              WHERE u.active = 1 AND u.group_id IN (${groupIds.map(() => "?").join(", ")})${org.sql}
                 AND EXISTS (SELECT 1 FROM user_roles r
                              WHERE r.user_id = u.id AND r.role IN ('delivery_driver', 'field_rep'))
               ORDER BY u.display_name`
           )
-          .all(groupId, ...org.params)
+          .all(...groupIds, ...org.params)
   ) as unknown as { id: number }[];
 
   return await driverStatementsFor(db, people.map((p) => p.id), period);

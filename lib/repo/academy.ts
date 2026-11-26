@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { getDb, plain } from "@/lib/db";
-import type { Session } from "@/lib/session";
+import { groupFilter, type Session } from "@/lib/session";
 import { MANAGE_ROLES, isOwner, type Role } from "@/lib/roles";
 import { TUTORIALS } from "@/lib/tutorials/catalog";
 import { tutorialsFor } from "@/lib/tutorials/engine";
@@ -265,17 +265,16 @@ export async function trainingStatus(session: Session): Promise<{ lessons: Acade
   const roles = [...new Set(lessons.flatMap((m) => m.required_for ?? []))];
   if (lessons.length === 0 || roles.length === 0) return { lessons, people: [] };
   const db = getDb();
-  const inGroup = !isOwner(session.role); // a group manager: their own group only
-  if (inGroup && session.groupId === null) return { lessons, people: [] };
+  const scope = await groupFilter(session, "u.group_id");
   const rows = await db
     .prepare(
       `SELECT u.id, u.display_name AS name, u.role, u.prefs_json,
               (SELECT ${stringAgg("ur.role")} FROM user_roles ur WHERE ur.user_id = u.id) AS roles
          FROM users u
-        WHERE u.organization_id = ? AND u.active = 1${inGroup ? " AND u.group_id = ?" : ""}
+        WHERE u.organization_id = ? AND u.active = 1${scope.sql}
         ORDER BY u.display_name, u.id`
     )
-    .all(...(inGroup ? [session.organizationId, session.groupId as number] : [session.organizationId])) as unknown as {
+    .all(session.organizationId, ...scope.params) as unknown as {
     id: number; name: string; role: string; roles: string | null; prefs_json: string | null;
   }[];
   const done = new Set(

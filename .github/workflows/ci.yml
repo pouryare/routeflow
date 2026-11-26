@@ -13,7 +13,9 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A snapshot-only bot update can wait for approval. Let the current check finish
+  # while the follow-up run waits, and still verify the new head when it is approved.
+  cancel-in-progress: ${{ github.actor != 'github-actions[bot]' }}
 
 jobs:
   # One job: the app runs on PostgreSQL only. The server image builds, types and lint pass, the

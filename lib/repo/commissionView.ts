@@ -1,5 +1,5 @@
 import { getDb } from "@/lib/db";
-import { orgScopeId, type Session } from "@/lib/session";
+import { assignedGroupIds, orgScopeId, type Session } from "@/lib/session";
 import { orgClause } from "@/lib/orgScope";
 import { isOwner, VAN_ROLES } from "@/lib/roles";
 import { allStatements, statementFor, readRates, type Statement } from "@/lib/commissionLedger";
@@ -32,14 +32,14 @@ export interface CommissionStatements {
  *  their organisation (a platform_owner, every organisation). */
 export async function commissionStatementsFor(session: Session, period: Period): Promise<CommissionStatements> {
   const db = getDb();
-  const groupId = isOwner(session.role) ? undefined : session.groupId;
+  const groupIds = isOwner(session.role) ? undefined : assignedGroupIds(session);
   const organizationId = orgScopeId(session);
   if (session.role === "phone_sales") {
     return { statements: [await statementFor(db, session.user.id, period)], driverStatements: [], managerStatements: [] };
   }
   return {
-    statements: await allStatements(db, period, { groupId, organizationId }),
-    driverStatements: await allDriverStatements(db, period, { groupId, organizationId }),
+    statements: await allStatements(db, period, { groupIds, organizationId }),
+    driverStatements: await allDriverStatements(db, period, { groupIds, organizationId }),
     managerStatements: isOwner(session.role)
       ? await allManagerStatements(db, period, organizationId)
       : session.role === "group_manager"

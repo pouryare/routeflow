@@ -50,8 +50,9 @@ export async function updateGroup(id: number, organizationId: number | null, set
   await getDb().prepare(`UPDATE groups SET ${sets.join(", ")} WHERE id = ?${own.sql}`).run(...(values as never[]), id, ...own.params);
 }
 
-export async function groupMemberCount(id: number): Promise<number> {
-  return (await getDb().prepare("SELECT COUNT(*) AS n FROM users WHERE group_id = ?").get(id) as { n: number }).n;
+export async function groupMemberCount(id: number, organizationId: number | null): Promise<number> {
+  const own = orgClause("organization_id", organizationId);
+  return (await getDb().prepare(`SELECT COUNT(*) AS n FROM users WHERE (group_id = ? OR ? = ANY(additional_group_ids))${own.sql}`).get(id, id, ...own.params) as { n: number }).n;
 }
 
 /** Territory returns to unclaimed, then the group goes; returns how many customers were regrouped. */

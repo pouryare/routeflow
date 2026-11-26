@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole } from "@/lib/session";
+import { assignedGroupIds, requireRole } from "@/lib/session";
 import { listAlerts, resolveAlert, AlertError } from "@/lib/repo/alerts";
 import { MANAGE_ROLES, isOwner } from "@/lib/roles";
 
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     alerts: await listAlerts(session.organizationId, {
-      groupIds: wide ? undefined : session.groupId === null ? [] : [session.groupId],
+      groupIds: wide ? undefined : assignedGroupIds(session),
       open: sp.get("open") === "1",
       severity: sp.get("severity") ?? undefined,
     }),

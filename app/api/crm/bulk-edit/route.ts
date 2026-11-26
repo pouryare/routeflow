@@ -16,7 +16,7 @@ async function post(req: NextRequest) {
   if (problem) return NextResponse.json({ ok: false, error: problem }, { status: 400 });
   const plan = { ids: b!.ids, field: b!.field, value } as BulkPlan;
   const s = guard.session;
-  const actor: BulkActor = { organizationId: s.organizationId, userId: s.user.id, role: s.role, groupId: s.groupId };
+  const actor: BulkActor = { organizationId: s.organizationId, userId: s.user.id, role: s.role, groupId: s.groupId, groupIds: s.managedGroupIds };
   try {
     if (b?.preview === true) return NextResponse.json({ ok: true, ...(await previewBulkEdit(actor, plan)) });
     return NextResponse.json({ ok: true, ...(await startBulkEdit(actor, plan)) }, { status: 200 });

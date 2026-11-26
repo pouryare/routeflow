@@ -3,6 +3,7 @@
  *  the lookups it names (group, username and last-owner checks), so each rule can be read and tested on
  *  its own. */
 
+import { hasAllGroups, validGroupIds } from "@/lib/userGroups";
 import { ROLES, type Role, type UserRow } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
 import { groupExists } from "@/lib/repo/groupsAdmin";
@@ -97,21 +98,20 @@ export async function planUserPatch(
     bumpVersion = true;
   }
 
-  if (body?.group_id !== undefined) {
-    const groupId = Number.isInteger(body.group_id) ? (body.group_id as number) : null;
-    if (groupId !== null && !await groupExists(groupId, organizationId)) {
-      return fail("گروه پیدا نشد", 400);
-    }
-    sets.push("group_id = ?");
-    values.push(groupId);
-    bumpVersion = true;
-  }
-
-  // Checked after both, so "role and group in one request" is judged on the final state.
   const finalRole = nextRole ?? target.role;
-  const finalGroup = body?.group_id !== undefined ? (Number.isInteger(body.group_id) ? (body.group_id as number) : null) : target.group_id;
-  if (finalRole !== "owner" && finalGroup === null) {
-    return fail("برای این نقش، انتخاب گروه الزامی است", 400);
+  if (body?.group_ids !== undefined || body?.group_id !== undefined || nextRole !== undefined) {
+    const rawGroups = body?.group_ids !== undefined ? body.group_ids
+      : body?.group_id !== undefined ? (body.group_id === null ? [] : [body.group_id])
+      : target.group_id === null ? [] : [target.group_id, ...(finalRole === "group_manager" ? (target.additional_group_ids ?? []).map(Number) : [])];
+    const ids = hasAllGroups(finalRole) ? [] : validGroupIds(rawGroups);
+    if (!ids?.length && !hasAllGroups(finalRole)) return fail("برای این نقش، انتخاب گروه الزامی است", 400);
+    if (!ids || (finalRole !== "group_manager" && ids.length > 1)) return fail("تعداد گروه‌ها برای این نقش نامعتبر است", 400);
+    for (const id of ids) {
+      if (!await groupExists(id, organizationId)) return fail("گروه پیدا نشد", 400);
+    }
+    sets.push("group_id = ?", "additional_group_ids = ?::bigint[]");
+    values.push(ids[0] ?? null, `{${ids.slice(1).join(",")}}`);
+    bumpVersion = true;
   }
 
   if (body?.staff_code !== undefined) {

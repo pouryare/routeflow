@@ -1,5 +1,9 @@
 "use client";
 
+import { Button } from "@heroui/react";
+import RoleHierarchy from "@/components/admin/RoleHierarchy";
+import UserGroupField from "@/components/admin/UserGroupField";
+import { hasAllGroups } from "@/lib/userGroups";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import { FieldInput } from "@/components/FieldInput";
 import { PasswordInput } from "@/components/TextInput";
@@ -29,7 +33,7 @@ interface UserRow {
   display_name: string;
   role: Role;
   group_id: number | null;
-  group_name: string | null;
+  additional_group_ids: number[];
   staff_code: string | null;
   phone: string | null;
   telegram_chat_id: string | null;
@@ -191,14 +195,14 @@ function AvatarCell({
 }
 
 /** The column headers, in order: on a phone each row is a card and these become its labels. */
-const USER_HEAD = ["عکس", "نام", "نام کاربری", "نقش", "گروه", "شناسه همکار", "تلگرام", "اجازه موقعیت", "وضعیت", "کارها"];
+const USER_HEAD = ["عکس", "نام", "نام کاربری", "نقش", "گروه", "شناسه همکار", "تلگرام", "اجازه موقعیت", "آخرین ورود", "وضعیت", "کارها"];
 
 const EMPTY = {
   username: "",
   password: "",
   display_name: "",
   role: "delivery_driver" as Role,
-  group_id: "" as string,
+  group_ids: [] as number[],
   staff_code: "",
   phone: "",
 };
@@ -211,6 +215,11 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserRow[] | null>(null);
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [form, setForm] = useState(EMPTY);
+  const [roleFilter, setRoleFilter] = useState<Role | null>(null);
+  const accountsTitle = useRef<HTMLHeadingElement>(null);
+  const [edits, setEdits] = useState<Record<number, { role: Role; group_ids: number[]; saving?: boolean }>>({});
+  const visibleUsers = users?.filter((user) => roleFilter === null || user.role === roleFilter);
+  const canCreate = hasAllGroups(form.role) || form.group_ids.length > 0;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const undoable = useUndoableAction();
@@ -226,7 +235,7 @@ export default function AdminUsersPage() {
     setGroups(gData.groups ?? []);
     /* A company with no accounts yet (made before «مدیر اول» was part of the form) needs an owner first:
        offer the role and a strong password, so only the username is left to type. */
-    if ((uData.users ?? []).length === 0) setForm((f) => (f.password || f.username ? f : { ...f, role: "owner", password: generatePassword(undefined, 14) }));
+    if ((uData.users ?? []).length === 0) setForm((f) => (f.password || f.username ? f : { ...f, role: "owner", group_ids: [], password: generatePassword(undefined, 14) }));
   }, []);
 
   useRunAfterMount(load);
@@ -264,11 +273,11 @@ export default function AdminUsersPage() {
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
+    if (!canCreate || busy) return;
     setBusy(true);
     try {
       const ok = await send("/api/admin/users", "POST", {
         ...form,
-        group_id: form.group_id === "" ? null : Number(form.group_id),
         staff_code: form.staff_code || null,
         phone: form.phone || null,
       });
@@ -351,10 +360,14 @@ export default function AdminUsersPage() {
             className="mb-0"
           />
           <div className="flex flex-col gap-1 text-xs text-text-muted">نقش
-            <SmartPicker scope="admin-roles" label="نقش" items={TENANT_ASSIGNABLE_ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))} value={form.role} onChange={(id) => setForm({ ...form, role: id as Role })} />
+            <SmartPicker scope="admin-roles" label="نقش" items={TENANT_ASSIGNABLE_ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))} value={form.role} onChange={(id) => setForm((current) => ({
+              ...current, role: id as Role,
+              group_ids: hasAllGroups(id as Role) ? [] : id === "group_manager" ? current.group_ids : current.group_ids.slice(0, 1),
+            }))} />
           </div>
           <div className="flex flex-col gap-1 text-xs text-text-muted">گروه
-            <SmartPicker scope="admin-groups" label="گروه" create={createGroup} items={groups.map((g) => ({ id: String(g.id), label: g.name }))} value={form.role === "owner" ? "" : form.group_id} onChange={(id) => setForm((current) => ({ ...current, group_id: id }))} placeholder={form.role === "owner" ? "بدون گروه (مالک)" : "گروه را انتخاب کنید"} />
+            <UserGroupField role={form.role} label="گروه" groups={groups} create={createGroup}
+              value={form.group_ids} onChange={(group_ids) => setForm((current) => ({ ...current, group_ids }))} />
           </div>
           <label className="flex flex-col gap-1 text-xs text-text-muted">شناسه همکار<FieldInput
             value={form.staff_code}
@@ -366,7 +379,7 @@ export default function AdminUsersPage() {
         </div>
         <button
           type="submit"
-          disabled={busy}
+          disabled={busy || !canCreate}
           className="inline-flex items-center justify-center gap-[var(--space-2)] mt-3 cursor-pointer rounded-md border border-accent bg-accent px-4 py-2 text-sm font-medium text-accent-ink transition-[filter,opacity] hover:enabled:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Icon name="plus" size="md" />
@@ -379,9 +392,18 @@ export default function AdminUsersPage() {
       {users !== null && <HandoverCard people={users.filter((u) => u.active).map((u) => ({ id: u.id, display_name: u.display_name }))} />}
 
       <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="sechead__title mb-3">حساب‌ها</h2>
-        {users === null ? (
+        <h2 ref={accountsTitle} tabIndex={-1} className="sechead__title mb-3 scroll-mt-24">حساب‌ها</h2>
+        {roleFilter && <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+          <span role="status">{ROLE_LABEL[roleFilter]}</span>
+          <Button variant="ghost" size="sm" className="touch min-h-11 text-accent" onPress={() => setRoleFilter(null)}>
+            <Icon name="x" size="sm" />
+            نمایش همه حساب‌ها
+          </Button>
+        </div>}
+        {visibleUsers === undefined ? (
           <p className="text-sm text-text-muted">در حال بارگذاری…</p>
+        ) : visibleUsers.length === 0 ? (
+          <p className="text-sm text-text-muted">حسابی یافت نشد.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="acct-cards w-full text-right text-sm md:min-w-3xl">
@@ -401,7 +423,18 @@ export default function AdminUsersPage() {
                 </tr>
               </thead>
               <tbody>
-                {labelCells(users.map((u) => (
+                {labelCells(visibleUsers.map((u) => {
+                  const savedGroups = u.group_id === null ? [] : [u.group_id, ...(u.additional_group_ids ?? [])];
+                  const edit = edits[u.id];
+                  const selectedRole = edit?.role ?? u.role;
+                  const selectedGroups = edit?.group_ids ?? savedGroups;
+                  const stage = (role: Role, group_ids: number[]) => setEdits((current) => ({ ...current, [u.id]: { role, group_ids } }));
+                  const discard = () => setEdits((current) => {
+                    const next = { ...current };
+                    delete next[u.id];
+                    return next;
+                  });
+                  return (
                   <tr key={u.id} className={`border-b border-border last:border-b-0 ${u.active ? "" : "opacity-50"}`}>
                     <td className="p-2">
                       <AvatarCell
@@ -447,21 +480,38 @@ export default function AdminUsersPage() {
                           scope="admin-roles"
                           label={`نقش ${u.display_name}`}
                           items={TENANT_ASSIGNABLE_ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))}
-                          value={u.role}
-                          onChange={(id) => void send(`/api/admin/users/${u.id}`, "PATCH", { role: id })}
+                          value={selectedRole}
+                          onChange={(id) => {
+                            if (edit?.saving) return;
+                            const role = id as Role;
+                            stage(role, hasAllGroups(role) ? [] : role === "group_manager" ? selectedGroups : selectedGroups.slice(0, 1));
+                          }}
                         />
                       )}
                     </td>
                     <td className="p-2">
-                      <SmartPicker
-                        scope="admin-groups"
-                        create={createGroup}
-                        label={`گروه ${u.display_name}`}
-                        items={groups.map((g) => ({ id: String(g.id), label: g.name }))}
-                        value={u.group_id === null ? "" : String(u.group_id)}
-                        clearLabel="بدون گروه"
-                        onChange={(id) => void send(`/api/admin/users/${u.id}`, "PATCH", { group_id: id === "" ? null : Number(id) })}
-                      />
+                      <UserGroupField role={selectedRole} label={`گروه ${u.display_name}`} groups={groups}
+                        create={createGroup} value={selectedGroups}
+                        onChange={(ids) => { if (!edit?.saving) stage(selectedRole, ids); }} />
+                      {edit && <div className="mt-1 flex flex-wrap gap-1">
+                        <Button variant="primary" size="sm" className="touch min-h-11"
+                          isDisabled={edit.saving || (!hasAllGroups(edit.role) && !edit.group_ids.length)}
+                          onPress={async () => {
+                            setEdits((current) => ({ ...current, [u.id]: { ...edit, saving: true } }));
+                            try {
+                              if (await send(`/api/admin/users/${u.id}`, "PATCH", { role: edit.role, group_ids: edit.group_ids })) discard();
+                              else stage(edit.role, edit.group_ids);
+                            } catch {
+                              stage(edit.role, edit.group_ids);
+                              setError("کاربر ذخیره نشد؛ دوباره تلاش کنید");
+                            }
+                          }}>
+                          <Icon name="save" size="sm" /> ذخیره
+                        </Button>
+                        <Button variant="ghost" size="sm" className="touch min-h-11" isDisabled={edit.saving} onPress={discard}>
+                          <Icon name="x" size="sm" /> انصراف
+                        </Button>
+                      </div>}
                     </td>
                     <td className="p-2">
                       <FieldInput
@@ -564,7 +614,8 @@ export default function AdminUsersPage() {
                       </div>
                     </td>
                   </tr>
-                )), USER_HEAD)}
+                  );
+                }), USER_HEAD)}
               </tbody>
             </table>
           </div>
@@ -574,6 +625,10 @@ export default function AdminUsersPage() {
           بی‌اعتبار می‌شوند.
         </p>
       </section>
+      {users !== null && <RoleHierarchy users={users} groups={groups} onFilter={(role) => {
+        setRoleFilter(role);
+        accountsTitle.current?.focus();
+      }} />}
     </div>    </>
   );
 }

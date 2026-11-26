@@ -185,6 +185,7 @@ export interface Asker {
 }
 
 export interface Decider {
+  group_ids?: number[];
   id: number;
   role: string;
   group_id: number | null;
@@ -209,7 +210,7 @@ export function canDecideDiscount(asker: Asker, decider: Decider, orderGroupId: 
   if (isOwnerRole(decider.role)) return true;
   if (decider.role !== "group_manager") return false;
   if (asker.role === "group_manager" || isOwnerRole(asker.role)) return false;
-  return decider.group_id !== null && decider.group_id === orderGroupId;
+  return orderGroupId !== null && (decider.group_ids?.includes(orderGroupId) ?? decider.group_id === orderGroupId);
 }
 
 /** A period's deductions against what the person earned in it: the part taken now, and the part

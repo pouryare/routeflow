@@ -16,13 +16,13 @@ const ctx: FlowContext = {
 
 describe("user add flow", () => {
   it("meets its budget and never offers the platform owner", () => {
-    assertFlowBudget(flow, [{ ctx, values: { name: "علی", phonenum: "0912" } }], { common: 4, longest: 5 });
+    assertFlowBudget(flow, [{ ctx, values: { name: "علی", groups: "3", phonenum: "0912" } }], { common: 4, longest: 5 });
     assertNoRawEnumLabels(flow);
     expect(ASSIGNABLE_ROLES(ROLES)).not.toContain("platform_owner");
   });
   it("a non-owner picks a group; the request carries the generated credentials", () => {
     let st = startFlow(flow, ctx);
-    st = answerStep(flow, ctx, st, ROLES.find((r) => r !== "owner" && r !== "platform_owner")!);
+    st = answerStep(flow, ctx, st, "phone_sales");
     st = answerStep(flow, ctx, st, "g3");
     st = answerStep(flow, ctx, st, "ok", "  علی رضایی ");
     st = answerStep(flow, ctx, st, "nophone");
@@ -38,6 +38,20 @@ describe("user add flow", () => {
     st = answerStep(flow, ctx, st, "ok", "09121234567");
     expect(userAddRequest(ctx, st)).toMatchObject({ group_id: null, phone: "09121234567", role: "owner" });
   });
+  it("a sales manager must pick one or more groups and the request carries them all", () => {
+    const step = answerStep(flow, ctx, startFlow(flow, ctx), "group_manager");
+    expect(() => answerStep(flow, ctx, step, "ok")).toThrow();
+    const selected = answerStep(flow, ctx, step, "ok", "3,4");
+    expect(userAddRequest(ctx, selected).group_ids).toEqual([3, 4]);
+    expect(userAddChips(ctx, selected)).toEqual(["", "مدیر فروش", "گروه شمال", "گروه جنوب"]);
+  });
+
+  it("a deputy skips group selection", () => {
+    const step = answerStep(flow, ctx, startFlow(flow, ctx), "rep_manager");
+    expect(step.stack.at(-1)).toBe("name");
+    expect(userAddRequest(ctx, step).group_id).toBeNull();
+  });
+
   it("the message to the new person has the name, username and password", () => {
     expect(credentialsMessage("علی", "u", "p")).toBe("علی\nنام کاربری: u\nرمز عبور: p");
   });
