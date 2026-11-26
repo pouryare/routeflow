@@ -20,7 +20,7 @@ function req(pathname: string, role: Role) {
 describe("the shareholder role", () => {
   it("is a role with a Persian name, a home page of its own and one tab", () => {
     expect(ROLES).toContain("shareholder");
-    expect(roleLabel("shareholder")).toBe("شریک");
+    expect(roleLabel("shareholder")).toBe("عضو هیئت‌مدیره / ذی‌نفع");
     expect(homePathFor("shareholder")).toBe("/my-share");
     expect(appTabs({ role: "shareholder" }).filter((t) => t.ready).map((t) => t.href)).toEqual(["/my-share"]);
     expect(hasSyncClient("shareholder")).toBe(false);
