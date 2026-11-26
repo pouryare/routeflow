@@ -11,6 +11,9 @@ on:
       - "**/*.md"
       - "docs/**"
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   # A snapshot-only bot update can wait for approval. Let the current check finish
@@ -32,35 +35,27 @@ jobs:
       DATABASE_URL: postgres://postgres:ci@localhost:5432/postgres
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - id: node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
           check-latest: true
           cache: npm
 
-      - run: npm ci
-
       - name: Build the PostgreSQL image (db/Dockerfile)
-        run: docker build -t routeflow-postgres db
+        uses: ./.github/actions/ci-postgres
 
       # fsync off and more connections: a throwaway CI database with one copy per test file.
       - name: Start PostgreSQL
         run: |
-          docker run -d --name pg -e POSTGRES_PASSWORD=ci -p 5432:5432 --shm-size=1g routeflow-postgres \
+          docker run -d --name pg -e POSTGRES_PASSWORD=ci -p 127.0.0.1:5432:5432 --shm-size=1g routeflow-postgres \
             postgres -c shared_preload_libraries=pg_stat_statements,pg_duckdb -c wal_level=logical -c jit=off \
                      -c max_connections=400 -c fsync=off -c synchronous_commit=off -c full_page_writes=off
-          # The image runs its init scripts on a temporary server, then restarts for real.
-          for i in $(seq 1 120); do docker logs pg 2>&1 | grep -q "PostgreSQL init process complete" && break; sleep 1; done
-          for i in $(seq 1 60); do docker exec pg pg_isready -h localhost -U postgres -q && break; sleep 1; done
-          docker logs pg 2>&1 | tail -5
 
-      - name: Every extension is installed
-        run: |
-          got=$(docker exec pg psql -U postgres -tAc "SELECT string_agg(extname, ',' ORDER BY extname) FROM pg_extension")
-          echo "$got"
-          for e in btree_gist pg_duckdb pg_stat_statements pg_trgm postgis; do echo ",$got," | grep -q ",$e," || { echo "missing $e"; exit 1; }; done
-          docker exec pg psql -U postgres -tAc "SHOW wal_level" | grep -qx logical
+      - run: npm ci
 
       - name: Type-check
         run: npm run typecheck
@@ -82,6 +77,16 @@ jobs:
       - name: Migrations are marked expand-only or contract
         run: node scripts/check-migrations.mjs
 
+      - name: Wait for PostgreSQL
+        run: bash .github/actions/ci-postgres/wait.sh
+
+      - name: Every extension is installed
+        run: |
+          got=$(docker exec pg psql -U postgres -tAc "SELECT string_agg(extname, ',' ORDER BY extname) FROM pg_extension")
+          echo "$got"
+          for e in btree_gist pg_duckdb pg_stat_statements pg_trgm postgis; do echo ",$got," | grep -q ",$e," || { echo "missing $e"; exit 1; }; done
+          docker exec pg psql -U postgres -tAc "SHOW wal_level" | grep -qx logical
+
       # tests/playwrightExtract needs a real browser and tests/smoke drives one; both have their own
       # config and are not part of this job.
       - name: Unit tests on PostgreSQL
@@ -100,6 +105,14 @@ jobs:
           for f in scripts/pg/*.mjs scripts/_db.mjs; do node --check "$f"; done
           RF_EXPECT_PGBACKREST=0 PG_APP_ROLE=routeflow_app \
             DATABASE_URL=postgres://postgres:ci@localhost:5432/rf_template node scripts/pg/doctor.mjs
+
+      - name: Restore Turbopack compiler cache
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .next/cache/turbopack
+          key: pr-ci-turbopack-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            pr-ci-turbopack-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
 
       # Builds for production, seeds the small demo dataset into its own database, starts the server
       # and times every main page against a generous budget. This is what fails if a page suddenly
