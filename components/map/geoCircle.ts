@@ -1,3 +1,5 @@
+import type * as GeoJSON from "geojson";
+
 /** A circle of `metres` around a point, as a GeoJSON polygon MapLibre can fill. MapLibre
  *  has no metre-radius circle of its own (circle layers are sized in pixels). */
 export function geoCircle(lat: number, lng: number, metres: number, steps = 48): GeoJSON.Feature<GeoJSON.Polygon> {

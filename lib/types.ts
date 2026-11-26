@@ -1,3 +1,4 @@
+import type * as GeoJSON from "geojson";
 import { distanceKm, type LatLng } from "./geo";
 import type { ContactOff } from "./contactPrefs";
 export type CoverageStatus = "visited" | "needs_coverage" | "not_allowed" | "unknown";

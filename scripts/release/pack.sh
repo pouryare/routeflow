@@ -59,11 +59,21 @@ if [ "$ARCH" != "$(node -p 'process.arch')" ]; then
 fi
 [ -d "$OUT/node_modules/@img/sharp-linux-$ARCH" ] || { echo "sharp for linux-$ARCH is missing" >&2; exit 1; }
 
-# The migration runner, pinned to the versions in package-lock.json.
+# The migration runner uses the root lock's direct versions and security overrides.
 mkdir -p "$OUT/tools"
-echo '{"private":true}' > "$OUT/tools/package.json"
-npm install --prefix "$OUT/tools" --no-save --no-audit --no-fund --omit=dev \
-  "node-pg-migrate@$(lockv node-pg-migrate)" "pg@$(lockv pg)" >/dev/null
+node --input-type=module - "$OUT/tools/package.json" <<'JS'
+import fs from "node:fs";
+const { packages } = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+const root = JSON.parse(fs.readFileSync("package.json", "utf8"));
+const tools = ["node-pg-migrate", "pg"];
+fs.writeFileSync(process.argv[2], JSON.stringify({
+  private: true,
+  dependencies: Object.fromEntries(tools.map((name) => [name, packages[`node_modules/${name}`].version])),
+  overrides: Object.fromEntries(tools.filter((name) => root.overrides?.[name]).map((name) => [name, root.overrides[name]])),
+}));
+JS
+npm install --prefix "$OUT/tools" --no-audit --no-fund --omit=dev >/dev/null
+rm -f "$OUT/tools/package-lock.json"
 
 # Node itself, checked against nodejs.org's published sums.
 NODE_TAR=node-v$NODE_VERSION-linux-$ARCH.tar.xz

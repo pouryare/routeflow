@@ -1,3 +1,4 @@
+import type * as GeoJSON from "geojson";
 import { cellToBoundary, cellToLatLng, latLngToCell } from "h3-js";
 
 /** The hexagon grid (h3-js, Apache-2.0): the city cut into honeycomb cells, so "per area" has one stable answer.
