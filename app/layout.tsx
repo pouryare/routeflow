@@ -2,9 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { COOKIE_NAME } from "@/lib/auth";
 import { requestHostname } from "@/lib/companyHost";
-import { getDb } from "@/lib/db";
-import { scopeForCompany, withDbScope } from "@/lib/database/scope";
-import { resolveHost } from "@/lib/repo/companyDomains";
+import { withDbScope } from "@/lib/database/scope";
+import { activeCompanyName, resolveHost } from "@/lib/repo/companyDomains";
 import { getSessionFromCookies, orgScopeId } from "@/lib/session";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import SoundSync from "@/components/SoundSync";
@@ -24,10 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const organizationId = session ? orgScopeId(session) : null;
   let companyName: string | undefined;
   if (organizationId != null) {
-    const company = await withDbScope(scopeForCompany(organizationId), () => getDb()
-      .prepare("SELECT name FROM organizations WHERE id = ? AND active = 1")
-      .get(organizationId)) as { name: string } | undefined;
-    companyName = company?.name.trim();
+    companyName = await activeCompanyName(organizationId);
   } else {
     const hostname = requestHostname(await headers());
     if (hostname) {

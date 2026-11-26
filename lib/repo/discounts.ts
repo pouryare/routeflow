@@ -6,6 +6,7 @@
  *  with the Toman each share comes to. A pending one changes nothing about the order's money; it
  *  only holds the order at review (advanceOrder refuses `passReview` while one waits). */
 
+import { isDeputy, isOwner } from "@/lib/roles";
 import type { Db } from "@/lib/database/client";
 import { getDb } from "@/lib/db";
 import {
@@ -97,10 +98,10 @@ export async function saveDiscountSettings(organizationId: number, s: DiscountSe
 
 function eligible(asker: Asker, decider: Decider, group: number | null, lines: LineSnapshot[], gross: number, amount: number, policy?: DiscountPolicy | null) {
   if (asker.id === decider.id) return false;
-  if (decider.role === "owner" || decider.role === "platform_owner") return true;
+  if (isOwner(decider.role)) return true;
   if (!policy) return discountCostReview(lines, gross, amount) === "covered" && canDecideDiscount(asker, decider, group);
   const tier = discountApprovalTier(lines, gross, amount, asker.role, policy);
-  if (decider.role === "rep_manager") return tier === "deputy";
+  if (isDeputy(decider.role)) return tier === "deputy";
   return tier === "manager" && canDecideDiscount(asker, decider, group);
 }
 
@@ -183,8 +184,8 @@ export async function requestDiscount(
     const amount = discountAmount(kind, value, total);
     const settings = await discountSettings(organizationId, db);
     const costReview = discountCostReview(lines, total, amount);
-    const isOwner = asker.role === "owner" || asker.role === "platform_owner";
-    const routing = costReview === "covered" || isOwner
+    const ownerRequest = isOwner(asker.role);
+    const routing = costReview === "covered" || ownerRequest
       ? routeDiscount(asker, discountPercentOf(amount, total), settings.auto_pass_pct)
       : "needs_approval";
     const id = Number(
@@ -205,10 +206,10 @@ export async function requestDiscount(
         .run(organizationId, id, orderId, s.user_id, s.ledger, s.share_pct);
     }
     const autoApprove = settings.policy
-      ? isOwner || discountApprovalTier(lines, total, amount, asker.role, settings.policy) === "rep"
+      ? ownerRequest || discountApprovalTier(lines, total, amount, asker.role, settings.policy) === "rep"
       : routing !== "needs_approval";
     if (autoApprove) {
-      const reason = isOwner && requiresExceptionReason(lines, total, amount, settings.policy)
+      const reason = ownerRequest && requiresExceptionReason(lines, total, amount, settings.policy)
         ? input.note?.trim() || DISCOUNT_REASONS.find(({ id }) => id === input.reason)?.label || input.reason
         : null;
       await settle(db, organizationId, id, "approved", asker.id, reason);
@@ -390,7 +391,7 @@ export async function pendingForDecider(organizationId: number, decider: Decider
     requested_at: string; requested_by: number; requested_by_name: string; requested_by_role: string;
   }[];
   const settings = await discountSettings(organizationId, db);
-  const mine = rows.filter((r) => decider.role === "rep_manager"
+  const mine = rows.filter((r) => isDeputy(decider.role)
     ? !!settings.policy && r.requested_by !== decider.id
     : canDecideDiscount({ id: r.requested_by, role: r.requested_by_role }, decider, r.group_id));
   if (mine.length === 0) return [];

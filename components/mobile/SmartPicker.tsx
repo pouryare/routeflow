@@ -166,7 +166,7 @@ export function PickerCreate({ create, initial = "", onCreated }: { create: Pick
           setSaving(false);
         }
       }}>{saving ? "در حال ذخیره…" : create.label}</AnswerButton>
-      <SkipButton onPress={() => { setDraft(null); setError(""); }} isDisabled={saving}>انصراف</SkipButton>
+      <SkipButton icon="x" onPress={() => { setDraft(null); setError(""); }} isDisabled={saving}>انصراف</SkipButton>
     </div>
   );
 }

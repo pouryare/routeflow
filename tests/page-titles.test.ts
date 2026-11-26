@@ -42,6 +42,7 @@ describe("page titles", () => {
 
   it("the root layout adds the app name through a template", () => {
     const root = readFileSync("app/layout.tsx", "utf8");
-    expect(root).toMatch(/template: "%s · RouteFlow"/);
+    expect(root).toContain('const brand = companyName || "RouteFlow"');
+    expect(root).toContain('template: `%s · ${brand}`');
   });
 });

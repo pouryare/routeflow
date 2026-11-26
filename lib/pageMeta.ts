@@ -255,7 +255,7 @@ export const PAGE_META: Record<string, PageMeta> = {
     title: "گزارش هیئت‌مدیره",
     titleEn: "Board overview",
     help: "page.myShare",
-    overview: "آمار ماهانهٔ شرکت",
+    overview: "درآمد، سود ناخالص، تعداد سفارش‌ها و وصولی ماهانهٔ شرکت را ببینید.",
   },
   "/accounting/suppliers": {
     title: "تأمین‌کنندگان",

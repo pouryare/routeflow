@@ -18,7 +18,7 @@ import UserAddFlow from "@/components/flows/UserAddFlow";
 import HandoverCard from "@/components/admin/HandoverCard";
 import LeaveCard from "@/components/admin/LeaveCard";
 import AssetsCard from "@/components/admin/AssetsCard";
-import { MANAGE_ROLES, ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
+import { isPlatformOwner, MANAGE_ROLES, ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
 import { faJalaliDate } from "@/lib/jalali";
 import { AVATAR_PRESETS } from "@/lib/avatarPresets";
 import { ASSIGNABLE_ROLES } from "@/lib/flows/userAdd";
@@ -440,7 +440,7 @@ export default function AdminUsersPage() {
                       />
                     </td>
                     <td className="p-2">
-                      {u.role === "platform_owner" ? (
+                      {isPlatformOwner(u.role) ? (
                         <span className="text-text-muted">{ROLE_LABEL.platform_owner}</span>
                       ) : (
                         <SmartPicker

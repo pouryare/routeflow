@@ -58,7 +58,7 @@ describe("the accounting shell", () => {
     expect(block).toMatch(/OWNER_ROLES/);
 
     // And the derivation itself must be from the constant, not its own list again.
-    expect(roles).toMatch(/isOwner\s*=\s*\(r:\s*Role\)\s*=>\s*OWNER_ROLES\.includes/);
+    expect(roles).toMatch(/isOwner\s*=\s*\(role:\s*string\)\s*=>\s*OWNER_ROLES\.some/);
   });
 
   it("gives every accounting route a pageMeta entry", () => {

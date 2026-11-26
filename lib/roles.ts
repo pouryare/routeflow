@@ -105,7 +105,8 @@ export const isAccountantPath = (pathname: string) => {
  *  this exists to prevent: it is correct for everything except `platform_owner`, who is a
  *  strict superset and would be locked out of the accounting section by a gate that reads
  *  right, tests green, and looks deliberate. */
-export const isOwner = (r: Role) => OWNER_ROLES.includes(r);
+export const isOwner = (role: string) => OWNER_ROLES.some((ownerRole) => ownerRole === role);
+export const isDeputy = (role: string) => role === "rep_manager";
 
 /** Who may record a sale: every role except the rep manager, who manages the people who sell.
  *  The order API admits exactly this set, and every «ثبت سفارش تازه» button asks it first, so
