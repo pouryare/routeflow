@@ -18,7 +18,8 @@
     "check:mobile": "node scripts/check-mobile-rules.mjs",
     "skeletons:capture": "node scripts/capture-skeletons.mjs",
     "check:architecture": "node scripts/check-architecture.mjs --check",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "next typegen && node node_modules/typescript/bin/tsc --noEmit",
+    "typecheck:ts7": "next typegen && node node_modules/typescript-native/bin/tsc --noEmit",
     "perf:smoke": "bash scripts/perf/ci-smoke.sh",
     "db:pg:migrate": "node-pg-migrate up -m db/migrations",
     "db:pg:types": "kysely-codegen",
@@ -82,6 +83,7 @@
     "squawk-cli": "^2.74.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
+    "typescript-native": "npm:typescript@7.0.2",
     "vitest": "^5.1.2"
   },
   "overrides": {

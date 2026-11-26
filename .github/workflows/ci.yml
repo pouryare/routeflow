@@ -60,6 +60,11 @@ jobs:
       - name: Type-check
         run: npm run typecheck
 
+      # Keep the existing checker required while the native compiler gains CI coverage.
+      - name: Type-check with TypeScript 7
+        continue-on-error: true
+        run: npm run typecheck:ts7
+
       - name: Lint
         run: npm run lint
 
