@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@heroui/react";
+import RoleHierarchy from "@/components/admin/RoleHierarchy";
 import UserGroupField from "@/components/admin/UserGroupField";
 import { hasAllGroups } from "@/lib/userGroups";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
@@ -214,7 +215,10 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserRow[] | null>(null);
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [form, setForm] = useState(EMPTY);
+  const [roleFilter, setRoleFilter] = useState<Role | null>(null);
+  const accountsTitle = useRef<HTMLHeadingElement>(null);
   const [edits, setEdits] = useState<Record<number, { role: Role; group_ids: number[]; saving?: boolean }>>({});
+  const visibleUsers = users?.filter((user) => roleFilter === null || user.role === roleFilter);
   const canCreate = hasAllGroups(form.role) || form.group_ids.length > 0;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -388,9 +392,17 @@ export default function AdminUsersPage() {
       {users !== null && <HandoverCard people={users.filter((u) => u.active).map((u) => ({ id: u.id, display_name: u.display_name }))} />}
 
       <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="sechead__title mb-3">حساب‌ها</h2>
-        {users === null ? (
+        <h2 ref={accountsTitle} tabIndex={-1} className="sechead__title mb-3 scroll-mt-24">حساب‌ها</h2>
+        {roleFilter && <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+          <span role="status">{ROLE_LABEL[roleFilter]}</span>
+          <Button variant="ghost" size="sm" className="touch min-h-11 text-accent" onPress={() => setRoleFilter(null)}>
+            نمایش همه حساب‌ها
+          </Button>
+        </div>}
+        {visibleUsers === undefined ? (
           <p className="text-sm text-text-muted">در حال بارگذاری…</p>
+        ) : visibleUsers.length === 0 ? (
+          <p className="text-sm text-text-muted">حسابی یافت نشد.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="acct-cards w-full text-right text-sm md:min-w-3xl">
@@ -410,7 +422,7 @@ export default function AdminUsersPage() {
                 </tr>
               </thead>
               <tbody>
-                {labelCells(users.map((u) => {
+                {labelCells(visibleUsers.map((u) => {
                   const savedGroups = u.group_id === null ? [] : [u.group_id, ...(u.additional_group_ids ?? [])];
                   const edit = edits[u.id];
                   const selectedRole = edit?.role ?? u.role;
@@ -608,6 +620,10 @@ export default function AdminUsersPage() {
           بی‌اعتبار می‌شوند.
         </p>
       </section>
+      {users !== null && <RoleHierarchy users={users} groups={groups} onFilter={(role) => {
+        setRoleFilter(role);
+        accountsTitle.current?.focus();
+      }} />}
     </div>    </>
   );
 }
