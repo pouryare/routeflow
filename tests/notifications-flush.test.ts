@@ -20,6 +20,12 @@ vi.mock("@/lib/telegram", () => ({
   editTelegram: vi.fn(),
 }));
 
+// Keep real VAPID validation while replacing the outbound transport.
+vi.mock("web-push", async (importOriginal) => {
+  const real = await importOriginal<typeof import("web-push")>();
+  return { ...real, sendNotification: vi.fn<typeof real.sendNotification>() };
+});
+
 const { getDb } = await import("@/lib/db");
 const { sendTelegram, editTelegram } = await import("@/lib/telegram");
 const { webpush } = await import("@/lib/push");
@@ -27,7 +33,7 @@ const { flushNotifications } = await import("@/lib/repo/notifications");
 
 const tgSend = vi.mocked(sendTelegram);
 const tgEdit = vi.mocked(editTelegram);
-const pushSend = vi.spyOn(webpush, "sendNotification");
+const pushSend = vi.mocked(webpush.sendNotification);
 
 afterAll(() => {
   for (const s of ["", "-wal", "-shm"]) fs.rmSync(`${testDbPath}${s}`, { force: true });
