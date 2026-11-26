@@ -15,7 +15,9 @@ export default function UserGroupField({ role, label, groups, value, onChange, c
   create: PickerCreateAction;
 }) {
   if (hasAllGroups(role)) {
-    return <Button aria-label={label} isDisabled variant="secondary" className="min-h-11 justify-start">همه گروه‌ها</Button>;
+    return <Button aria-label={label} isDisabled variant="secondary" className="min-h-11 justify-start">
+      <Icon name="users" size="sm" /> همه گروه‌ها
+    </Button>;
   }
 
   if (role !== "group_manager") {

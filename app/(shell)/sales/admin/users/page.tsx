@@ -396,6 +396,7 @@ export default function AdminUsersPage() {
         {roleFilter && <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
           <span role="status">{ROLE_LABEL[roleFilter]}</span>
           <Button variant="ghost" size="sm" className="touch min-h-11 text-accent" onPress={() => setRoleFilter(null)}>
+            <Icon name="x" size="sm" />
             نمایش همه حساب‌ها
           </Button>
         </div>}
@@ -504,8 +505,12 @@ export default function AdminUsersPage() {
                               stage(edit.role, edit.group_ids);
                               setError("کاربر ذخیره نشد؛ دوباره تلاش کنید");
                             }
-                          }}>ذخیره</Button>
-                        <Button variant="ghost" size="sm" className="touch min-h-11" isDisabled={edit.saving} onPress={discard}>انصراف</Button>
+                          }}>
+                          <Icon name="save" size="sm" /> ذخیره
+                        </Button>
+                        <Button variant="ghost" size="sm" className="touch min-h-11" isDisabled={edit.saving} onPress={discard}>
+                          <Icon name="x" size="sm" /> انصراف
+                        </Button>
                       </div>}
                     </td>
                     <td className="p-2">

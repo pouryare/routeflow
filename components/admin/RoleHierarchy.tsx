@@ -63,6 +63,7 @@ export default function RoleHierarchy({ users, groups, onFilter }: {
               </li>)}
             </ul> : <p className="text-sm text-text-muted">حسابی برای این نقش ثبت نشده است.</p>}
             <Button variant="ghost" size="sm" className="touch mt-1 min-h-11 px-2 text-accent" onPress={() => onFilter(role)}>
+              <Icon name="users" size="sm" />
               نمایش در حساب‌ها
             </Button>
           </div>}
