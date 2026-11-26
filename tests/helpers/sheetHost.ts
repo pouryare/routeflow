@@ -12,10 +12,10 @@ vi.mock("@heroui/react", async (orig) => {
     createElement(tag, { className, role }, children as never);
   // A closed sheet stays in the markup, hidden, the way the hand-built sheets were: tests read
   // what a sheet would offer without having to open it in a server render.
-  const Root = ({ isOpen, children }: P) =>
+  const Backdrop = ({ isOpen, children }: P) =>
     isOpen ? createElement(Fragment, null, children as never) : createElement("div", { hidden: true }, children as never);
-  const Drawer = Object.assign(Root, {
-    Backdrop: part("div"),
+  const Drawer = {
+    Backdrop,
     Content: part("div"),
     Dialog: part("section", "dialog"),
     Handle: part("div"),
@@ -23,6 +23,6 @@ vi.mock("@heroui/react", async (orig) => {
     Heading: part("h2"),
     Body: part("div"),
     Footer: part("div"),
-  });
+  };
   return { ...real, Drawer };
 });
