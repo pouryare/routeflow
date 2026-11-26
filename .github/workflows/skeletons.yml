@@ -39,7 +39,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'github-actions[bot]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') && 45 || 30 }}
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       SESSION_SECRET: ci-secret-not-for-production-0123456789
@@ -83,9 +83,12 @@ jobs:
             pr-skeletons-turbopack-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
 
       - name: Recapture every page
+        env:
+          SKELETON_BENCHMARK: ${{ contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') }}
         run: bash scripts/skeletons-ci.sh
 
       - name: Commit what changed
+        if: ${{ !contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') }}
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
           GH_TOKEN: ${{ github.token }}

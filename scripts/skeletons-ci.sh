@@ -19,11 +19,34 @@ npm run build > "$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log"; exit 1; 
 
 DATABASE_URL="$(node -e 'const u=new URL(process.env.DATABASE_URL);u.pathname="/"+process.argv[1];console.log(u.toString())' "$DEMO_DB")" npx next start -p "$PORT" > "$WORK/server.log" 2>&1 &
 SERVER=$!
-trap 'kill $SERVER 2>/dev/null || true' EXIT
+trap 'kill "$SERVER" 2>/dev/null || true; rm -rf "$WORK"' EXIT
 
 for _ in $(seq 1 60); do
   curl -fs -o /dev/null "http://localhost:$PORT/login" && break
   sleep 1
 done
 
-PORT="$PORT" node scripts/capture-skeletons.mjs
+export PORT
+if [[ "${SKELETON_BENCHMARK:-false}" != true ]]; then
+  node scripts/capture-skeletons.mjs
+  exit
+fi
+
+summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
+for run in serial parallel-1 parallel-2; do
+  workers=2
+  if [[ "$run" == serial ]]; then workers=1; fi
+  cp -a lib/skeletons "$WORK/$run"
+  start=$SECONDS
+  SKELETON_OUTPUT_DIR="$WORK/$run" SKELETON_WORKERS="$workers" node scripts/capture-skeletons.mjs
+  echo "Skeleton capture $run ($workers workers): $((SECONDS - start)) seconds" >> "$summary"
+done
+
+for run in parallel-1 parallel-2; do
+  if diff -qr "$WORK/serial" "$WORK/$run" > "$WORK/$run.diff"; then
+    echo "$run matches the serial snapshots byte for byte." >> "$summary"
+  else
+    echo "$run differs from the serial snapshots:" >> "$summary"
+    cat "$WORK/$run.diff" >> "$summary"
+  fi
+done
