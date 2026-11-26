@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 
 /** A few shop photos side by side: the picked one opens wide while the others give way to thin strips.
@@ -24,11 +25,11 @@ function PhotoAccordion({
           type="button"
           aria-label={p.caption ?? `عکس ${i + 1}`}
           aria-current={i === active ? "true" : undefined}
-          className="photoacc__item"
+          className="photoacc__item relative"
           data-open={i === active}
           onClick={() => (i === active ? onView(p.id) : setOpen(i))}
         >
-          <img src={`/api/photos/${p.id}/file?size=thumb`} alt={p.caption ?? ""} loading="lazy" decoding="async" />
+          <Image fill unoptimized src={`/api/photos/${p.id}/file?size=thumb`} alt={p.caption ?? ""} loading="lazy" decoding="async" />
         </button>
       ))}
     </div>
@@ -56,9 +57,9 @@ export default function PhotoThumbs({
           aria-label={p.caption ?? `عکس ${i + 1}`}
           onClick={() => onView(p.id)}
           aria-pressed={picked ? picked.includes(p.id) : undefined}
-          className={`aspect-square overflow-hidden rounded-[var(--radius-sm)] border transition-[border-color] duration-[var(--dur-base)] ease-[var(--ease-out)] hover:border-accent ${picked?.includes(p.id) ? "border-accent ring-2 ring-accent" : "border-border"}`}
+          className={`relative aspect-square overflow-hidden rounded-[var(--radius-sm)] border transition-[border-color] duration-[var(--dur-base)] ease-[var(--ease-out)] hover:border-accent ${picked?.includes(p.id) ? "border-accent ring-2 ring-accent" : "border-border"}`}
         >
-          <img src={`/api/photos/${p.id}/file?size=thumb`} alt={p.caption ?? ""} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+          <Image fill unoptimized src={`/api/photos/${p.id}/file?size=thumb`} alt={p.caption ?? ""} loading="lazy" decoding="async" className="h-full w-full object-cover" />
         </button>
       ))}
     </div>

@@ -56,6 +56,13 @@ const eslintConfig = defineConfig([
     files: ["components/meridian/Avatar.tsx", "app/(shell)/sales/admin/users/page.tsx", "components/storage/StorageTrash.tsx"],
     rules: { "@next/next/no-img-element": "off" },
   },
+  {
+    /* Lesson images and the original-ratio crop preview take their height from the
+     * image itself. Their sources are authenticated URLs and browser-local blob URLs,
+     * respectively, so they load directly in the browser. */
+    files: ["components/academy/LessonBody.tsx", "components/mobile/PhotoCropSheet.tsx"],
+    rules: { "@next/next/no-img-element": "off" },
+  },
 ]);
 
 export default eslintConfig;

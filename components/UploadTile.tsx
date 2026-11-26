@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { Icon } from "@/components/meridian/Icon";
 import { faDigits } from "@/lib/format";
 
@@ -17,7 +18,7 @@ export default function UploadTile({ src, percent, state, onRetry, onDismiss }: 
   const len = 2 * Math.PI * r;
   return (
     <div className="uploadtile" data-state={state}>
-      <img src={src} alt="" />
+      <Image unoptimized loading="eager" width={96} height={96} src={src} alt="" />
       <div className="uploadtile__veil" role="status" aria-live="polite">
         {state === "failed" ? (
           <>

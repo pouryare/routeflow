@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { Icon } from "@/components/meridian/Icon";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
@@ -25,7 +26,7 @@ interface Item {
 
 function Picture({ id, size }: { id: number | null; size: "thumb" | "full" }) {
   if (id === null) return <div className="catalogue__noimg" aria-hidden="true"><Icon name="package" size="lg" /></div>;
-  return <img className="catalogue__img" src={`/api/content-images/${id}/file${size === "thumb" ? "?size=thumb" : ""}`} alt="" loading="lazy" />;
+  return <Image unoptimized width={size === "thumb" ? 96 : 128} height={96} className="catalogue__img" src={`/api/content-images/${id}/file${size === "thumb" ? "?size=thumb" : ""}`} alt="" loading="lazy" />;
 }
 
 export default function CatalogueBrowser({ items, asOf, hasVan }: { items: Item[]; asOf: string; hasVan: boolean }) {

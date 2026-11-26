@@ -451,13 +451,14 @@ describe("every button carries an icon", () => {
     for (const f of [...walk("app"), ...walk("components")]) {
       if (ALLOWED_ICONLESS.includes(f.split(path.sep).join("/"))) continue;
       const src = read(f);
+      const usesNextImage = /import Image from ["']next\/image["']/.test(src);
       for (let i = src.indexOf("<button"); i !== -1; i = src.indexOf("<button", i + 1)) {
         const body = elementBody(src, i);
         if (!body) continue;
         const content = elementContent(src, i, src.indexOf(">", i) + 1 + body.length);
         // a button that IS its own picture, or renders one, is not iconless
         if (/<(?:Icon|BusyIcon)\b/.test(content) || /<svg\b/.test(content)) continue; // BusyIcon renders an Icon, or a spinner while busy
-        if (/<img\b/.test(content)) continue;
+        if (/<img\b/.test(content) || (usesNextImage && /<Image\b/.test(content))) continue;
         // …and a button that says out loud why it needs no picture is not unconsidered.
         if (RECORDED_REASON.test(content)) continue;
         const line = src.slice(0, i).split("\n").length;
