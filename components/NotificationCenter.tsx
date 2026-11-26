@@ -110,42 +110,54 @@ export default function NotificationCenter({ onUnread, onNavigate }: { onUnread:
             {/* A short swipe either way flips read and unread; tapping the row still opens and reads it. */}
             <SwipeRow
               short
+              ownButtons={false}
               peek="notifications"
               start={g.unread_count ? { label: "خوانده شد", icon: "check", run: () => void markGroup(g.group_key) } : { label: "نخوانده", icon: "bell", run: () => void markGroup(g.group_key, true) }}
             >
-            <Button
-              variant="ghost"
-              className="notifrow"
-              aria-expanded={g.count === 1 && g.href ? undefined : open === g.group_key}
-              onPress={() => {
-                if (g.count === 1 && g.href) {
-                  if (g.unread_count) void markGroup(g.group_key);
-                  onNavigate?.();
-                  router.push(g.href);
-                  return;
-                }
-                setOpen(open === g.group_key ? null : g.group_key);
-                if (g.unread_count) void markGroup(g.group_key);
-              }}
-            >
-              <Icon name="bell" size="md" />
-              <span
-                aria-hidden
-                className="mt-[0.35rem] h-2 w-2 shrink-0 rounded-full"
-                style={{ background: g.unread_count ? "var(--accent)" : "transparent" }}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block text-[length:var(--text-sm)] text-[var(--foreground)]">
-                  {g.title_fa}
-                  {g.count > 1 ? ` · ${faNum(g.count)}` : ""}
-                </span>
-                {g.body_fa && (
-                  <span className="block truncate text-[length:var(--text-xs)] text-[var(--muted)]">
-                    {g.body_fa}
+              <div className="flex items-center pe-2">
+                <Button
+                  variant="ghost"
+                  className="notifrow min-w-0 flex-1"
+                  aria-expanded={g.count === 1 && g.href ? undefined : open === g.group_key}
+                  onPress={() => {
+                    if (g.count === 1 && g.href) {
+                      if (g.unread_count) void markGroup(g.group_key);
+                      onNavigate?.();
+                      router.push(g.href);
+                      return;
+                    }
+                    setOpen(open === g.group_key ? null : g.group_key);
+                    if (g.unread_count) void markGroup(g.group_key);
+                  }}
+                >
+                  <Icon name="bell" size="md" />
+                  <span
+                    aria-hidden
+                    className="mt-[0.35rem] h-2 w-2 shrink-0 rounded-full"
+                    style={{ background: g.unread_count ? "var(--accent)" : "transparent" }}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[length:var(--text-sm)] text-[var(--foreground)]">
+                      {g.title_fa}
+                      {g.count > 1 ? ` · ${faNum(g.count)}` : ""}
+                    </span>
+                    {g.body_fa && (
+                      <span className="block truncate text-[length:var(--text-xs)] text-[var(--muted)]">
+                        {g.body_fa}
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-            </Button>
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="notifrow__read touch shrink-0"
+                  onPress={() => void markGroup(g.group_key, !g.unread_count)}
+                >
+                  <Icon name={g.unread_count ? "check" : "bell"} size="sm" />
+                  {g.unread_count ? "خوانده شد" : "نخوانده"}
+                </Button>
+              </div>
             </SwipeRow>
             {g.title_fa === "راننده کمک می‌خواهد" && /09\d{9}/.test(g.body_fa ?? "") && (
               <a href={`tel:${(g.body_fa ?? "").match(/09\d{9}/)![0]}`} className="touch mx-[var(--space-5)] mb-[var(--space-2)] inline-flex min-h-11 items-center gap-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--accent)] no-underline">
