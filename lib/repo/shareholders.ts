@@ -59,11 +59,6 @@ export async function listShareholders(db: Db, organizationId: number): Promise<
   return rows.map((r) => ({ ...r, active: r.active === 1 }));
 }
 
-/** The shareholder record of a logged-in user in this company, if they are one. */
-export async function shareholderOfUser(db: Db, organizationId: number, userId: number): Promise<Shareholder | null> {
-  return (await listShareholders(db, organizationId)).find((s) => s.userId === userId) ?? null;
-}
-
 /** Record a full set of shares for a scope from a date. Replaces a set already recorded for the same date. */
 export async function setShares(
   db: Db,

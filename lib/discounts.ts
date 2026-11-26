@@ -43,8 +43,8 @@ export function normalizeDiscountEntry(kind: DiscountEntryKind, value: number, t
 }
 
 export const DISCOUNT_TIERS = ["rep", "manager", "deputy"] as const;
-export type DiscountTier = typeof DISCOUNT_TIERS[number];
-export type DiscountLimit = { percent: number; toman: number; margin: number };
+type DiscountTier = typeof DISCOUNT_TIERS[number];
+type DiscountLimit = { percent: number; toman: number; margin: number };
 export type DiscountPolicy = Record<DiscountTier, DiscountLimit> & { delivery: number; commission: number };
 
 export function validDiscountPolicy(value: unknown): value is DiscountPolicy {

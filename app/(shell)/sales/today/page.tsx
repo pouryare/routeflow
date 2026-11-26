@@ -21,7 +21,7 @@ import { cardFor } from "@/lib/repo/briefingCards";
 import RolePicker from "@/components/today/RolePicker";
 import SweepButton from "@/components/SweepButton";
 import PageHeader from "@/components/meridian/PageHeader";
-import { isVanRole, isOwner, isPhoneSales, roleLabel, MANAGE_ROLES } from "@/lib/roles";
+import { isVanRole, isDeputy, isOwner, isPhoneSales, roleLabel, MANAGE_ROLES } from "@/lib/roles";
 import { earningsSoFar } from "@/lib/repo/earningsSoFar";
 import EarningsCard from "@/components/today/EarningsCard";
 import { weekVsLast } from "@/lib/repo/weekCompare";
@@ -102,7 +102,7 @@ export default async function SalesTodayPage() {
       {/* A7: owner only, the same people the accounting pages these tiles open let in. */}
       {isOwner(session.role) && <MoneyTiles t={await moneyTilesFor(session.organizationId)} />}
 
-      {session.role === "rep_manager" && <DiscountDeckEntry
+      {isDeputy(session.role) && <DiscountDeckEntry
         approvals={await pendingForDecider(session.organizationId, { id: session.user.id, role: session.role, group_id: session.groupId })}
       />}
       {MANAGE_ROLES.includes(session.role) && (

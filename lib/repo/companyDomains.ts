@@ -3,6 +3,14 @@
  *  withDbScope("system") (lib/database/scope.ts). */
 
 import { getDb } from "@/lib/db";
+import { scopeForCompany, withDbScope } from "@/lib/database/scope";
+
+export async function activeCompanyName(organizationId: number): Promise<string | undefined> {
+  const company = await withDbScope(scopeForCompany(organizationId), () => getDb()
+    .prepare("SELECT name FROM organizations WHERE id = ? AND active = 1")
+    .get(organizationId)) as { name: string } | undefined;
+  return company?.name.trim();
+}
 import { isPlatformOwner } from "@/lib/roles";
 
 export type DomainStatus = "waiting_dns" | "waiting_arvan" | "active" | "failed";

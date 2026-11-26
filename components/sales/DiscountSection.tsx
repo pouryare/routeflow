@@ -17,6 +17,16 @@ import {
   type Payer,
 } from "@/lib/discountDraft";
 
+const examples = {
+  percent: "مثال: ۵٪ از سفارش ۲٬۰۰۰٬۰۰۰ تومانی، یعنی ۱۰۰٬۰۰۰ تومان تخفیف.",
+  amount: "مثال: ۱۰۰٬۰۰۰ تومان را یک بار از مبلغ کل سفارش کم می‌کنیم.",
+  target: "مثال: برای سفارش ۲٬۰۰۰٬۰۰۰ تومانی که روی ۱٬۹۰۰٬۰۰۰ توافق شده، مبلغ توافقی را وارد کنید.",
+  pack_price: "مثال: برای توافق روی هر بسته ۹۵٬۰۰۰ تومان، عدد ۹۵٬۰۰۰ را وارد کنید.",
+  pack_amount: "مثال: ۵٬۰۰۰ تومان تخفیف برای هر بسته در سفارش ۱۰ بسته‌ای، یعنی ۵۰٬۰۰۰ تومان تخفیف کل.",
+  free_packs: "مثال: برای خرید ۱۰ بسته و هدیهٔ ۱ بسته، ۱۱ بسته در سفارش بگذارید و اینجا عدد ۱ را وارد کنید.",
+};
+const valueLabels = { percent: "درصد تخفیف", amount: "مبلغ تخفیف", target: "مبلغ نهایی توافق‌شده", pack_price: "قیمت توافقی هر بسته", pack_amount: "مبلغ تخفیف هر بسته", free_packs: "تعداد بستهٔ رایگان" };
+
 /** «تخفیف» on the order form: one tap opens it, then the amount (percent or toman, on the keypad), the
  *  reason as chips, and whose commission pays for it. Nobody chosen means the company absorbs it.
  *
@@ -55,15 +65,6 @@ export default function DiscountSection({
   }
 
   const s = summarize(draft, total, payers, singleLinePacks);
-  const examples = {
-    percent: "مثال: ۵٪ از سفارش ۲٬۰۰۰٬۰۰۰ تومانی، یعنی ۱۰۰٬۰۰۰ تومان تخفیف.",
-    amount: "مثال: ۱۰۰٬۰۰۰ تومان را یک بار از مبلغ کل سفارش کم می‌کنیم.",
-    target: "مثال: برای سفارش ۲٬۰۰۰٬۰۰۰ تومانی که روی ۱٬۹۰۰٬۰۰۰ توافق شده، مبلغ توافقی را وارد کنید.",
-    pack_price: "مثال: برای توافق روی هر بسته ۹۵٬۰۰۰ تومان، عدد ۹۵٬۰۰۰ را وارد کنید.",
-    pack_amount: "مثال: ۵٬۰۰۰ تومان تخفیف برای هر بسته در سفارش ۱۰ بسته‌ای، یعنی ۵۰٬۰۰۰ تومان تخفیف کل.",
-    free_packs: "مثال: برای خرید ۱۰ بسته و هدیهٔ ۱ بسته، ۱۱ بسته در سفارش بگذارید و اینجا عدد ۱ را وارد کنید.",
-  };
-  const valueLabels = { percent: "درصد تخفیف", amount: "مبلغ تخفیف", target: "مبلغ نهایی توافق‌شده", pack_price: "قیمت توافقی هر بسته", pack_amount: "مبلغ تخفیف هر بسته", free_packs: "تعداد بستهٔ رایگان" };
   const picked = new Set(draft.payers.map((p) => p.key));
   const sharesShown = draft.payers.length > 1;
 
@@ -93,9 +94,7 @@ export default function DiscountSection({
           onChange: (v) => onChange({ ...draft, kind: isDiscountEntryKind(v) ? v : "percent", value: "" }),
         }}
       />
-      <p className="text-sm text-[var(--muted)]">
-        {examples[draft.kind]}
-      </p>
+      <DiscountExample kind={draft.kind} />
       <p className="text-sm text-[var(--muted)]">
         اگر بهای کالا نامشخص باشد یا قیمت پس از تخفیف بهای یکی از کالاها را پوشش ندهد، تأیید مدیرعامل لازم است.
       </p>
@@ -181,4 +180,8 @@ export default function DiscountSection({
       </div>
     </section>
   );
+}
+
+function DiscountExample({ kind }: { kind: keyof typeof examples }) {
+  return <p className="text-sm text-[var(--muted)]">{examples[kind]}</p>;
 }
