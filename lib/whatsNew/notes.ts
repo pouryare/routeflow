@@ -21,6 +21,12 @@ const SELLERS: Role[] = ["phone_sales"];
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "2026-11-26",
+    items: [
+      { text: "هنگام ساخت حساب، برای مدیر فروش می‌توانید چند گروه انتخاب کنید. معاون مدیرعامل به همه گروه‌های شرکت دسترسی دارد.", roles: ["platform_owner", "owner"] },
+    ],
+  },
+  {
     version: "2026-11-23",
     items: [
       { text: "در «قانون‌ها» هر قانون «سابقهٔ اجرا» دارد (آخرین ۳۰ بار و چیزی که ساخته) و می‌توانید «سقف در روز» بگذارید تا قانونی سیل کار و هشدار نسازد.", roles: ["platform_owner", "owner"] },

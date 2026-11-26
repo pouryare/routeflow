@@ -173,6 +173,7 @@ export interface OrganizationRow {
 }
 
 export interface UserRow {
+  additional_group_ids?: (number | string)[];
   id: number;
   username: string;
   password_hash: string;

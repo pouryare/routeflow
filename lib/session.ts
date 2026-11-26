@@ -18,8 +18,10 @@ export interface Session {
    *  role is `field_rep` still has to be assignable a delivery run, so anything deciding
    *  "can this person be given this work" asks THIS, never `.role`. */
   roles: Role[];
-  /** null for an owner or platform_owner, who are not scoped to any one group. */
+  /** Primary group for features that store a single group on new records. */
   groupId: number | null;
+  /** Tenant-validated assignments for managers with multiple groups. */
+  managedGroupIds?: number[];
   /** The tenant. Every business read is narrowed to this, except for a platform_owner. */
   organizationId: number;
   /** The owner acting as this user (Login-As), or undefined for an ordinary session. */
@@ -134,11 +136,17 @@ async function resolveSession(token: string | undefined | null): Promise<Session
     if (org) actingOrg = org.id;
   }
 
+  const managedGroupIds = role === "rep_manager" ? await ownerGroupIds(user.organization_id)
+    : role === "group_manager" && user.additional_group_ids?.length
+      ? (await ownerGroupIds(user.organization_id)).filter((id) => id === user.group_id || user.additional_group_ids?.some((groupId) => Number(groupId) === id))
+      : undefined;
+
   return {
     user,
     role,
     roles,
-    groupId: user.group_id,
+    groupId: role === "rep_manager" ? null : user.group_id,
+    managedGroupIds,
     organizationId: actingOrg ?? user.organization_id,
     actorId,
     actingOrg,
@@ -254,9 +262,20 @@ export async function scopeGroupIds(session: Session): Promise<number[] | "all">
   session = scopeView(session);
   if (session.role === "platform_owner") return "all";
 
-  if (session.role === "owner") return await ownerGroupIds(session.organizationId);
+  if (session.role === "owner" || session.role === "rep_manager") return await ownerGroupIds(session.organizationId);
 
-  return session.groupId === null ? [] : [session.groupId];
+  return assignedGroupIds(session);
+}
+
+export function assignedGroupIds(session: Session): number[] {
+  return session.managedGroupIds ?? (session.groupId === null ? [] : [session.groupId]);
+}
+
+function assignedGroupFilter(session: Session, column: string): { sql: string; params: number[] } {
+  const ids = assignedGroupIds(session);
+  if (!ids.length) return { sql: " AND 1 = 0", params: [] };
+  if (ids.length === 1) return { sql: ` AND ${column} = ?`, params: ids };
+  return { sql: ` AND ${column} IN (${ids.map(() => "?").join(", ")})`, params: ids };
 }
 
 /** A SQL fragment to append to a WHERE clause, plus its parameters.
@@ -448,8 +467,8 @@ export function isCrmManager(role: Role): boolean {
 /** CRM visibility, as a WHERE fragment on a customers alias.
  *
  *    owner            the organisation
- *    group_manager,
- *    rep_manager      their group (no group: nothing)
+ *    group_manager    their assigned groups
+ *    rep_manager      all groups in their organisation
  *    salesperson      businesses they own, plus their group's unassigned pool
  *    driver           nothing -- drivers reach only their verification visits, through
  *                     lib/repo/crm/driverVisits.ts
@@ -465,8 +484,8 @@ export function crmFilter(session: Session, alias = "c"): { sql: string; params:
       return { sql: ` AND ${a}organization_id = ?`, params: [session.organizationId] };
     case "group_manager":
     case "rep_manager":
-      if (session.groupId === null) return { sql: " AND 1 = 0", params: [] };
-      return { sql: ` AND ${a}organization_id = ? AND ${a}group_id = ?`, params: [session.organizationId, session.groupId] };
+      const scope = assignedGroupFilter(session, `${a}group_id`);
+      return { sql: ` AND ${a}organization_id = ?${scope.sql}`, params: [session.organizationId, ...scope.params] };
     case "phone_sales":
       if (session.groupId === null) {
         return { sql: ` AND ${a}organization_id = ? AND ${a}owner_user_id = ?`, params: [session.organizationId, session.user.id] };
@@ -487,7 +506,7 @@ export function canSeeBusiness(session: Session, row: BusinessScopeRow): boolean
   if (session.role === "platform_owner") return true;
   if (row.organization_id !== session.organizationId) return false;
   if (session.role === "owner") return true;
-  if (session.role === "group_manager" || session.role === "rep_manager") return session.groupId !== null && row.group_id === session.groupId;
+  if (session.role === "group_manager" || session.role === "rep_manager") return row.group_id !== null && assignedGroupIds(session).includes(row.group_id);
   if (session.role === "phone_sales") {
     return row.owner_user_id === session.user.id || (row.owner_user_id === null && session.groupId !== null && row.group_id === session.groupId);
   }
@@ -555,8 +574,7 @@ export function orderFilter(session: Session, alias = "o"): { sql: string; param
   // empty fragment widens the query to everything rather than narrowing it to nothing.
   // No separate organisation guard needed -- group_id already belongs to exactly one
   // organisation, the same transitive safety groupFilter relies on.
-  if (session.groupId === null) return { sql: " AND 1 = 0", params: [] };
-  return { sql: ` AND ${alias}.group_id = ?`, params: [session.groupId] };
+  return assignedGroupFilter(session, `${alias}.group_id`);
 }
 
 /** Whether this session may write a row hanging off the given entity. Same rule as the

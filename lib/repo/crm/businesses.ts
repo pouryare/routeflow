@@ -2,10 +2,9 @@ import { getDb } from "@/lib/db";
 import { compileFilter, parseTyped, type FilterNode } from "@/lib/filterSpec";
 import { CUSTOMER_FILTER_MENU } from "@/lib/customerFilterMenu";
 import { escapeLike } from "@/lib/persian";
-import { isOwner } from "@/lib/roles";
 import { AT_WORK_SQL } from "@/lib/repo/leave";
 import { tehranTodayIso } from "@/lib/jalali";
-import { canSeeBusiness, crmFilter, isCrmManager, type Session } from "@/lib/session";
+import { canSeeBusiness, crmFilter, groupFilter, isCrmManager, type Session } from "@/lib/session";
 import { resolveDue } from "@/lib/crm/due";
 import type { FlowContext } from "@/lib/crm/flows/types";
 import { normalisePersian } from "@/lib/persian";
@@ -171,8 +170,8 @@ export async function addLeadContext(session: Session): Promise<FlowContext> {
   const manager = isCrmManager(session.role);
   let reps: FlowContext["reps"] = [];
   if (manager) {
-    const byGroup = isOwner(session.role) ? "" : " AND u.group_id = ?";
-    const params: (number | string)[] = [session.organizationId, tehranTodayIso(), ...(byGroup ? [session.groupId ?? -1] : [])];
+    const { sql: byGroup, params: groups } = await groupFilter(session, "u.group_id");
+    const params = [session.organizationId, tehranTodayIso(), ...groups];
     reps = await db
       .prepare(`SELECT u.id, u.display_name AS name,
                   (SELECT COUNT(*) FROM customers c WHERE c.owner_user_id = u.id AND c.closed_at IS NULL

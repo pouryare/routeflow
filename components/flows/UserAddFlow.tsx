@@ -95,7 +95,8 @@ export default function UserAddFlow({
       onState={setState}
       onSaved={onSaved}
       onClose={onClose}
-      renderAfterStep={(step) => step.id === "group" && <PickerCreate create={createGroup} onCreated={(id, name) => {
+      renderAfterStep={(step) => (step.id === "group" || step.id === "groups") && <PickerCreate create={createGroup} onCreated={(id, name) => {
+        if (step.id === "groups") return;
         const updated = { ...ctx, lists: { ...ctx.lists, group: [...(ctx.lists?.group ?? []), { id: Number(id), label: name }] } };
         setState(answerStep(flow, updated, state, `g${id}`));
       }} />}

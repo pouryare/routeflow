@@ -10,7 +10,11 @@ export async function listUsers(organizationId: number): Promise<Record<string, 
     .prepare(
       `SELECT u.id, u.username, u.display_name, u.role, u.group_id, u.staff_code, u.phone,
               u.telegram_chat_id, u.active, u.location_consent_at, u.created_at,
-              u.avatar_url, g.name AS group_name
+              u.avatar_url, g.name AS group_name,
+              to_json(ARRAY(SELECT membership.id FROM groups membership
+                    WHERE membership.organization_id = u.organization_id
+                      AND membership.id = ANY(u.additional_group_ids)
+                    ORDER BY array_position(u.additional_group_ids, membership.id))) AS additional_group_ids
        FROM users u LEFT JOIN groups g ON g.id = u.group_id
        WHERE u.organization_id = ?
        ORDER BY u.active DESC, u.display_name`
@@ -43,6 +47,7 @@ export interface NewUser {
   displayName: string;
   role: string;
   groupId: number | null;
+  additionalGroupIds?: number[];
   staffCode: string | null;
   phone: string | null;
   organizationId: number;
@@ -52,10 +57,10 @@ export interface NewUser {
 export async function insertUser(u: NewUser): Promise<number> {
   const result = await getDb()
     .prepare(
-      `INSERT INTO users (username, password_hash, display_name, role, group_id, staff_code, phone, active, token_version, created_at, organization_id, must_change_password)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, 1)`
+      `INSERT INTO users (username, password_hash, display_name, role, group_id, staff_code, phone, active, token_version, created_at, organization_id, must_change_password, additional_group_ids)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, 1, ?::bigint[])`
     )
-    .run(u.username, u.passwordHash, u.displayName, u.role, u.groupId, u.staffCode, u.phone, new Date().toISOString(), u.organizationId);
+    .run(u.username, u.passwordHash, u.displayName, u.role, u.groupId, u.staffCode, u.phone, new Date().toISOString(), u.organizationId, `{${(u.additionalGroupIds ?? []).join(",")}}`);
   return Number(result.lastInsertRowid);
 }
 

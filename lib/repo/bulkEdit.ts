@@ -5,6 +5,8 @@ import { recordOwnerChange } from "@/lib/repo/crm/ownerChange";
 
 export class BulkEditError extends Error {}
 
+const actorGroups = (actor: BulkActor) => actor.groupIds ?? (actor.groupId === null ? [] : [actor.groupId]);
+
 type Row = { id: number; owner_user_id: number | null; group_id: number | null };
 
 /** The customers of `plan.ids` the actor may change: any in the company for an owner, only their own group's for a group manager. */
@@ -12,7 +14,7 @@ async function reachable(a: BulkActor, ids: number[]): Promise<Row[]> {
   const rows = (await getDb()
     .prepare(`SELECT id, owner_user_id, group_id FROM customers WHERE organization_id = ? AND merged_into_id IS NULL AND id IN (${ids.map(() => "?").join(",")})`)
     .all(a.organizationId, ...ids)) as unknown as Row[];
-  return isOwner(a.role) ? rows : rows.filter((r) => a.groupId !== null && r.group_id === a.groupId);
+  return isOwner(a.role) ? rows : rows.filter((r) => r.group_id !== null && actorGroups(a).includes(r.group_id));
 }
 
 /** Refuses a value the actor may not set; returns null when fine. */
@@ -26,7 +28,7 @@ async function valueProblem(a: BulkActor, plan: BulkPlan): Promise<string | null
   if (plan.value === null) return null;
   const u = (await getDb().prepare("SELECT role, active, group_id FROM users WHERE id = ? AND organization_id = ?").get(plan.value, a.organizationId)) as { role: Role; active: number; group_id: number | null } | undefined;
   if (!u || !Number(u.active) || !canSell(u.role)) return "فروشنده‌ای با این مشخصات پیدا نشد";
-  if (!isOwner(a.role) && u.group_id !== a.groupId) return "فقط به همکاران گروه خودتان می‌توانید بسپارید";
+  if (!isOwner(a.role) && (u.group_id === null || !actorGroups(a).includes(u.group_id))) return "فقط به همکاران گروه خودتان می‌توانید بسپارید";
   return null;
 }
 
@@ -62,10 +64,12 @@ export async function applyBulkEdit(a: BulkActor, plan: BulkPlan, onProgress?: (
 /** Who and which groups the bulk-edit sheet may offer this person (the same limits valueProblem enforces). */
 export async function bulkTargets(a: BulkActor): Promise<{ reps: { id: string; label: string }[]; groups: { id: string; label: string }[] }> {
   if (!MANAGE_ROLES.includes(a.role)) return { reps: [], groups: [] };
+  const ids = actorGroups(a);
   const own = !isOwner(a.role);
+  if (own && !ids.length) return { reps: [], groups: [] };
   const users = (await getDb()
-    .prepare(`SELECT id, display_name, role FROM users WHERE organization_id = ? AND active = 1 ${own ? "AND group_id = ?" : ""} ORDER BY display_name`)
-    .all(...(own ? [a.organizationId, a.groupId] : [a.organizationId]))) as unknown as { id: number; display_name: string; role: Role }[];
+    .prepare(`SELECT id, display_name, role FROM users WHERE organization_id = ? AND active = 1 ${own ? `AND group_id IN (${ids.map(() => "?").join(", ")})` : ""} ORDER BY display_name`)
+    .all(a.organizationId, ...(own ? ids : []))) as unknown as { id: number; display_name: string; role: Role }[];
   const groups = isOwner(a.role) ? ((await getDb().prepare("SELECT id, name FROM groups WHERE organization_id = ? ORDER BY name").all(a.organizationId)) as unknown as { id: number; name: string }[]) : [];
   return {
     reps: users.filter((u) => canSell(u.role)).map((u) => ({ id: String(u.id), label: u.display_name })),

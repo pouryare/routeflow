@@ -7,10 +7,13 @@ const testDbPath = path.join(os.tmpdir(), `rf-crm-scope-${Date.now()}-${Math.ran
 process.env.ROUTEFLOW_DB_PATH = testDbPath;
 process.env.SESSION_SECRET = "test-secret";
 const { getDb } = await import("@/lib/db");
-const { crmFilter, canSeeBusiness, canWriteBusiness } = await import("@/lib/session");
+const { crmFilter, canSeeBusiness, canWriteBusiness, getSessionFromCookies, scopeGroupIds } = await import("@/lib/session");
 type Session = import("@/lib/session").Session;
 
 afterAll(() => { for (const s of ["", "-wal", "-shm"]) fs.rmSync(`${testDbPath}${s}`, { force: true }); });
+
+const { createSessionToken } = await import("@/lib/auth");
+const { insertUser } = await import("@/lib/repo/usersAdmin");
 
 const NOW = "2026-09-01T00:00:00.000Z";
 const db = getDb();
@@ -46,9 +49,29 @@ describe("crmFilter", () => {
     expect(await visible(sess(mgr1, "rep_manager", g1))).toEqual([mineA, mineB, pool1]);
     expect(await visible(sess(mgr1, "group_manager", null))).toEqual([]);
   });
+  it("loads managed groups from storage and keeps deputy access inside the tenant", async () => {
+    const foreignGroup = Number((await db.prepare(
+      "INSERT INTO groups (name, slug, created_at, organization_id) VALUES ('foreign','foreign',?,2)"
+    ).run(NOW)).lastInsertRowid);
+    const foreign = await cust("O2", null, foreignGroup, 2);
+    const manager = await insertUser({
+      username: "multi-manager", displayName: "Multi manager", passwordHash: "x",
+      role: "group_manager", groupId: g1, additionalGroupIds: [g2],
+      phone: null, staffCode: null, organizationId: 1,
+    });
+    const deputy = await user("wide-deputy", "rep_manager", null);
+    for (const [uid, role] of [[manager, "group_manager"], [deputy, "rep_manager"]] as const) {
+      const token = createSessionToken({ uid, role, gid: null, oid: 1, tv: 0, name: role });
+      const session = (await getSessionFromCookies(token))!;
+      expect(await scopeGroupIds(session)).toEqual(expect.arrayContaining([g1, g2]));
+      expect(await visible(session)).toEqual([mineA, mineB, pool1, pool2]);
+      expect(canSeeBusiness(session, { owner_user_id: null, group_id: foreignGroup, organization_id: 2 })).toBe(false);
+      expect(await visible(session)).not.toContain(foreign);
+    }
+  });
   it("owner: the whole organisation, never another", async () => {
     expect(await visible(sess(1, "owner", null))).toEqual([mineA, mineB, pool1, pool2]);
-    expect(await visible(sess(1, "owner", null, 2))).toEqual([other]);
+    expect(await visible(sess(1, "owner", null, 2))).toContain(other);
   });
   it("driver: nothing", async () => expect(await visible(sess(99, "delivery_driver", g1))).toEqual([]));
 });

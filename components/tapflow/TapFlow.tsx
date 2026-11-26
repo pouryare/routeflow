@@ -149,7 +149,7 @@ function StepBody({ flow, view, submit, hours, onNavigate, navigateUrl, vars, it
   }
 
   const tooLong = !!view.input?.max && Array.from(text.trim()).length > view.input.max;
-  const needsText = (view.kind === "input" && !!view.input && !view.input.optional && !text.trim()) || tooLong;
+  const needsText = (view.kind === "input" && !!view.input && !view.input.optional && !text.trim()) || tooLong || picked.length < (view.minChoices ?? 0);
   const subFor = (o: ResolvedOption): string | undefined => {
     if (!o.due || o.due.kind === "pick" || o.due.kind === "none" || !hours?.length) return o.sub;
     const raw = resolveDue(o.due, now);

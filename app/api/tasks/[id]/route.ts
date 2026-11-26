@@ -14,7 +14,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/tasks/[id]
   const org = guard.session.organizationId;
   const row = await tasksRepo.get(org, Number(id));
   // Another person's task answers as if it did not exist, like every other cross-scope row.
-  if (!row || !canActOnTask({ role: guard.session.role, userId: guard.session.user.id, groupId: guard.session.groupId }, row)) {
+  if (!row || !canActOnTask({ role: guard.session.role, userId: guard.session.user.id, groupId: guard.session.groupId, groupIds: guard.session.managedGroupIds }, row)) {
     return NextResponse.json({ ok: false, error: "کار پیدا نشد" }, { status: 404 });
   }
   const b = (await req.json().catch(() => null)) as {

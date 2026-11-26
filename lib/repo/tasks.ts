@@ -211,11 +211,11 @@ export async function ownTitles(organizationId: number, userId: number, kind: "n
  *  a group manager on their group's and the company-wide ones; everyone else on the tasks assigned
  *  to them, plus unassigned ones that carry no role hint or their own. */
 export function canActOnTask(
-  actor: { role: string; userId: number; groupId: number | null },
+  actor: { role: string; userId: number; groupId: number | null; groupIds?: number[] },
   row: Pick<TaskRow, "assignee_user_id" | "group_id" | "role_hint">
 ): boolean {
   if (actor.role === "owner" || actor.role === "platform_owner" || actor.role === "rep_manager") return true;
-  if (actor.role === "group_manager") return row.group_id === null || row.group_id === actor.groupId;
+  if (actor.role === "group_manager") return row.group_id === null || (actor.groupIds?.includes(row.group_id) ?? row.group_id === actor.groupId);
   if (row.assignee_user_id !== null) return row.assignee_user_id === actor.userId;
   return row.role_hint === null || row.role_hint === actor.role;
 }

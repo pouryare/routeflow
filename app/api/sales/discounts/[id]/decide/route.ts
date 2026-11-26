@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/sales/disco
       session.organizationId,
       Number(id),
       body.verdict,
-      { id: session.user.id, role: session.role, group_id: session.groupId },
+      { id: session.user.id, role: session.role, group_id: session.groupId, group_ids: session.managedGroupIds },
       typeof body.note === "string" ? body.note.slice(0, 300) : null
     );
     return NextResponse.json({ ok: true, status: row.status });

@@ -1,7 +1,6 @@
 import type { Db } from "@/lib/database/client";
-import { isOwner } from "@/lib/roles";
 import { getDb } from "@/lib/db";
-import { canReachGroup, type Session } from "@/lib/session";
+import { canReachGroup, groupFilter, type Session } from "@/lib/session";
 import { nextActionFor, visitOutcomeLabel } from "@/lib/crm/leadDesire";
 import { tombstone } from "./tombstones";
 
@@ -126,12 +125,12 @@ export async function readDriverLeadRuns(conn: Db, driverUserId: number, orgId: 
  *  every run since the company started (452 runs and their stops in the audit's demo). */
 export async function readScopedLeadRuns(conn: Db, session: Session, fromIso?: string): Promise<LeadRun[]> {
   const org = session.organizationId;
-  const all = isOwner(session.role);
-  const params: Array<number | string> = all ? [org] : [org, session.groupId ?? -1];
+  const scope = await groupFilter(session, "r.group_id");
+  const params: Array<number | string> = [org, ...scope.params];
   if (fromIso) params.push(fromIso);
   const rows = await conn
     .prepare(`SELECT ${RUN_COLS} FROM delivery_runs r LEFT JOIN users u ON u.id = r.driver_user_id
-               WHERE r.organization_id = ? ${all ? "" : "AND r.group_id = ?"} ${fromIso ? "AND r.run_date >= ?" : ""}
+               WHERE r.organization_id = ? ${scope.sql} ${fromIso ? "AND r.run_date >= ?" : ""}
                ORDER BY r.run_date DESC, r.id DESC`)
     .all(...params) as unknown as Record<string, unknown>[];
   return await hydrateAll(conn, rows, org);
@@ -165,16 +164,16 @@ export async function readTodaysLeadRun(conn: Db, driverUserId: number, orgId: n
  *  unfinished routes. That is a data anomaly rather than a case to model; picking the newest
  *  is at least deterministic, and no extra rule is needed for it. */
 export async function readLeadRunAssignments(conn: Db, session: Session): Promise<LeadRunAssignment[]> {
-  const all = isOwner(session.role);
+  const scope = await groupFilter(session, "r.group_id");
   const rows = await conn
     .prepare(`SELECT s.location_id, r.id AS run_id, r.run_date, u.display_name AS driver_name
                 FROM lead_run_stops s
                 JOIN delivery_runs r ON r.id = s.run_id
                 LEFT JOIN users u ON u.id = r.driver_user_id
                WHERE r.organization_id = ? AND r.status != 'done'
-                 ${all ? "" : "AND r.group_id = ?"}
+                 ${scope.sql}
                ORDER BY r.run_date DESC, r.id DESC`)
-    .all(...(all ? [session.organizationId] : [session.organizationId, session.groupId ?? -1])) as unknown as LeadRunAssignment[];
+    .all(session.organizationId, ...scope.params) as unknown as LeadRunAssignment[];
   return rows;
 }
 
@@ -294,7 +293,7 @@ export async function isOnDriversRun(driverUserId: number, orgId: number, locati
 
 /** Drivers this manager may assign a route to. Feeds the dropdown. */
 export async function assignableDrivers(conn: Db, session: Session): Promise<Array<{ id: number; name: string; group_id: number | null; avatar_url: string | null }>> {
-  const all = isOwner(session.role);
+  const scope = await groupFilter(session, "u.group_id");
   // Everyone HOLDING either van role, whoever their primary. An empty dropdown here is silent:
   // no error, just a route nobody can be handed — and a `role IN (...)` test cannot see a
   // delivery driver who also visits shops, which is the person most likely to.
@@ -303,9 +302,9 @@ export async function assignableDrivers(conn: Db, session: Session): Promise<Arr
                 FROM users u
                 JOIN user_roles r ON r.user_id = u.id AND r.role IN ('field_rep', 'delivery_driver')
                WHERE u.organization_id = ? AND u.active = 1
-                 ${all ? "" : "AND u.group_id = ?"}
+                 ${scope.sql}
                ORDER BY u.display_name`)
-    .all(...(all ? [session.organizationId] : [session.organizationId, session.groupId ?? -1])) as
+    .all(session.organizationId, ...scope.params) as
     | Array<{ id: number; display_name: string; group_id: number | null; avatar_url: string | null }>;
   return rows.map((r) => ({ id: r.id, name: r.display_name, group_id: r.group_id, avatar_url: r.avatar_url }));
 }

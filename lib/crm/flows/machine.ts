@@ -52,6 +52,7 @@ export function viewStep(cfg: FlowConfig, ctx: FlowContext, st: FlowState): Reso
       ...(o.slide ? { slide: o.slide } : {}),
     })),
     choices: step.choices ? dyn(step.choices, ctx, st) : [],
+    minChoices: step.minChoices,
     input: step.input,
     timeStep: !!step.timeStep && !!cfg.skipStep,
     skipable: !!step.skipable,
@@ -75,6 +76,9 @@ export function answerStep(cfg: FlowConfig, ctx: FlowContext, st: FlowState, opt
   const key = step.input?.field ?? stepId;
   const values = { ...st.values };
   if (opt.put) Object.assign(values, opt.put);
+  if (step.minChoices && new Set((value || "").split(",").filter(Boolean)).size < step.minChoices) {
+    throw new FlowError(`at least ${step.minChoices} choices are required for ${key}`);
+  }
   const has = value !== undefined && value !== "";
   if (has) values[key] = value as string;
   else if (step.kind === "input" && step.input && !step.input.optional) throw new FlowError(`${key} is required`);

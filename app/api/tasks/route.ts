@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole } from "@/lib/session";
+import { assignedGroupIds, requireRole } from "@/lib/session";
 import { listTasks, createTask, assigneeInOrg, taskEntityValid, TaskError } from "@/lib/repo/tasks";
 import { TASK_KINDS } from "@/lib/tasks/labels";
 import { boundedText, isTimestampWithin } from "@/lib/inputChecks";
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   // The rep manager runs the team board across groups, like an owner; only a group manager is
   // held to one group.
   const groupIds = session.role === "group_manager"
-    ? (session.groupId === null ? [] : [session.groupId])
+    ? assignedGroupIds(session)
     : undefined;
   return NextResponse.json({
     ok: true,

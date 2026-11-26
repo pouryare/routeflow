@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
-import { getSessionFromCookies } from "@/lib/session";
+import { assignedGroupIds, getSessionFromCookies } from "@/lib/session";
 import { isOwner, MANAGE_ROLES } from "@/lib/roles";
 import PageHeader from "@/components/meridian/PageHeader";
 import SectionHead from "@/components/meridian/SectionHead";
@@ -30,7 +30,7 @@ export default async function MyExpensesPage() {
   const session = await getSessionFromCookies((await cookies()).get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
   if (!CLAIM_ROLES.includes(session.role)) redirect("/my-share");
-  const who = { role: session.role, organizationId: session.organizationId, userId: session.user.id, groupId: session.groupId };
+  const who = { role: session.role, organizationId: session.organizationId, userId: session.user.id, groupId: session.groupId, groupIds: session.managedGroupIds };
   const manager = MANAGE_ROLES.includes(session.role);
   const owner = isOwner(session.role);
   const [categories, mine, toDecide, owed, myLoanEntries, myBalance, people, requests, pick] = await Promise.all([
@@ -49,7 +49,7 @@ export default async function MyExpensesPage() {
   const monthStart = jalaliToIsoDate(j.jy, j.jm, 1);
   const [mile, team] = await Promise.all([
     myMileage(session.organizationId, session.user.id, monthStart, today),
-    manager ? teamMileage(session.organizationId, monthStart, today, isOwner(session.role) ? null : session.groupId) : Promise.resolve([]),
+    manager ? teamMileage(session.organizationId, monthStart, today, isOwner(session.role) ? null : assignedGroupIds(session)) : Promise.resolve([]),
   ]);
   const loanOf = new Map(people.map((p) => [p.userId, p.balanceToman]));
   return (

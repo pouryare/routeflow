@@ -12,7 +12,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/expense-cl
   if (!Number.isInteger(id) || (b?.action !== "approve" && b?.action !== "reject")) return NextResponse.json({ ok: false, error: "درخواست نامعتبر است" }, { status: 400 });
   try {
     const status = await decideClaim(
-      { role: guard.session.role, organizationId: guard.session.organizationId, userId: guard.session.user.id, groupId: guard.session.groupId },
+      { role: guard.session.role, organizationId: guard.session.organizationId, userId: guard.session.user.id, groupId: guard.session.groupId, groupIds: guard.session.managedGroupIds },
       id,
       b.action,
       typeof b.reason === "string" ? b.reason : null,

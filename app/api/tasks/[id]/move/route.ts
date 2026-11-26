@@ -26,7 +26,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     return NextResponse.json({ ok: false, error: "نما و ستون مقصد لازم است" }, { status: 400 });
   }
   const row = await tasksRepo.get(guard.session.organizationId, Number(id));
-  if (!row || !canActOnTask({ role: guard.session.role, userId: guard.session.user.id, groupId: guard.session.groupId }, row)) {
+  if (!row || !canActOnTask({ role: guard.session.role, userId: guard.session.user.id, groupId: guard.session.groupId, groupIds: guard.session.managedGroupIds }, row)) {
     return NextResponse.json({ ok: false, error: "کار پیدا نشد" }, { status: 404 });
   }
   const card = await moveTask(guard.session.organizationId, Number(id), {

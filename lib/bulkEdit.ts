@@ -1,7 +1,7 @@
 /** T4: changing the salesperson or group of many customers at once. Pure rules here; the database part is lib/repo/bulkEdit.ts. */
 import type { Role } from "@/lib/roles";
 
-export type BulkActor = { organizationId: number; userId: number; role: Role; groupId: number | null };
+export type BulkActor = { organizationId: number; userId: number; role: Role; groupId: number | null; groupIds?: number[] };
 export type BulkField = "owner" | "group";
 export type BulkPlan = { ids: number[]; field: BulkField; value: number | null };
 

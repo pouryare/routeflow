@@ -97,6 +97,7 @@ export interface FlowStep {
   options: Dyn<FlowOption[]>;
   /** multi steps: the toggles; the answer value is their ids joined by ",". */
   choices?: Dyn<{ id: string; label: string }[]>;
+  minChoices?: number;
   input?: FlowInput;
   timeStep?: boolean;
   skipable?: boolean;
@@ -141,5 +142,5 @@ export interface FlowState { stack: string[]; answers: FlowAnswer[]; acc: FlowSe
 export interface ResolvedOption { id: string; label: string; sub?: string; tone?: "rec" | "bad"; group?: string; due?: DueSpec; saves: boolean; url?: string; slide?: true | { over: number } }
 export interface ResolvedStep {
   id: string; kind: StepKind; q: string; sub?: string; options: ResolvedOption[];
-  choices: { id: string; label: string }[]; input?: FlowInput; timeStep: boolean; skipable: boolean;
+  choices: { id: string; label: string }[]; minChoices?: number; input?: FlowInput; timeStep: boolean; skipable: boolean;
 }

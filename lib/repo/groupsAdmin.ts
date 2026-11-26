@@ -51,7 +51,7 @@ export async function updateGroup(id: number, organizationId: number | null, set
 }
 
 export async function groupMemberCount(id: number): Promise<number> {
-  return (await getDb().prepare("SELECT COUNT(*) AS n FROM users WHERE group_id = ?").get(id) as { n: number }).n;
+  return (await getDb().prepare("SELECT COUNT(*) AS n FROM users WHERE group_id = ? OR ? = ANY(additional_group_ids)").get(id, id) as { n: number }).n;
 }
 
 /** Territory returns to unclaimed, then the group goes; returns how many customers were regrouped. */
