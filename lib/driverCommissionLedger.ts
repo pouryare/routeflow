@@ -101,8 +101,8 @@ async function stopsByDriver(
   db: Db,
   driverIds: number[],
   rates: DriverRateRow[]
-): Promise<Map<number, (DriverStop & { run_date: string })[]>> {
-  const out = new Map<number, (DriverStop & { run_date: string })[]>();
+): Promise<Map<number, { run_date: string; stop: DriverStop }[]>> {
+  const out = new Map<number, { run_date: string; stop: DriverStop }[]>();
   if (driverIds.length === 0) return out;
   const stops = await db
     .prepare(
@@ -137,7 +137,7 @@ async function stopsByDriver(
     // day they sold.
     const rate = driverRateFor(rates, stop.driver_user_id, stop.run_date);
     const perKg = rate?.rate_per_kg_toman ?? 0;
-    const row = {
+    const statementStop: DriverStop = {
       order_id: stop.order_id,
       order_no: stop.order_no,
       delivered_at: stop.delivered_at ?? stop.run_date,
@@ -145,8 +145,8 @@ async function stopsByDriver(
       kg,
       rate_per_kg_toman: perKg,
       accrual_toman: accrualToman(kg, perKg),
-      run_date: stop.run_date,
     };
+    const row = { run_date: stop.run_date, stop: statementStop };
     const list = out.get(stop.driver_user_id);
     if (list) list.push(row);
     else out.set(stop.driver_user_id, [row]);
@@ -178,11 +178,11 @@ async function driverStatementsFor(db: Db, driverIds: number[], period: Period):
     const lifetimeStops = stopsBy.get(driverId) ?? [];
     const stops = lifetimeStops
       .filter((s) => s.run_date >= from && s.run_date <= to)
-      .map(({ run_date: _runDate, ...stop }) => stop);
+      .map(({ stop }) => stop);
     const accrued = stops.reduce((total, s) => total + s.accrual_toman, 0);
     // Owed is lifetime, same reasoning as the فروشنده ledger: what is still due does not
     // reset because a report window moved.
-    const lifetimeAccrued = lifetimeStops.reduce((total, s) => total + s.accrual_toman, 0);
+    const lifetimeAccrued = lifetimeStops.reduce((total, { stop }) => total + stop.accrual_toman, 0);
     const paid = paidBy.get(driverId);
     const deductions = deductionsBy.get(driverId) ?? [];
     return {

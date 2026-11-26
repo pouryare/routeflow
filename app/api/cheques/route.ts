@@ -1,4 +1,4 @@
-import { boundedText, isDayWithin, isQuantity, isTimestampWithin } from "@/lib/inputChecks";
+import { boundedText, isDayWithin, isTimestampWithin } from "@/lib/inputChecks";
 import { once } from "@/lib/repo/idempotency";
 import { parsePlace } from "@/lib/entryPlace";
 import { saveEntryPlace } from "@/lib/repo/entryPlaces";
