@@ -27,7 +27,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { parse } from "@babel/parser";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASELINE = path.join(ROOT, "docs", "architecture-baseline.json");
@@ -177,26 +177,38 @@ export function foreignTableWrites(files) {
 }
 
 const LONG_FUNCTION_LINES = 150;
+const FUNCTION_NODES = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression", "ClassMethod", "ClassPrivateMethod", "ObjectMethod"]);
+const NON_FUNCTION_METHODS = new Set(["constructor", "get", "set"]);
 
-/** Functions longer than LONG_FUNCTION_LINES, found with the TypeScript parser (a regex cannot tell where a
+/** Functions longer than LONG_FUNCTION_LINES, found with a parser that supports TypeScript and JSX (a regex cannot tell where a
  *  function ends). Each: { file, line, name, lines }. */
 export function longFunctions(files) {
   const out = [];
   for (const f of files) {
     const text = fs.readFileSync(path.join(ROOT, f), "utf8");
-    const sf = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true, f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-    const visit = (node) => {
-      if (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node) || ts.isMethodDeclaration(node)) {
-        const a = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line;
-        const b = sf.getLineAndCharacterOfPosition(node.getEnd()).line;
-        if (b - a + 1 > LONG_FUNCTION_LINES) {
-          const name = node.name?.getText(sf) ?? (ts.isVariableDeclaration(node.parent) ? node.parent.name.getText(sf) : "(anonymous)");
-          out.push({ file: f, line: a + 1, name, lines: b - a + 1 });
+    const { program } = parse(text, {
+      sourceType: "unambiguous",
+      plugins: ["typescript", "decorators-legacy", ...(f.endsWith(".tsx") ? ["jsx"] : [])],
+    });
+    const visit = (node, parent) => {
+      if (FUNCTION_NODES.has(node.type) && !NON_FUNCTION_METHODS.has(node.kind)) {
+        const line = node.loc.start.line;
+        const lines = node.loc.end.line - line + 1;
+        if (lines > LONG_FUNCTION_LINES) {
+          const identifier = node.id ?? node.key ?? (parent?.type === "VariableDeclarator" ? parent.id : null);
+          const sourceName = identifier ? text.slice(identifier.start, identifier.end) : "(anonymous)";
+          const name = node.computed ? `[${sourceName}]` : sourceName;
+          out.push({ file: f, line, name, lines });
         }
       }
-      ts.forEachChild(node, visit);
+      for (const value of Object.values(node)) {
+        const children = Array.isArray(value) ? value : [value];
+        for (const child of children) {
+          if (child && typeof child.type === "string") visit(child, node);
+        }
+      }
     };
-    visit(sf);
+    visit(program);
   }
   return out;
 }
