@@ -83,10 +83,15 @@ echo "$VERSION" > "$OUT/VERSION"
 echo "$ARCH" > "$OUT/ARCH"
 echo "$NODE_VERSION" > "$OUT/NODE_VERSION"
 
-tar -czf "dist/$NAME.tar.gz" -C dist "$NAME"
+# Use parallel gzip when available. Both compressors produce standard .tar.gz files.
+compressor=gzip
+if command -v pigz >/dev/null; then
+  compressor=pigz
+fi
+tar -I "$compressor" -cf "dist/$NAME.tar.gz" -C dist "$NAME"
 (cd dist && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")
 # The small one: everything but node/, node_modules/ and tools/ (see BASE_ID above and fetch_app_update in deploy/routeflow).
-tar -czf "dist/$NAME.app.tar.gz" -C dist --exclude="$NAME/node" --exclude="$NAME/node_modules" --exclude="$NAME/tools" "$NAME"
+tar -I "$compressor" -cf "dist/$NAME.app.tar.gz" -C dist --exclude="$NAME/node" --exclude="$NAME/node_modules" --exclude="$NAME/tools" "$NAME"
 (cd dist && sha256sum "$NAME.app.tar.gz" > "$NAME.app.tar.gz.sha256")
 cp scripts/release/install.sh dist/install.sh
 rm -rf "$OUT"

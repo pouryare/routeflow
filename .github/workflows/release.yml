@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -30,8 +30,11 @@ jobs:
       DATABASE_URL: postgres://unused@localhost/unused
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - id: node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
           check-latest: true
@@ -43,10 +46,30 @@ jobs:
           want="v$(node -p 'require("./package.json").version')"
           [ "$GITHUB_REF_NAME" = "$want" ] || { echo "tag $GITHUB_REF_NAME but package.json says $want"; exit 1; }
 
-      - run: npm ci
-
       - name: Every migration is marked expand-only or contract
         run: node scripts/check-migrations.mjs
+
+      - run: npm ci
+
+      # Only trusted default-branch rehearsals populate release caches. Tag builds
+      # can restore them, and still compile and package the checked-out commit.
+      - name: Restore release compiler cache
+        id: compiler-cache
+        if: github.ref_type == 'tag' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .next/cache/turbopack
+          key: release-turbopack-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            release-turbopack-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
+
+      - name: Restore Node distribution archives
+        id: node-cache
+        if: github.ref_type == 'tag' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .cache/node
+          key: release-node-archives-v1-${{ steps.node.outputs.node-version }}
 
       - name: Build
         run: npx next build
@@ -67,31 +90,64 @@ jobs:
           cat /tmp/health.json; echo
           [ "$code" = 503 ] && grep -q "\"version\":\"$(cat /tmp/rel/VERSION)\"" /tmp/health.json || { cat /tmp/rel.log; exit 1; }
 
-      - name: Keep the tarballs (manual runs)
-        if: github.ref_type != 'tag'
+      - name: Store the checked release packages
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: routeflow-release
           path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
           retention-days: 7
 
+      - name: Save release compiler cache
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.compiler-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .next/cache/turbopack
+          key: ${{ steps.compiler-cache.outputs.cache-primary-key }}
+
+      - name: Save Node distribution archives
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.node-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .cache/node
+          key: ${{ steps.node-cache.outputs.cache-primary-key }}
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages from this run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: routeflow-release
+          path: dist
+
+      - name: Verify package checksums
+        working-directory: dist
+        run: sha256sum -c -- *.sha256
+
       - name: Publish the GitHub release
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           # A release made on the GitHub website before the build finished already exists: add the files to it.
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.sha256 dist/install.sh --clobber
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" dist/*.tar.gz dist/*.sha256 dist/install.sh --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.sha256 dist/install.sh --title "RouteFlow $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag dist/*.tar.gz dist/*.sha256 dist/install.sh --title "RouteFlow $GITHUB_REF_NAME" --generate-notes
           fi
 
   # Drops the new tarball in the server's incoming/ folder; the server applies it at UPGRADE_AT
   # (03:30 Tehran) with `routeflow upgrade-scheduled` (or earlier, on a question, with `routeflow update`). Runs only when the "production" environment
   # has its SSH settings (see docs/release-and-deploy.md); otherwise the release is just published.
   deploy:
-    needs: build
+    needs: publish
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
