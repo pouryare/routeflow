@@ -9,7 +9,7 @@
  *       imports a value (`orderFilter`) from it. `next/server` is not resolvable outside
  *       Next's bundler, and because it is not a type-only import, stripping cannot erase
  *       it. A stub is the answer: the seed never calls NextRequest or NextResponse.
- *    4. Fixing (2) naively breaks `node_modules`: `web-push` is CommonJS and uses
+ *    4. Fixing (2) naively breaks `node_modules`: some dependencies use
  *       extensionless requires that Node's own CJS loader resolves correctly. So (2) is
  *       applied only to our own files — see `isOurFile` below.
  *
@@ -58,10 +58,8 @@ function resolveFile(base) {
 
 /** Only OUR files get the extension treatment. `node_modules` is Node's own problem.
  *
- *  `web-push` — reached via `lib/push.ts` — is CommonJS and uses extensionless requires
- *  like `"./vapid-helper"`. Those resolve fine under Node's CJS loader, but rewriting them
- *  to `./vapid-helper.js` as if they were ESM breaks the package. Anything under
- *  node_modules is therefore passed straight through untouched. */
+ *  Dependencies handle their own ESM and CommonJS resolution. Rewriting their
+ *  extensionless imports can break valid package-internal paths. */
 function isOurFile(abs) {
   return !abs.includes(`${path.sep}node_modules${path.sep}`);
 }

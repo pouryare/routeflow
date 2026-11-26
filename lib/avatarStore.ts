@@ -30,7 +30,8 @@ export function safePresetKey(key: unknown): string | null {
 }
 
 export function avatarPaths(stem: string, format: AvatarFormat): string {
-  return path.join(AVATAR_DIR, `${stem}.${format}`);
+  // Avatar bytes are runtime data and may live outside the build directory.
+  return path.join(/* turbopackIgnore: true */ AVATAR_DIR, `${stem}.${format}`);
 }
 
 export async function ensureAvatarDir(): Promise<void> {
@@ -41,7 +42,7 @@ export async function ensureAvatarDir(): Promise<void> {
  *  the renderer's answer is the initials fallback, not a 500. */
 export async function readAvatarBytes(stem: string, format: AvatarFormat): Promise<Buffer | null> {
   try {
-    return await fs.readFile(avatarPaths(stem, format));
+    return await fs.readFile(/* turbopackIgnore: true */ avatarPaths(stem, format));
   } catch {
     return null;
   }

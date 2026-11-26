@@ -7,6 +7,8 @@
 // security and the grants are what production gets. Extra arguments go to vitest, so
 // `npm test -- tests/orders.test.ts` runs one file.
 import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statfsSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import pg from "pg";
 import { dropDatabases, freshDatabase } from "./fresh-database.mjs";
@@ -21,8 +23,22 @@ if (!base) {
   process.exit(2);
 }
 
+const cli = process.argv.slice(2);
+const fullSuite = cli.every((arg) => arg.startsWith("--maxWorkers="));
+const batches = fullSuite && process.env.ROUTEFLOW_TEST_SHARDS === "4" ? 4 : fullSuite ? 8 : 1;
+const profile = process.env.ROUTEFLOW_TEST_PROFILE === "true";
+function timing(message) {
+  if (!profile) return;
+  console.log(message);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `- ${message}\n`);
+}
+
+let started = performance.now();
 await dropDatabases(base, TEMPLATE, TEST_DATABASES);
+timing(`Initial database cleanup: ${Math.round(performance.now() - started)}ms`);
+started = performance.now();
 const templateUrl = await freshDatabase(base, TEMPLATE);
+timing(`Template creation and migration: ${Math.round(performance.now() - started)}ms (${batches} shards)`);
 
 /* The suite connects as the app's own role, as the server does, so row-level security and the
    grants are what production gets. Fixtures reset tables in replica mode (PRAGMA foreign_keys
@@ -49,23 +65,57 @@ const args = [
 ];
 // Bound the number of template copies on disk during the full suite. Focused runs
 // retain Vitest's normal filtering and can pass their own --shard argument.
-const cli = process.argv.slice(2);
-const batches = cli.every((arg) => arg.startsWith("--maxWorkers=")) ? 8 : 1;
+const directory = profile ? mkdtempSync(path.join(tmpdir(), "routeflow-test-timings-")) : null;
+const slowFiles = [];
 let status = 0;
-for (let batch = 1; batch <= batches; batch++) {
-  const shard = batches > 1 ? ["--shard", `${batch}/${batches}`] : [];
-  try {
-    const run = spawnSync("npx", [...args, ...shard], {
-      cwd: ROOT,
-      stdio: "inherit",
-      env: { ...process.env, ROUTEFLOW_PG_TEMPLATE: TEMPLATE, PG_APP_ROLE: APP_ROLE, PG_POOL_MAX: process.env.PG_POOL_MAX ?? "3" },
-    });
-    if (run.error) console.error("Vitest could not start:", run.error);
-    if (run.signal) console.error(`Vitest terminated by signal ${run.signal}`);
-    status ||= run.status ?? 1;
-  } finally {
-    // Keep rf_template for the schema verifier and doctor. Only drop test copies.
-    await dropDatabases(base, "rf_t_cleanup", TEST_DATABASES);
+try {
+  for (let batch = 1; batch <= batches; batch++) {
+    const shard = batches > 1 ? ["--shard", `${batch}/${batches}`] : [];
+    const report = directory && path.join(directory, `vitest-${batch}.json`);
+    const clones = directory && path.join(directory, `clones-${batch}.txt`);
+    const profileArgs = report ? ["--reporter=json", `--outputFile.json=${report}`] : [];
+    try {
+      const start = performance.now();
+      const run = spawnSync("npx", [...args, ...shard, ...profileArgs], {
+        cwd: ROOT,
+        stdio: "inherit",
+        env: {
+          ...process.env, ROUTEFLOW_PG_TEMPLATE: TEMPLATE, PG_APP_ROLE: APP_ROLE,
+          PG_POOL_MAX: process.env.PG_POOL_MAX ?? "3",
+          ...(clones ? { ROUTEFLOW_TEST_CLONE_PROFILE: clones } : {}),
+        },
+      });
+      if (run.error) console.error("Vitest could not start:", run.error);
+      if (run.signal) console.error("Vitest terminated by signal:", run.signal);
+      status ||= run.status ?? 1;
+      timing(`Shard ${batch}/${batches} Vitest wall time: ${Math.round(performance.now() - start)}ms`);
+      if (clones && existsSync(clones)) {
+        const times = readFileSync(clones, "utf8").trim().split("\n").map(Number);
+        timing(`Shard ${batch}/${batches}: ${times.length} database clones, ${times.reduce((sum, ms) => sum + ms, 0)}ms cumulative clone query time`);
+      }
+      if (report && existsSync(report)) {
+        const { testResults } = JSON.parse(readFileSync(report, "utf8"));
+        for (const { name, startTime, endTime } of testResults) {
+          if (Number.isFinite(startTime) && Number.isFinite(endTime)) {
+            slowFiles.push({ name: path.relative(ROOT, name), duration: endTime - startTime });
+          }
+        }
+      }
+      if (profile) {
+        const disk = statfsSync(ROOT);
+        timing(`Shard ${batch}/${batches}: ${(disk.bavail * disk.bsize / 2 ** 30).toFixed(1)} GiB workspace disk free before cleanup`);
+      }
+    } finally {
+      // Keep rf_template for the schema verifier and doctor. Only drop test copies.
+      const start = performance.now();
+      await dropDatabases(base, "rf_t_cleanup", TEST_DATABASES);
+      timing(`Shard ${batch}/${batches} database cleanup: ${Math.round(performance.now() - start)}ms`);
+    }
   }
+  for (const { name, duration } of slowFiles.sort((a, b) => b.duration - a.duration).slice(0, 10)) {
+    timing(`Slow test file: ${name} (${Math.round(duration)}ms)`);
+  }
+} finally {
+  if (directory) rmSync(directory, { recursive: true, force: true });
 }
 process.exit(status);

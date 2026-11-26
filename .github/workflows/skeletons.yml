@@ -22,7 +22,9 @@ on:
       - "scripts/capture-skeletons.mjs"
       - "scripts/skeleton-compare.mjs"
       - "scripts/skeletons-ci.sh"
+      - "scripts/prepare-ci-demo.sh"
       - ".github/workflows/skeletons.yml"
+      - ".github/actions/ci-postgres/**"
 
 concurrency:
   group: skeletons-${{ github.ref }}
@@ -38,7 +40,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'github-actions[bot]'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') && 45 || 30 }}
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       SESSION_SECRET: ci-secret-not-for-production-0123456789
@@ -46,36 +48,70 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - id: node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
           check-latest: true
           cache: npm
 
-      - run: npm ci
-
       - name: Build the PostgreSQL image (db/Dockerfile)
-        run: docker build -t routeflow-postgres db
+        uses: ./.github/actions/ci-postgres
 
       - name: Start PostgreSQL
         run: |
-          docker run -d --name pg -e POSTGRES_PASSWORD=ci -p 5432:5432 --shm-size=1g routeflow-postgres \
+          docker run -d --name pg -e POSTGRES_PASSWORD=ci -p 127.0.0.1:5432:5432 --shm-size=1g routeflow-postgres \
             postgres -c shared_preload_libraries=pg_stat_statements,pg_duckdb -c wal_level=logical \
                      -c fsync=off -c synchronous_commit=off -c full_page_writes=off
-          for i in $(seq 1 120); do docker logs pg 2>&1 | grep -q "PostgreSQL init process complete" && break; sleep 1; done
-          for i in $(seq 1 60); do docker exec pg pg_isready -h localhost -U postgres -q && break; sleep 1; done
 
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      - run: npm ci
+      - name: Set Chromium cache path
+        run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/routeflow-playwright" >> "$GITHUB_ENV"
+
+      - name: Install Chromium system dependencies
+        run: |
+          start=$SECONDS
+          npx playwright install-deps chromium
+          echo "Chromium system dependencies: $((SECONDS - start)) seconds" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Benchmark Chromium browser cache
+        if: contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->')
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
+          key: pr-chromium-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('node_modules/playwright-core/browsers.json', 'package-lock.json') }}
+
+      - name: Install Chromium browser
+        run: |
+          start=$SECONDS
+          npx playwright install chromium
+          echo "Chromium browser installation: $((SECONDS - start)) seconds" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Wait for PostgreSQL
+        run: bash .github/actions/ci-postgres/wait.sh
+
+      - name: Restore Turbopack compiler cache
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .next/cache/turbopack
+          key: pr-skeletons-turbopack-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.event.pull_request.head.sha }}
+          restore-keys: |
+            pr-skeletons-turbopack-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
 
       - name: Recapture every page
+        env:
+          SKELETON_BENCHMARK: ${{ contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') }}
+          ROUTEFLOW_OVERLAP_DEMO: "true"
         run: bash scripts/skeletons-ci.sh
 
       - name: Commit what changed
+        if: ${{ !contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') }}
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git add lib/skeletons
           if git diff --cached --quiet; then
@@ -86,5 +122,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Recapture page skeletons" -m "Automatic: a page or style file in this pull request changed a layout (.github/workflows/skeletons.yml)."
-          git pull --rebase origin "$BRANCH"
-          git push origin "HEAD:$BRANCH"
+          # A newer head has its own capture. The fast-forward check rejects stale captures.
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$BRANCH"

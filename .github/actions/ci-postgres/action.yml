@@ -1,0 +1,33 @@
+name: Build the CI PostgreSQL image
+description: Rebuilds the throwaway database image with reusable BuildKit layers
+runs:
+  using: composite
+  steps:
+    - id: date
+      shell: bash
+      run: echo "utc=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
+    # Scope these layers to pull requests. Refresh package metadata on the first
+    # build of each UTC day and resolve the upstream base image on every build.
+    - id: layers
+      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      with:
+        path: ${{ runner.temp }}/routeflow-postgres-layers
+        key: pr-postgres-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.date.outputs.utc }}-${{ hashFiles('.github/actions/ci-postgres/action.yml', 'db/Dockerfile', 'db/init-extensions.sql') }}
+
+    - shell: bash
+      env:
+        CACHE_HIT: ${{ steps.layers.outputs.cache-hit }}
+      run: |
+        cache="$RUNNER_TEMP/routeflow-postgres-layers"
+        # moby/buildkit:v0.35.1
+        docker buildx create --name routeflow-ci --driver docker-container --use \
+          --driver-opt image=moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+        args=()
+        if [[ -f "$cache/index.json" ]]; then
+          args+=(--cache-from "type=local,src=$cache")
+        fi
+        if [[ "$CACHE_HIT" != true ]]; then
+          args+=(--cache-to "type=local,dest=$cache")
+        fi
+        docker buildx build --pull --load --tag routeflow-postgres "${args[@]}" db

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/meridian/Icon";
 import BottomSheet from "@/components/mobile/BottomSheet";
@@ -95,7 +96,7 @@ export default function ProductInfoEditor({ products }: { products: InfoProduct[
           ))}
           <FieldInput value={say} onChange={(e) => setSay(e.target.value)} placeholder="چه بگویم؟ مثلاً «برای آشپزخانهٔ شلوغ، دیرتر تمام می‌شود»" aria-label="جملهٔ پیشنهادی" maxLength={200} />
           {imageId !== null && (
-            <img src={`/api/content-images/${imageId}/file?size=thumb`} alt="" width={160} height={160} style={{ borderRadius: 12 }} />
+            <Image unoptimized loading="eager" src={`/api/content-images/${imageId}/file?size=thumb`} alt="" width={160} height={160} style={{ borderRadius: 12 }} />
           )}
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void upload(e.target.files?.[0])} />
           <div className="flex gap-[var(--space-2)] flex-wrap">

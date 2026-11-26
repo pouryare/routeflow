@@ -1,5 +1,5 @@
 import { compressedJson } from "@/lib/httpCache";
-import { boundedText, isDayWithin, isQuantity, isTimestampWithin } from "@/lib/inputChecks";
+import { boundedText, isQuantity, isTimestampWithin } from "@/lib/inputChecks";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import {

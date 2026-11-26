@@ -107,6 +107,7 @@ it("offers the intel flow and tag editing for writers", async () => {
 });
 
 it("passes the product catalog into the intel flow", async () => {
+  const warnings = vi.spyOn(console, "warn");
   vi.useFakeTimers();
   try {
     await act(async () => root.render(createElement(BusinessProfile, { canOrder: true, initial: profile, initialTimeline: timeline })));
@@ -122,7 +123,15 @@ it("passes the product catalog into the intel flow", async () => {
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain("کره");
     expect(dialog.textContent).toContain("پودر کاکائو");
-  } finally { vi.useRealTimers(); }
+    const close = dialog.querySelector<HTMLButtonElement>('button.flow-drawer__close')!;
+    expect(close).not.toBeNull();
+    await act(async () => { close.click(); await vi.advanceTimersByTimeAsync(200); });
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(warnings.mock.calls.some(([message]) => String(message).includes("PressResponder was rendered"))).toBe(false);
+  } finally {
+    warnings.mockRestore();
+    vi.useRealTimers();
+  }
 });
 
 it("hides write actions from read-only viewers", async () => {

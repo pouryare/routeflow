@@ -157,47 +157,51 @@ export default function BottomSheet({
     was.current = open;
     playSound(open ? "sheet.open" : "sheet.close");
   }, [open]);
+  // Callers open the sheet themselves. The backdrop can control the dialog directly.
   return (
-    <Drawer isOpen={open} onOpenChange={(isOpen) => { if (!isOpen) requestClose(); }}>
-      <Drawer.Backdrop variant="blur" isDismissable={!dirty}>
-        <Drawer.Content placement="bottom" className="flow-drawer">
-          <Drawer.Dialog className={dialogClass}>
-            <Drawer.Handle
-              ref={pullRef}
-              className={expandable ? "flow-drawer__grip" : undefined}
-              onPointerUp={expandable ? () => { if (lastPull.current <= TAP_PX) toggle(); } : undefined}
-            />
-            <Drawer.Header className="flow-drawer__header">
-              <Drawer.Heading>{title}</Drawer.Heading>
-              {subtitle ? <p className="flow-drawer__sub">{subtitle}</p> : null}
-              <Button slot="close" variant="tertiary" size="sm" className="flow-drawer__close" aria-label={closeLabel}>
-                <Icon name="x" size="sm" />
-                <span>{closeLabel}</span>
+    <Drawer.Backdrop
+      isOpen={open}
+      onOpenChange={(isOpen) => { if (!isOpen) requestClose(); }}
+      variant="blur"
+      isDismissable={!dirty}
+    >
+      <Drawer.Content placement="bottom" className="flow-drawer">
+        <Drawer.Dialog className={dialogClass}>
+          <Drawer.Handle
+            ref={pullRef}
+            className={expandable ? "flow-drawer__grip" : undefined}
+            onPointerUp={expandable ? () => { if (lastPull.current <= TAP_PX) toggle(); } : undefined}
+          />
+          <Drawer.Header className="flow-drawer__header">
+            <Drawer.Heading>{title}</Drawer.Heading>
+            {subtitle ? <p className="flow-drawer__sub">{subtitle}</p> : null}
+            <Button slot="close" variant="tertiary" size="sm" className="flow-drawer__close" aria-label={closeLabel}>
+              <Icon name="x" size="sm" />
+              <span>{closeLabel}</span>
+            </Button>
+          </Drawer.Header>
+          <Drawer.Body
+            className={bodyClassName}
+            aria-live={live ? "polite" : undefined}
+            onScroll={expandable && !expanded ? (e) => { if (e.currentTarget.scrollTop > 24) setExpanded(true); } : undefined}
+          >
+            <WidgetBoundary label="محتوای این برگه">{children}</WidgetBoundary>
+          </Drawer.Body>
+          {asking ? (
+            <div className="flow-drawer__discard" role="alert">
+              <p>تغییرهای ذخیره‌نشده از دست می‌روند.</p>
+              <Button variant="secondary" onPress={() => setAsking(false)}>
+                <Icon name="edit" size="sm" />
+                ادامهٔ ویرایش
               </Button>
-            </Drawer.Header>
-            <Drawer.Body
-              className={bodyClassName}
-              aria-live={live ? "polite" : undefined}
-              onScroll={expandable && !expanded ? (e) => { if (e.currentTarget.scrollTop > 24) setExpanded(true); } : undefined}
-            >
-              <WidgetBoundary label="محتوای این برگه">{children}</WidgetBoundary>
-            </Drawer.Body>
-            {asking ? (
-              <div className="flow-drawer__discard" role="alert">
-                <p>تغییرهای ذخیره‌نشده از دست می‌روند.</p>
-                <Button variant="secondary" onPress={() => setAsking(false)}>
-                  <Icon name="edit" size="sm" />
-                  ادامهٔ ویرایش
-                </Button>
-                <Button variant="danger" onPress={() => { setAsking(false); onClose(); }}>
-                  <Icon name="trash" size="sm" />
-                  دور ریختن تغییرها
-                </Button>
-              </div>
-            ) : null}
-          </Drawer.Dialog>
-        </Drawer.Content>
-      </Drawer.Backdrop>
-    </Drawer>
+              <Button variant="danger" onPress={() => { setAsking(false); onClose(); }}>
+                <Icon name="trash" size="sm" />
+                دور ریختن تغییرها
+              </Button>
+            </div>
+          ) : null}
+        </Drawer.Dialog>
+      </Drawer.Content>
+    </Drawer.Backdrop>
   );
 }

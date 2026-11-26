@@ -7,12 +7,13 @@ import path from "node:path";
 const CACHE_DIR = process.env.ROUTEFLOW_FILE_CACHE_DIR ?? path.join(process.cwd(), "data", "cache", "files");
 const CACHE_DAYS = 7;
 
-const name = (stem: string, ext: string) => path.join(CACHE_DIR, `${stem}.${ext}`);
+// Cache contents belong to the running server and are never shipped in the build.
+const name = (stem: string, ext: string) => path.join(/* turbopackIgnore: true */ CACHE_DIR, `${stem}.${ext}`);
 
 export async function cacheGet(stem: string, ext: string): Promise<Buffer | null> {
   try {
     const p = name(stem, ext);
-    const bytes = await fs.readFile(p);
+    const bytes = await fs.readFile(/* turbopackIgnore: true */ p);
     const t = new Date();
     await fs.utimes(p, t, t).catch(() => {}); // the last read starts the 7 days again
     return bytes;
@@ -43,14 +44,14 @@ export async function cacheEvict(days = CACHE_DAYS): Promise<number> {
   let n = 0;
   let entries: string[];
   try {
-    entries = await fs.readdir(CACHE_DIR);
+    entries = await fs.readdir(/* turbopackIgnore: true */ CACHE_DIR);
   } catch {
     return 0;
   }
   for (const f of entries) {
-    const p = path.join(CACHE_DIR, f);
+    const p = path.join(/* turbopackIgnore: true */ CACHE_DIR, f);
     try {
-      if ((await fs.stat(p)).mtimeMs < cutoff) {
+      if ((await fs.stat(/* turbopackIgnore: true */ p)).mtimeMs < cutoff) {
         await fs.rm(p, { force: true });
         n++;
       }

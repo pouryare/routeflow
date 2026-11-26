@@ -59,19 +59,26 @@ if [ "$ARCH" != "$(node -p 'process.arch')" ]; then
 fi
 [ -d "$OUT/node_modules/@img/sharp-linux-$ARCH" ] || { echo "sharp for linux-$ARCH is missing" >&2; exit 1; }
 
-# The migration runner, pinned to the versions in package-lock.json.
+# The migration runner uses the root lock's direct versions and security overrides.
 mkdir -p "$OUT/tools"
-echo '{"private":true}' > "$OUT/tools/package.json"
-npm install --prefix "$OUT/tools" --no-save --no-audit --no-fund --omit=dev \
-  "node-pg-migrate@$(lockv node-pg-migrate)" "pg@$(lockv pg)" >/dev/null
+node --input-type=module - "$OUT/tools/package.json" <<'JS'
+import fs from "node:fs";
+const { packages } = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+const root = JSON.parse(fs.readFileSync("package.json", "utf8"));
+const tools = ["node-pg-migrate", "pg"];
+fs.writeFileSync(process.argv[2], JSON.stringify({
+  private: true,
+  dependencies: Object.fromEntries(tools.map((name) => [name, packages[`node_modules/${name}`].version])),
+  overrides: Object.fromEntries(tools.filter((name) => root.overrides?.[name]).map((name) => [name, root.overrides[name]])),
+}));
+JS
+npm install --prefix "$OUT/tools" --no-audit --no-fund --omit=dev >/dev/null
+rm -f "$OUT/tools/package-lock.json"
 
 # Node itself, checked against nodejs.org's published sums.
-NODE_DIST=https://nodejs.org/dist/v$NODE_VERSION
 NODE_TAR=node-v$NODE_VERSION-linux-$ARCH.tar.xz
 CACHE=${NODE_CACHE:-.cache/node}
-mkdir -p "$CACHE"
-[ -f "$CACHE/$NODE_TAR" ] || curl -fsSL "$NODE_DIST/$NODE_TAR" -o "$CACHE/$NODE_TAR"
-curl -fsSL "$NODE_DIST/SHASUMS256.txt" | grep " $NODE_TAR\$" | (cd "$CACHE" && sha256sum -c --quiet -)
+bash scripts/release/fetch-node.sh "$ARCH"
 mkdir -p "$OUT/node/bin"
 tar -xJf "$CACHE/$NODE_TAR" -C "$OUT/node/bin" --strip-components=2 "node-v$NODE_VERSION-linux-$ARCH/bin/node"
 
@@ -83,10 +90,15 @@ echo "$VERSION" > "$OUT/VERSION"
 echo "$ARCH" > "$OUT/ARCH"
 echo "$NODE_VERSION" > "$OUT/NODE_VERSION"
 
-tar -czf "dist/$NAME.tar.gz" -C dist "$NAME"
+# Use parallel gzip when available. Both compressors produce standard .tar.gz files.
+compressor=gzip
+if command -v pigz >/dev/null; then
+  compressor=pigz
+fi
+tar -I "$compressor" -cf "dist/$NAME.tar.gz" -C dist "$NAME"
 (cd dist && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")
 # The small one: everything but node/, node_modules/ and tools/ (see BASE_ID above and fetch_app_update in deploy/routeflow).
-tar -czf "dist/$NAME.app.tar.gz" -C dist --exclude="$NAME/node" --exclude="$NAME/node_modules" --exclude="$NAME/tools" "$NAME"
+tar -I "$compressor" -cf "dist/$NAME.app.tar.gz" -C dist --exclude="$NAME/node" --exclude="$NAME/node_modules" --exclude="$NAME/tools" "$NAME"
 (cd dist && sha256sum "$NAME.app.tar.gz" > "$NAME.app.tar.gz.sha256")
 cp scripts/release/install.sh dist/install.sh
 rm -rf "$OUT"

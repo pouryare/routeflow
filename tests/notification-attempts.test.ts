@@ -7,12 +7,18 @@ process.env.VAPID_SUBJECT = "mailto:x@x";
 process.env.TELEGRAM_BOT_TOKEN = "t";
 vi.mock("@/lib/telegram", () => ({ telegramConfigured: () => true, sendTelegram: vi.fn(), editTelegram: vi.fn() }));
 
+// Keep real VAPID validation while replacing the outbound transport.
+vi.mock("web-push", async (importOriginal) => {
+  const real = await importOriginal<typeof import("web-push")>();
+  return { ...real, sendNotification: vi.fn<typeof real.sendNotification>() };
+});
+
 const { getDb } = await import("@/lib/db");
 const { sendTelegram } = await import("@/lib/telegram");
 const { webpush } = await import("@/lib/push");
 const { flushNotifications, recentAttempts } = await import("@/lib/repo/notifications");
 const tgSend = vi.mocked(sendTelegram);
-const pushSend = vi.spyOn(webpush, "sendNotification");
+const pushSend = vi.mocked(webpush.sendNotification);
 
 const T0 = Date.parse("2026-03-01T10:00:00.000Z");
 let uid = 0;

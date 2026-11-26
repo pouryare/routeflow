@@ -5,6 +5,7 @@ import { useRunAfterMount } from "@/lib/useRunAfterMount";
 import { Icon } from "@/components/meridian/Icon";
 import { useState, useCallback } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { faNum } from "@/lib/format";
 import { parseIdParam } from "@/lib/deepLink";
 import CopyButton from "@/components/CopyButton";
@@ -109,8 +110,10 @@ export default function GalleryPage() {
                 onClick={() => setLightbox(p)}
                 className="group flex flex-col overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface-raised text-right transition-[border-color] duration-[var(--dur-base)] ease-[var(--ease-out)] hover:border-accent"
               >
-                <div className="aspect-square w-full overflow-hidden">
-                  <img
+                <div className="relative aspect-square w-full overflow-hidden">
+                  <Image
+                    fill
+                    unoptimized
                     src={`/api/photos/${p.id}/file?size=thumb`}
                     alt={p.caption ?? ""}
                     loading="lazy"
