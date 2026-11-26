@@ -25,6 +25,7 @@
  * RESET ROLE or set_config('role', ...). Prefer this on a server. */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
+import { appendFileSync } from "node:fs";
 import pg from "pg";
 import type { Db, Row, Statement } from "./client";
 import { currentDbActor, currentDbScope } from "./scope";
@@ -210,7 +211,10 @@ export function testDatabaseUrl(baseUrl: string, template: string, key: string):
       await admin.connect();
       try {
         await admin.query(`DROP DATABASE IF EXISTS ${name}`);
+        const profile = process.env.ROUTEFLOW_TEST_CLONE_PROFILE;
+        const start = performance.now();
         await admin.query(`CREATE DATABASE ${name} TEMPLATE ${template}`);
+        if (profile) appendFileSync(profile, `${Math.round(performance.now() - start)}\n`);
       } finally {
         await admin.end();
       }
