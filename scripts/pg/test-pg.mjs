@@ -50,4 +50,6 @@ const run = spawnSync("npx", args, {
   stdio: "inherit",
   env: { ...process.env, ROUTEFLOW_PG_TEMPLATE: TEMPLATE, PG_APP_ROLE: APP_ROLE, PG_POOL_MAX: process.env.PG_POOL_MAX ?? "3" },
 });
+if (run.error) console.error("Vitest could not start:", run.error);
+if (run.signal) console.error(`Vitest terminated by signal ${run.signal}`);
 process.exit(run.status ?? 1);
