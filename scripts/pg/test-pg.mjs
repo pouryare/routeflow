@@ -13,13 +13,15 @@ import { dropDatabases, freshDatabase } from "./fresh-database.mjs";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const TEMPLATE = "rf_template";
+// LIKE treats underscores as wildcards. Escape the prefix so rf_template never matches.
+const TEST_DATABASES = String.raw`rf\_t\_%`;
 const base = process.env.DATABASE_URL;
 if (!base) {
   console.error("DATABASE_URL is required (a database to connect to for CREATE DATABASE)");
   process.exit(2);
 }
 
-await dropDatabases(base, TEMPLATE, "rf_t_%");
+await dropDatabases(base, TEMPLATE, TEST_DATABASES);
 const templateUrl = await freshDatabase(base, TEMPLATE);
 
 /* The suite connects as the app's own role, as the server does, so row-level security and the
@@ -63,7 +65,7 @@ for (let batch = 1; batch <= batches; batch++) {
     status ||= run.status ?? 1;
   } finally {
     // Keep rf_template for the schema verifier and doctor. Only drop test copies.
-    await dropDatabases(base, "rf_t_cleanup", "rf_t_%");
+    await dropDatabases(base, "rf_t_cleanup", TEST_DATABASES);
   }
 }
 process.exit(status);
