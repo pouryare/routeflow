@@ -71,8 +71,14 @@ jobs:
           path: .cache/node
           key: release-node-archives-v1-${{ steps.node.outputs.node-version }}
 
-      - name: Build
-        run: npx next build
+      - name: Build and prefetch verified Node archives
+        run: |
+          bash scripts/release/fetch-node.sh x64 arm64 &
+          fetch_pid=$!
+          trap 'kill "$fetch_pid" 2>/dev/null || true' EXIT
+          npx next build
+          wait "$fetch_pid"
+          trap - EXIT
 
       - name: Pack x64 and arm64
         run: |

@@ -66,12 +66,9 @@ npm install --prefix "$OUT/tools" --no-save --no-audit --no-fund --omit=dev \
   "node-pg-migrate@$(lockv node-pg-migrate)" "pg@$(lockv pg)" >/dev/null
 
 # Node itself, checked against nodejs.org's published sums.
-NODE_DIST=https://nodejs.org/dist/v$NODE_VERSION
 NODE_TAR=node-v$NODE_VERSION-linux-$ARCH.tar.xz
 CACHE=${NODE_CACHE:-.cache/node}
-mkdir -p "$CACHE"
-[ -f "$CACHE/$NODE_TAR" ] || curl -fsSL "$NODE_DIST/$NODE_TAR" -o "$CACHE/$NODE_TAR"
-curl -fsSL "$NODE_DIST/SHASUMS256.txt" | grep " $NODE_TAR\$" | (cd "$CACHE" && sha256sum -c --quiet -)
+bash scripts/release/fetch-node.sh "$ARCH"
 mkdir -p "$OUT/node/bin"
 tar -xJf "$CACHE/$NODE_TAR" -C "$OUT/node/bin" --strip-components=2 "node-v$NODE_VERSION-linux-$ARCH/bin/node"
 
