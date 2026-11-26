@@ -93,10 +93,11 @@ jobs:
         # Bound concurrent workers to leave memory for PostgreSQL on hosted runners.
         env:
           ROUTEFLOW_TEST_PROFILE: ${{ github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') }}
+          ROUTEFLOW_TEST_SHARDS: ${{ github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') && '8' || '4' }}
         run: |
           start=$SECONDS
           npm test -- --maxWorkers=2
-          echo "Vitest with 2 workers and 8 shards: $((SECONDS - start)) seconds" >> "$GITHUB_STEP_SUMMARY"
+          echo "Vitest with 2 workers and $ROUTEFLOW_TEST_SHARDS shards: $((SECONDS - start)) seconds" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Benchmark Vitest with four shards
         if: github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->')
@@ -134,5 +135,5 @@ jobs:
       # takes seconds, which is how a missing index or a new N+1 shows up.
       - name: Production build and page-time budget
         env:
-          ROUTEFLOW_OVERLAP_DEMO: ${{ github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') }}
+          ROUTEFLOW_OVERLAP_DEMO: "true"
         run: npm run perf:smoke

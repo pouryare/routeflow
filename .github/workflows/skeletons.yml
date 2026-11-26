@@ -104,7 +104,7 @@ jobs:
       - name: Recapture every page
         env:
           SKELETON_BENCHMARK: ${{ contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') }}
-          ROUTEFLOW_OVERLAP_DEMO: ${{ contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') }}
+          ROUTEFLOW_OVERLAP_DEMO: "true"
         run: bash scripts/skeletons-ci.sh
 
       - name: Commit what changed
