@@ -90,7 +90,7 @@ export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/admin/gro
   // with a group_id pointing at nothing -- scopeGroupIds would still return that id, so
   // every query would match zero rows and the account would silently see an empty app
   // rather than an error anyone could diagnose.
-  const n = await groupMemberCount(groupId);
+  const n = await groupMemberCount(groupId, organizationId);
   if (n > 0) {
     return NextResponse.json(
       { ok: false, error: `این گروه ${n} کاربر دارد. اول آن‌ها را به گروه دیگری منتقل کنید.` },

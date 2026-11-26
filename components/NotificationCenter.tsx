@@ -106,93 +106,109 @@ export default function NotificationCenter({ onUnread, onNavigate }: { onUnread:
       </div>
       <ul className="m-0 list-none overflow-y-auto p-0">
         {groups.map((g) => (
-          <li key={g.group_key} className="border-b border-[var(--border)] last:border-0">
-            {/* A short swipe either way flips read and unread; tapping the row still opens and reads it. */}
-            <SwipeRow
-              short
-              ownButtons={false}
-              peek="notifications"
-              start={g.unread_count ? { label: "خوانده شد", icon: "check", run: () => void markGroup(g.group_key) } : { label: "نخوانده", icon: "bell", run: () => void markGroup(g.group_key, true) }}
-            >
-              <div className="flex items-center pe-2">
-                <Button
-                  variant="ghost"
-                  className="notifrow min-w-0 flex-1"
-                  aria-expanded={g.count === 1 && g.href ? undefined : open === g.group_key}
-                  onPress={() => {
-                    if (g.count === 1 && g.href) {
-                      if (g.unread_count) void markGroup(g.group_key);
-                      onNavigate?.();
-                      router.push(g.href);
-                      return;
-                    }
-                    setOpen(open === g.group_key ? null : g.group_key);
-                    if (g.unread_count) void markGroup(g.group_key);
-                  }}
-                >
-                  <Icon name="bell" size="md" />
-                  <span
-                    aria-hidden
-                    className="mt-[0.35rem] h-2 w-2 shrink-0 rounded-full"
-                    style={{ background: g.unread_count ? "var(--accent)" : "transparent" }}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[length:var(--text-sm)] text-[var(--foreground)]">
-                      {g.title_fa}
-                      {g.count > 1 ? ` · ${faNum(g.count)}` : ""}
-                    </span>
-                    {g.body_fa && (
-                      <span className="block truncate text-[length:var(--text-xs)] text-[var(--muted)]">
-                        {g.body_fa}
-                      </span>
-                    )}
-                  </span>
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="notifrow__read touch shrink-0"
-                  onPress={() => void markGroup(g.group_key, !g.unread_count)}
-                >
-                  <Icon name={g.unread_count ? "check" : "bell"} size="sm" />
-                  {g.unread_count ? "خوانده شد" : "نخوانده"}
-                </Button>
-              </div>
-            </SwipeRow>
-            {g.title_fa === "راننده کمک می‌خواهد" && /09\d{9}/.test(g.body_fa ?? "") && (
-              <a href={`tel:${(g.body_fa ?? "").match(/09\d{9}/)![0]}`} className="touch mx-[var(--space-5)] mb-[var(--space-2)] inline-flex min-h-11 items-center gap-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--accent)] no-underline">
-                <Icon name="phone" size="sm" />
-                تماس با راننده
-              </a>
-            )}
-            {open === g.group_key && (
-              <ul className="m-0 list-none bg-[var(--surface-raised)] p-0">
-                {g.items.map((it) => (
-                  <li
-                    key={it.id}
-                    className="px-[var(--space-5)] py-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]"
-                  >
-                    {it.href ? (
-                      <Link className="block min-h-11 whitespace-pre-wrap py-2 text-accent" href={it.href} onClick={onNavigate}>
-                        {it.body_fa ?? it.title_fa}
-                      </Link>
-                    ) : g.count > 1 ? (
-                      <details>
-                        <summary className="min-h-11 cursor-pointer py-2">
-                          {it.title_fa} · <time dateTime={it.created_at}>{faJalaliDateTime(it.created_at)}</time>
-                        </summary>
-                        <p className="whitespace-pre-wrap pb-2">{it.body_fa ?? it.title_fa}</p>
-                      </details>
-                    ) : (
-                      <p className="whitespace-pre-wrap py-2">{it.body_fa ?? it.title_fa}</p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
+          <NotificationRow key={g.group_key} g={g} expanded={open === g.group_key}
+            onNavigate={onNavigate}
+            onMark={(unread) => void markGroup(g.group_key, unread)}
+            onOpen={() => {
+              if (g.unread_count) void markGroup(g.group_key);
+              if (g.count === 1 && g.href) {
+                onNavigate?.();
+                router.push(g.href);
+              } else {
+                setOpen((current) => current === g.group_key ? null : g.group_key);
+              }
+            }}
+          />
         ))}
       </ul>
     </div>
+  );
+}
+
+
+function NotificationRow({ g, expanded, onOpen, onMark, onNavigate }: {
+  g: FeedGroup;
+  expanded: boolean;
+  onOpen: () => void;
+  onMark: (unread: boolean) => void;
+  onNavigate?: () => void;
+}) {
+  return (
+    <li className="border-b border-[var(--border)] last:border-0">
+      {/* A short swipe either way flips read and unread; tapping the row still opens and reads it. */}
+      <SwipeRow
+        short
+        ownButtons={false}
+        peek="notifications"
+        start={g.unread_count ? { label: "خوانده شد", icon: "check", run: () => onMark(false) } : { label: "نخوانده", icon: "bell", run: () => onMark(true) }}
+      >
+        <div className="flex items-center pe-2">
+          <Button
+            variant="ghost"
+            className="notifrow min-w-0 flex-1"
+            aria-expanded={g.count === 1 && g.href ? undefined : expanded}
+            onPress={onOpen}
+          >
+            <Icon name="bell" size="md" />
+            <span
+              aria-hidden
+              className="mt-[0.35rem] h-2 w-2 shrink-0 rounded-full"
+              style={{ background: g.unread_count ? "var(--accent)" : "transparent" }}
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[length:var(--text-sm)] text-[var(--foreground)]">
+                {g.title_fa}
+                {g.count > 1 ? ` · ${faNum(g.count)}` : ""}
+              </span>
+              {g.body_fa && (
+                <span className="block truncate text-[length:var(--text-xs)] text-[var(--muted)]">
+                  {g.body_fa}
+                </span>
+              )}
+            </span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="notifrow__read touch shrink-0"
+            onPress={() => onMark(!g.unread_count)}
+          >
+            <Icon name={g.unread_count ? "check" : "bell"} size="sm" />
+            {g.unread_count ? "خوانده شد" : "نخوانده"}
+          </Button>
+        </div>
+      </SwipeRow>
+      {g.title_fa === "راننده کمک می‌خواهد" && /09\d{9}/.test(g.body_fa ?? "") && (
+        <a href={`tel:${(g.body_fa ?? "").match(/09\d{9}/)![0]}`} className="touch mx-[var(--space-5)] mb-[var(--space-2)] inline-flex min-h-11 items-center gap-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--accent)] no-underline">
+          <Icon name="phone" size="sm" />
+          تماس با راننده
+        </a>
+      )}
+      {expanded && (
+        <ul className="m-0 list-none bg-[var(--surface-raised)] p-0">
+          {g.items.map((it) => (
+            <li
+              key={it.id}
+              className="px-[var(--space-5)] py-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]"
+            >
+              {it.href ? (
+                <Link className="block min-h-11 whitespace-pre-wrap py-2 text-accent" href={it.href} onClick={onNavigate}>
+                  {it.body_fa ?? it.title_fa}
+                </Link>
+              ) : g.count > 1 ? (
+                <details>
+                  <summary className="min-h-11 cursor-pointer py-2">
+                    {it.title_fa} · <time dateTime={it.created_at}>{faJalaliDateTime(it.created_at)}</time>
+                  </summary>
+                  <p className="whitespace-pre-wrap pb-2">{it.body_fa ?? it.title_fa}</p>
+                </details>
+              ) : (
+                <p className="whitespace-pre-wrap py-2">{it.body_fa ?? it.title_fa}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
   );
 }

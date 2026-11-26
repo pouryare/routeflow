@@ -2369,8 +2369,8 @@ export interface UserRoles {
 }
 
 export interface Users {
-  additional_group_ids: Generated<Int8[]>;
   active: Generated<number>;
+  additional_group_ids: Generated<ArrayType<number>>;
   avatar_stem: string | null;
   avatar_url: string | null;
   can_teach: Generated<boolean>;

@@ -1,3 +1,4 @@
+-- rf: expand-only
 -- squawk-ignore-file ban-drop-column
 -- Up Migration
 SET LOCAL lock_timeout = '2s';
