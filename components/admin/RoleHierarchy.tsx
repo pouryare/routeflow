@@ -92,7 +92,7 @@ function GroupView({ users, groups, renderMember }: { users: ChartUser[]; groups
     <div className="grid gap-3">
       {global.length > 0 && <section className="rounded-lg border border-border p-3">
         <h3 className="font-medium">همهٔ گروه‌ها</h3>
-        <ul className="chart-group-branches mt-2 space-y-1">
+        <ul className="chart-group-branches mt-2 grid gap-x-6 gap-y-1 md:grid-cols-2 xl:grid-cols-3">
           {global.map((user) => <li key={user.id}>
             {renderMember(user, `global:${user.id}`, user.roles.filter(hasAllGroups).map((role) => ROLE_LABEL[role]).join("، "))}
           </li>)}
@@ -164,7 +164,7 @@ export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: 
     const manager = user.direct_manager_id == null ? undefined : usersById.get(user.direct_manager_id);
     const expanded = selected === context;
     return <>
-      <div className="flex flex-wrap items-center justify-between gap-x-2">
+      <div className="flex flex-wrap items-center gap-x-3">
         <ProfileLink user={user} returnQuery={returnQuery} />
         {manager && <Button variant="ghost" size="sm" className="touch min-h-11 whitespace-normal text-accent"
           aria-expanded={expanded} aria-label={`رابطهٔ مدیر مستقیم ${user.display_name}`}
