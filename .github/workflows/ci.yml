@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
 
       - id: node
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           check-latest: true
@@ -126,7 +126,7 @@ jobs:
             DATABASE_URL=postgres://postgres:ci@localhost:5432/rf_template node scripts/pg/doctor.mjs --ci-template
 
       - name: Restore Turbopack compiler cache
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .next/cache/turbopack
           key: pr-ci-turbopack-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.sha }}

@@ -34,7 +34,7 @@ jobs:
           persist-credentials: false
 
       - id: node
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           check-latest: true
@@ -97,7 +97,7 @@ jobs:
           [ "$code" = 503 ] && grep -q "\"version\":\"$(cat /tmp/rel/VERSION)\"" /tmp/health.json || { cat /tmp/rel.log; exit 1; }
 
       - name: Store the checked release packages
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: routeflow-release
           path: dist/*
@@ -108,14 +108,14 @@ jobs:
 
       - name: Save release compiler cache
         if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.compiler-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .next/cache/turbopack
           key: ${{ steps.compiler-cache.outputs.cache-primary-key }}
 
       - name: Save Node distribution archives
         if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.node-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/node
           key: ${{ steps.node-cache.outputs.cache-primary-key }}
@@ -129,7 +129,7 @@ jobs:
       contents: write
     steps:
       - name: Download packages from this run
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: routeflow-release
           path: dist
