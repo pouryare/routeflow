@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import Avatar from "@/components/meridian/Avatar";
+import { APP_GROUPS, appTabs } from "@/lib/appNav";
 import { COOKIE_NAME } from "@/lib/auth";
 import { faNum, faToman } from "@/lib/format";
 import { faJalaliDate, jalaliToIsoDate, shiftMonth, tehranTodayIso, todayJalali } from "@/lib/jalali";
@@ -131,7 +132,7 @@ export default async function StaffProfile({ params, searchParams }: {
           <details key={role} className="border-b border-border py-1">
             <summary className="min-h-11 cursor-pointer py-2">{roleLabel(role)} · {hasAllGroups(role) ? "همه گروه‌ها" : allowsMultipleGroups(role) ? names : memberships[0] ?? "بدون گروه"}{end ? ` · تا ${faJalaliDate(end)}` : ""}</summary>
             {remaining !== null && remaining <= 3 && <p className="text-xs text-warn">{remaining === 0 ? "تا پایان امروز" : `${faNum(remaining)} روز مانده`}</p>}
-            <p className="pb-2 text-sm text-text-muted">{ROLE_DESCRIPTION[role]}</p>
+            <RolePages role={role} />
           </details>
           );
         })}
@@ -146,7 +147,11 @@ export default async function StaffProfile({ params, searchParams }: {
           {managers.map((manager) => <li key={manager.id}>
             <Link className="flex min-h-11 items-center gap-2 text-accent" href={`/people/users/${manager.id}`}>
               <Avatar userId={manager.id} name={String(manager.display_name)} src={typeof manager.avatar_url === "string" ? manager.avatar_url : null} />
-              {String(manager.display_name)} <span className="text-xs text-text-muted">مدیر گروه مشترک</span>
+              {String(manager.display_name)}
+              <span className="text-xs text-text-muted">
+                {groups.filter((group) => groupIds.includes(Number(group.id)) &&
+                  userGroupIds(manager).includes(Number(group.id))).map((group) => group.name).join("، ")}
+              </span>
             </Link>
           </li>)}
         </ul>}
@@ -172,6 +177,23 @@ export default async function StaffProfile({ params, searchParams }: {
   );
 }
 
+
+function RolePages({ role }: { role: Role }) {
+  const tabs = appTabs({ role }).filter((tab) => tab.ready);
+  return (
+    <div className="pb-2 text-sm text-text-muted">
+      <p>{ROLE_DESCRIPTION[role]}</p>
+      <p className="mt-2 font-medium">صفحه‌های منو در این نقش</p>
+      <dl>{APP_GROUPS.map((group) => {
+        const labels = tabs.filter((tab) => tab.group === group.id).map((tab) => tab.label);
+        return labels.length ? <div key={group.id} className="my-1">
+          <dt className="font-medium">{group.label}</dt>
+          <dd>{labels.join("، ")}</dd>
+        </div> : null;
+      })}</dl>
+    </div>
+  );
+}
 
 function ActivityPanel({ roles, selectedRole, offset, monthQuery, profileQuery, period, activity, previous, metrics, day, orders }: {
   roles: Role[]; selectedRole?: Role; offset: number; monthQuery: URLSearchParams; profileQuery: URLSearchParams;
