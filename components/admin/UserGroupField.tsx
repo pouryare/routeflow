@@ -3,7 +3,7 @@
 import { Icon } from "@/components/meridian/Icon";
 import SmartPicker, { type PickerCreateAction } from "@/components/mobile/SmartPicker";
 import { type Role } from "@/lib/roles";
-import { hasAllGroups } from "@/lib/userGroups";
+import { allowsMultipleGroups, hasAllGroups } from "@/lib/userGroups";
 
 export default function UserGroupField({ role, label, groups, value, onChange, create }: {
   role: Role;
@@ -20,7 +20,7 @@ export default function UserGroupField({ role, label, groups, value, onChange, c
     </div>;
   }
 
-  const multiple = role === "group_manager";
+  const multiple = allowsMultipleGroups(role);
   return <SmartPicker scope="admin-groups" label={label} create={create}
     items={groups.map((group) => ({ id: String(group.id), label: group.name }))}
     value={value[0]?.toString() ?? ""}

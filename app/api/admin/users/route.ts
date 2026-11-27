@@ -5,7 +5,7 @@ import { insertUser, listUsers } from "@/lib/repo/usersAdmin";
 import { hashPassword } from "@/lib/auth";
 import { requireRole } from "@/lib/session";
 import { MANAGE_ROLES, OWNER_ROLES } from "@/lib/roles";
-import { groupAssignmentRole, hasAllGroups, primaryUserRole, validGroupIds, validUserRoles } from "@/lib/userGroups";
+import { allowsMultipleGroups, groupAssignmentRole, hasAllGroups, primaryUserRole, validGroupIds, validUserRoles } from "@/lib/userGroups";
 import { guardStepUp } from "@/lib/repo/stepUp";
 import { lastSignInByUser } from "@/lib/repo/loginEvents";
 import { isUniqueViolation } from "@/lib/database/errors";
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
   if (!groupIds?.length && !hasAllGroups(groupRole)) {
     return NextResponse.json({ ok: false, error: "برای این نقش، انتخاب گروه الزامی است" }, { status: 400 });
   }
-  if (!groupIds || (groupRole !== "group_manager" && groupIds.length > 1)) {
+  if (!groupIds || (!allowsMultipleGroups(groupRole) && groupIds.length > 1)) {
     return NextResponse.json({ ok: false, error: "تعداد گروه‌ها برای این نقش نامعتبر است" }, { status: 400 });
   }
   for (const id of groupIds) {

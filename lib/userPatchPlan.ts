@@ -3,7 +3,7 @@
  *  the lookups it names (group, username and last-owner checks), so each rule can be read and tested on
  *  its own. */
 
-import { groupAssignmentRole, hasAllGroups, primaryUserRole, validGroupIds, validUserRoles } from "@/lib/userGroups";
+import { allowsMultipleGroups, groupAssignmentRole, hasAllGroups, primaryUserRole, validGroupIds, validUserRoles } from "@/lib/userGroups";
 import { type Role, type UserRow } from "@/lib/db";
 import { rolesFor } from "@/lib/repo/userRoles";
 import { hashPassword } from "@/lib/auth";
@@ -105,10 +105,10 @@ export async function planUserPatch(
     const finalRole = groupAssignmentRole(held.length ? held : [target.role]);
     const rawGroups = body?.group_ids !== undefined ? body.group_ids
       : body?.group_id !== undefined ? (body.group_id === null ? [] : [body.group_id])
-      : target.group_id === null ? [] : [target.group_id, ...(finalRole === "group_manager" ? (target.additional_group_ids ?? []).map(Number) : [])];
+      : target.group_id === null ? [] : [target.group_id, ...(allowsMultipleGroups(finalRole) ? (target.additional_group_ids ?? []).map(Number) : [])];
     const ids = hasAllGroups(finalRole) ? [] : validGroupIds(rawGroups);
     if (!ids?.length && !hasAllGroups(finalRole)) return fail("برای این نقش، انتخاب گروه الزامی است", 400);
-    if (!ids || (finalRole !== "group_manager" && ids.length > 1)) return fail("تعداد گروه‌ها برای این نقش نامعتبر است", 400);
+    if (!ids || (!allowsMultipleGroups(finalRole) && ids.length > 1)) return fail("تعداد گروه‌ها برای این نقش نامعتبر است", 400);
     for (const id of ids) {
       if (!await groupExists(id, organizationId)) return fail("گروه پیدا نشد", 400);
     }

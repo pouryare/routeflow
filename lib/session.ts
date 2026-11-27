@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { COOKIE_NAME, MAX_AGE_SECONDS, parseSessionToken } from "./auth";
 import { getDb, type Role, type UserRow } from "./db";
 import { isVanRole } from "./roles";
-import { hasAllGroups } from "./userGroups";
+import { allowsMultipleGroups, hasAllGroups } from "./userGroups";
 import { scopeForCompany, setRequestActorResolver, setRequestScopeResolver, withDbScope, type DbScope } from "./database/scope";
 
 export interface Session {
@@ -138,7 +138,7 @@ async function resolveSession(token: string | undefined | null): Promise<Session
   }
 
   const managedGroupIds = role === "rep_manager" ? await ownerGroupIds(user.organization_id)
-    : role === "group_manager" && user.additional_group_ids?.length
+    : allowsMultipleGroups(role) && user.additional_group_ids?.length
       ? (await ownerGroupIds(user.organization_id)).filter((id) => id === user.group_id || user.additional_group_ids?.some((groupId) => Number(groupId) === id))
       : undefined;
 

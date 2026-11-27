@@ -5,7 +5,7 @@ import Avatar from "@/components/meridian/Avatar";
 import { Icon } from "@/components/meridian/Icon";
 import { faNum } from "@/lib/format";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
-import { hasAllGroups } from "@/lib/userGroups";
+import { hasAllGroups, userGroupIds } from "@/lib/userGroups";
 
 interface RoleNode {
   role: Role;
@@ -29,17 +29,16 @@ const hierarchy: RoleNode = {
 
 export default function RoleHierarchy({ users, groups, onFilter }: {
   users: { id: number; roles: Role[]; display_name: string; avatar_url: string | null; group_id: number | null; additional_group_ids: number[] }[];
-  groups: { id: number; name: string }[];
+  groups: { id: number; name: string; active?: number }[];
   onFilter: (role: Role) => void;
 }) {
+  const groupsById = new Map(groups.map((group) => [group.id, group]));
+
   function renderNode({ role, children }: RoleNode) {
     const members = users.filter((user) => user.roles.includes(role));
-    const groupNames = (members: typeof users) => {
-      const ids = new Set(members.flatMap((user) => [user.group_id, ...(role === "group_manager" ? user.additional_group_ids : [])]));
-      return groups.filter((group) => ids.has(group.id)).map((group) => group.name);
-    };
-    const names = groupNames(members);
-    const summary = hasAllGroups(role) ? "همه گروه‌ها" : names.length ? `${faNum(names.length)} گروه` : "بدون گروه";
+    const companyWide = hasAllGroups(role);
+    const groupCount = new Set(members.flatMap(userGroupIds).filter((id) => groupsById.has(id))).size;
+    const summary = companyWide ? "همه گروه‌ها" : groupCount ? `${faNum(groupCount)} گروه` : "بدون گروه";
     return (
       <li key={role} className="role-chart__node">
         <div className="role-chart__card min-w-0 rounded-lg border border-border bg-surface p-2">
@@ -49,13 +48,29 @@ export default function RoleHierarchy({ users, groups, onFilter }: {
           </div>
           {members.length > 0 && <div className="border-t border-border px-2 pt-2">
             <ul className="space-y-2 text-sm">
-              {members.map((user) => <li key={user.id} className="flex min-w-0 items-center gap-2">
+              {members.map((user) => {
+                const memberships = userGroupIds(user).flatMap((id) => {
+                  const group = groupsById.get(id);
+                  return group ? [group] : [];
+                });
+                return <li key={user.id} className="flex min-w-0 items-center gap-2">
                 <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} />
                 <div className="min-w-0 break-words">
                   <span className="block">{user.display_name}</span>
-                  {!hasAllGroups(role) && <small className="block text-text-muted">{groupNames([user]).join("، ") || "بدون گروه"}</small>}
+                  {companyWide || memberships.length === 0 ? (
+                    <small className="block text-text-muted">{companyWide ? "همه گروه‌ها" : "بدون گروه"}</small>
+                  ) : (
+                    <ul className="mt-1 flex flex-wrap gap-1" aria-label={`گروه‌های ${user.display_name}`}>
+                      {memberships.map((group) => (
+                        <li key={group.id} className="rounded border border-border px-1.5 text-xs text-text-muted">
+                          {group.name}{memberships.length > 1 && group.id === user.group_id ? " · اصلی" : ""}
+                          {group.active === 0 ? " · غیرفعال" : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-              </li>)}
+              </li>; })}
             </ul>
             <Button variant="ghost" size="sm" className="touch mt-1 h-auto min-h-11 max-w-full whitespace-normal px-2 text-accent"
               aria-label={`نمایش حساب‌های ${ROLE_LABEL[role]}`} onPress={() => onFilter(role)}>

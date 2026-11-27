@@ -20,8 +20,7 @@ afterAll(() => {
 // the ids in tests/api/scoping.test.ts do not exist here.
 type ReqInit = NonNullable<ConstructorParameters<typeof NextRequest>[1]>;
 
-// `west` exists so the fixture has more than one group, but no assertion names it.
-let east = 0, ownerId = 0, eastMgrId = 0, foreignGroup = 0;
+let west = 0, east = 0, ownerId = 0, eastMgrId = 0, foreignGroup = 0;
 
 beforeAll(async () => {
   const db = getDb();
@@ -30,7 +29,7 @@ beforeAll(async () => {
   // Stamped with their company: group lookups are tenant-scoped, so an unstamped row would be unreachable.
   const g = db.prepare("INSERT INTO groups (name, slug, active, created_at, organization_id) VALUES (?, ?, 1, ?, ?)");
   east = Number((await g.run("شرق", "east", now, 1)).lastInsertRowid);
-  await g.run("غرب", "west", now, 1);
+  west = Number((await g.run("غرب", "west", now, 1)).lastInsertRowid);
   foreignGroup = Number((await g.run("بیگانه", "foreign", now, 2)).lastInsertRowid);
 
   // organization_id matters: the admin routes are tenant-scoped, and the session `as()`
@@ -70,6 +69,23 @@ describe("POST /api/admin/users", () => {
     const row = await getDb().prepare("SELECT role, group_id, staff_code FROM users WHERE username = 'newdrv'")
       .get() as { role: string; group_id: number; staff_code: string };
     expect(row).toEqual({ role: "delivery_driver", group_id: east, staff_code: "DRV2" });
+  });
+
+  it("keeps all assigned groups for a driver and exposes them in the account list", async () => {
+    const response = await createUser(as(ownerId, "owner", null, URL_NEW, json("POST", {
+      username: "multi-driver", password: "pw-123456", display_name: "رانندهٔ دو گروه",
+      roles: ["delivery_driver"], group_ids: [west, east],
+    })));
+    expect(response.status).toBe(200);
+    const { id } = await response.json();
+    const list = await listUsers(as(ownerId, "owner", null, URL_NEW));
+    expect((await list.json()).users).toContainEqual(expect.objectContaining({
+      id, group_id: west, additional_group_ids: [east],
+    }));
+    const { getSession, assignedGroupIds } = await import("@/lib/session");
+    const session = await getSession(as(id, "delivery_driver", west, URL_NEW));
+    expect(session?.groupId).toBe(west);
+    expect(session && assignedGroupIds(session)).toEqual(expect.arrayContaining([west, east]));
   });
 
   it("stores a scrypt hash, never the password itself", async () => {

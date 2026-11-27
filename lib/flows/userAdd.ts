@@ -1,7 +1,7 @@
 import type { FlowConfig, FlowContext, FlowOption } from "@/lib/crm/flows/types";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
 
-import { groupAssignmentRole, hasAllGroups } from "@/lib/userGroups";
+import { allowsMultipleGroups, groupAssignmentRole, hasAllGroups } from "@/lib/userGroups";
 
 /** Creates accounts with generated credentials and role-specific group selection. */
 type Vals = { values: Record<string, string> };
@@ -23,7 +23,7 @@ export function userAddFlow(roles: readonly Role[]): FlowConfig {
         choices: () => ASSIGNABLE_ROLES(roles).map((role) => ({ id: role, label: ROLE_LABEL[role] })),
         options: [{ id: "ok", label: "ادامه", next: (_, state) => {
           const role = groupAssignmentRole(selectedRoles(state));
-          return hasAllGroups(role) ? "name" : role === "group_manager" ? "groups" : "group";
+          return hasAllGroups(role) ? "name" : allowsMultipleGroups(role) ? "groups" : "group";
         } }],
       },
       group: {
@@ -35,7 +35,7 @@ export function userAddFlow(roles: readonly Role[]): FlowConfig {
       groups: {
         id: "groups",
         kind: "multi",
-        q: "مدیر فروش در کدام گروه‌ها کار می‌کند؟",
+        q: "در کدام گروه‌ها کار می‌کند؟",
         minChoices: 1,
         choices: (ctx) => (ctx.lists?.group ?? []).map((g) => ({ id: String(g.id), label: g.label })),
         options: [{ id: "ok", label: "ادامه", next: "name" }],

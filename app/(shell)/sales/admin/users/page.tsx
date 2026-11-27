@@ -4,7 +4,7 @@ import { Button } from "@heroui/react";
 import RoleHierarchy from "@/components/admin/RoleHierarchy";
 import UserGroupField from "@/components/admin/UserGroupField";
 import UserRoleField from "@/components/admin/UserRoleField";
-import { groupAssignmentRole, hasAllGroups } from "@/lib/userGroups";
+import { allowsMultipleGroups, groupAssignmentRole, hasAllGroups } from "@/lib/userGroups";
 import { sendUpload } from "@/lib/uploads/send";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import { FieldInput } from "@/components/FieldInput";
@@ -224,7 +224,7 @@ function groupsForRoles(roles: Role[], ids: number[]): number[] {
   if (!roles.length) return ids;
   const groupRole = groupAssignmentRole(roles);
   if (hasAllGroups(groupRole)) return [];
-  return groupRole === "group_manager" ? ids : ids.slice(0, 1);
+  return allowsMultipleGroups(groupRole) ? ids : ids.slice(0, 1);
 }
 
 export default function AdminUsersPage() {

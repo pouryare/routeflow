@@ -1,7 +1,17 @@
-import { ROLES, type Role } from "@/lib/roles";
+import { isVanRole, ROLES, type Role } from "@/lib/roles";
 
 export function hasAllGroups(role: Role): boolean {
   return role === "owner" || role === "rep_manager" || role === "platform_owner" || role === "shareholder";
+}
+
+export function allowsMultipleGroups(role: Role): boolean {
+  return role === "group_manager" || isVanRole(role);
+}
+
+export function userGroupIds(user: { group_id: number | null; additional_group_ids?: (number | string)[] }): number[] {
+  return [...new Set([user.group_id, ...(user.additional_group_ids ?? []).map(Number)].filter(
+    (id): id is number => id !== null && Number.isSafeInteger(id) && id > 0,
+  ))];
 }
 
 export function validGroupIds(value: unknown): number[] | null {
@@ -13,7 +23,7 @@ export function validGroupIds(value: unknown): number[] | null {
  *  still see the entire company when active. */
 export function groupAssignmentRole(roles: Role[]): Role {
   if (roles.includes("group_manager")) return "group_manager";
-  return roles.find((role) => !hasAllGroups(role)) ?? roles[0];
+  return roles.find(allowsMultipleGroups) ?? roles.find((role) => !hasAllGroups(role)) ?? roles[0];
 }
 
 export function validUserRoles(value: unknown): Role[] | null {
