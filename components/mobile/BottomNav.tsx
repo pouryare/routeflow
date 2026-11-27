@@ -22,7 +22,11 @@ import { playSound } from "@/lib/sound";
  *  you left (lib/pillSlide), so the eye follows where you went. */
 export default function BottomNav({ primary, more, account }: BottomTabs) {
   const pathname = usePathname();
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [menu, setMenu] = useState({ path: pathname, open: false });
+  if (menu.path !== pathname) setMenu({ path: pathname, open: false });
+  // Keep links mounted until they navigate. Pressing a link for this page closes the sheet directly.
+  const moreOpen = menu.path === pathname && menu.open;
+  const setMoreOpen = (open: boolean) => setMenu({ path: pathname, open });
 
   const current = currentTab(pathname, primary)?.href;
   /* If the page is one of the «more» destinations, «بیشتر» is the lit item. */
@@ -64,7 +68,7 @@ export default function BottomNav({ primary, more, account }: BottomTabs) {
             <div className="tf-group">{g.label}</div>
             <div className="tf-grid one">
               {g.tabs.map((t) => (
-                <AnswerLink key={t.href} href={t.href} icon="arrow-left" onPress={() => setMoreOpen(false)}>{t.label}</AnswerLink>
+                <AnswerLink key={t.href} href={t.href} icon="arrow-left" onPress={t.href === pathname ? () => setMoreOpen(false) : undefined}>{t.label}</AnswerLink>
               ))}
             </div>
           </section>
@@ -74,7 +78,7 @@ export default function BottomNav({ primary, more, account }: BottomTabs) {
             <div className="tf-group">حساب من</div>
             <div className="tf-grid one">
               {account.map((l) => (
-                <AnswerLink key={l.href} href={l.href} icon={l.icon} onPress={() => setMoreOpen(false)}>{l.label}</AnswerLink>
+                <AnswerLink key={l.href} href={l.href} icon={l.icon} onPress={l.href === pathname ? () => setMoreOpen(false) : undefined}>{l.label}</AnswerLink>
               ))}
               <ReportProblem className="tf-opt" onOpen={() => setMoreOpen(false)} />
             </div>
