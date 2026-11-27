@@ -73,6 +73,12 @@ export interface Accounts {
   type: string;
 }
 
+export interface ActiveUserRoles {
+  ends_on: Timestamp | null;
+  role: string | null;
+  user_id: number | null;
+}
+
 export interface Activities {
   answers_json: string | null;
   attempt: Generated<number>;
@@ -2376,6 +2382,7 @@ export interface Users {
   avatar_url: string | null;
   can_teach: Generated<boolean>;
   created_at: string;
+  direct_manager_id: number | null;
   display_name: string;
   group_id: number | null;
   id: Generated<number>;
@@ -2471,6 +2478,7 @@ export interface DB {
   academy_categories: AcademyCategories;
   academy_lessons: AcademyLessons;
   accounts: Accounts;
+  active_user_roles: ActiveUserRoles;
   activities: Activities;
   activity_log: ActivityLog;
   alerts: Alerts;
@@ -2639,7 +2647,6 @@ export interface DB {
   tutorial_assignments: TutorialAssignments;
   tutorial_counts: TutorialCounts;
   user_recovery_codes: UserRecoveryCodes;
-  active_user_roles: UserRoles;
   user_roles: UserRoles;
   users: Users;
   van_positions: VanPositions;
