@@ -43,7 +43,7 @@ const METRIC_ACTIVITY: Record<keyof typeof METRICS, typeof STAFF_ACTIVITY_KINDS[
 
 export default async function StaffProfile({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ month?: string; back?: string; source?: string; history?: string; role?: string; day?: string; activity?: string; metric?: string }>;
+  searchParams: Promise<{ month?: string; back?: string; history?: string; role?: string; day?: string; activity?: string; metric?: string }>;
 }) {
   const session = await getSessionFromCookies((await cookies()).get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
@@ -72,12 +72,6 @@ export default async function StaffProfile({ params, searchParams }: {
     const group = groups.find((item) => Number(item.id) === groupId);
     return group ? [String(group.name)] : [];
   });
-  const sharesGroup = (candidate: typeof colleagues[number], groupId: number) =>
-    [candidate.group_id, ...(Array.isArray(candidate.additional_group_ids) ? candidate.additional_group_ids : [])]
-      .some((id) => Number(id) === groupId);
-  const managers = colleagues.filter((candidate) => candidate.id !== id && candidate.active &&
-    (candidate.held_roles.includes("group_manager") || candidate.role === "group_manager") &&
-    groupIds.some((groupId) => sharesGroup(candidate, groupId)));
   const directManager = colleagues.find((candidate) => candidate.id === user.direct_manager_id);
   const directReports = colleagues.filter((candidate) => candidate.direct_manager_id === id);
   const names = memberships.join("، ") || "بدون گروه";
@@ -89,12 +83,11 @@ export default async function StaffProfile({ params, searchParams }: {
     const value = provided.get(key);
     if (value) back.set(key, value);
   }
-  const returnHref = `/people/users?${back}${search.source === "chart" ? "#role-chart-title" : ""}`;
+  const returnHref = `/people/users?${back}`;
   back.set("edit", String(id));
   const editHref = `/people/users?${back}`;
   const profileQuery = new URLSearchParams();
   if (search.back) profileQuery.set("back", search.back);
-  if (search.source) profileQuery.set("source", search.source);
   if (offset) profileQuery.set("month", "previous");
   const selectedRole = roles.find((role) => role === search.role);
   if (selectedRole) profileQuery.set("role", selectedRole);
@@ -146,26 +139,9 @@ export default async function StaffProfile({ params, searchParams }: {
           </details>
           );
         })}
+        <ReportingLinks {...{ directManager, directReports }} />
         {Object.entries(roleEnds).filter(([, date]) => date < tehranTodayIso()).map(([role, date]) =>
           <p key={role} className="py-1 text-xs text-text-muted">{roleLabel(role)} · منقضی در {faJalaliDate(date)}</p>)}
-      </section>
-
-      <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="sechead__title">جایگاه در سازمان</h2>
-        <p className="text-sm text-text-muted">{names}</p>
-        <ReportingLinks {...{ directManager, directReports }} />
-        {managers.length > 0 && <ul className="mt-2 border-r border-border pr-3">
-          {managers.map((manager) => <li key={manager.id}>
-            <Link className="flex min-h-11 items-center gap-2 text-accent" href={`/people/users/${manager.id}`}>
-              <Avatar userId={manager.id} name={String(manager.display_name)} src={typeof manager.avatar_url === "string" ? manager.avatar_url : null} />
-              {String(manager.display_name)}
-              <span className="text-xs text-text-muted">
-                {groups.filter((group) => groupIds.includes(Number(group.id)) &&
-                  sharesGroup(manager, Number(group.id))).map((group) => group.name).join("، ")}
-              </span>
-            </Link>
-          </li>)}
-        </ul>}
       </section>
 
       <ActivityPanel {...{ roles, selectedRole, offset, monthQuery, profileQuery, period, activity, previous, metrics, day, orders }} />

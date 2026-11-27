@@ -548,30 +548,28 @@ export default function AdminUsersPage() {
         ) : visibleUsers.length === 0 ? (
           <p className="text-sm text-text-muted">حسابی یافت نشد.</p>
         ) : (
-          <div className="overflow-x-auto pb-2" role="region" aria-label="پیمایش افقی حساب‌ها" tabIndex={0} dir="rtl">
-            <ul className="flex w-max list-none flex-nowrap items-stretch gap-2 p-0">
-              {visibleUsers.map((user) => {
-                const names = userGroupIds(user).flatMap((id) => groups.find((group) => group.id === id)?.name ?? []);
-                const companyWide = user.roles.some(hasAllGroups);
-                return (
-                  <li key={user.id} className="flex shrink-0 items-center gap-3 rounded-lg border border-border px-3 py-2">
-                    <Link className="flex min-h-11 min-w-0 flex-1 items-center gap-2" href={`/people/users/${user.id}?back=${encodeURIComponent(returnQuery.toString())}`}>
-                      <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} size={36} />
-                      <div className="min-w-0 break-words">
-                        <p className="font-medium">{user.display_name}</p>
-                        <p className="text-sm text-text-muted">{user.roles.map(roleLabel).join("، ")}</p>
-                        <p className="text-xs text-text-muted">{[companyWide ? "همه گروه‌ها" : "", ...names].filter(Boolean).join("، ") || "بدون گروه"}</p>
-                      </div>
-                    </Link>
-                    <span className={user.active ? "text-xs text-good" : "text-xs text-text-muted"}>{user.active ? "فعال" : "غیرفعال"}</span>
-                    <Button variant="ghost" className="touch min-h-11" aria-label={`ویرایش ${user.display_name}`} onPress={() => setFilter("edit", String(user.id))}>
-                      <Icon name="edit" size="sm" /> ویرایش
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          <ul className="divide-y divide-border">
+            {visibleUsers.map((user) => {
+              const names = userGroupIds(user).flatMap((id) => groups.find((group) => group.id === id)?.name ?? []);
+              const companyWide = user.roles.some(hasAllGroups);
+              return (
+                <li key={user.id} className="flex flex-wrap items-center gap-3 py-3">
+                  <Link className="flex min-h-11 min-w-0 flex-1 items-center gap-2" href={`/people/users/${user.id}?back=${encodeURIComponent(returnQuery.toString())}`}>
+                    <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} size={36} />
+                    <div className="min-w-0 break-words">
+                      <p className="font-medium">{user.display_name}</p>
+                    <p className="text-sm text-text-muted">{user.roles.map(roleLabel).join("، ")}</p>
+                    <p className="text-xs text-text-muted">{[companyWide ? "همه گروه‌ها" : "", ...names].filter(Boolean).join("، ") || "بدون گروه"}</p>
+                    </div>
+                  </Link>
+                  <span className={user.active ? "text-xs text-good" : "text-xs text-text-muted"}>{user.active ? "فعال" : "غیرفعال"}</span>
+                  <Button variant="ghost" className="touch min-h-11" aria-label={`ویرایش ${user.display_name}`} onPress={() => setFilter("edit", String(user.id))}>
+                    <Icon name="edit" size="sm" /> ویرایش
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
       {editingUser && <BottomSheet open title={`ویرایش ${editingUser.display_name}`} closeLabel="بستن ویرایش حساب" dirty={!!edits[editingId]} onClose={closeEditor}>
@@ -730,7 +728,7 @@ export default function AdminUsersPage() {
           با تغییر رمز، نقش، گروه یا غیرفعال کردن یک حساب، نشست‌های باز آن کاربر بی‌اعتبار می‌شوند.
         </p>
       </BottomSheet>}
-      {users !== null && <RoleHierarchy users={users} groups={groups} returnQuery={returnQuery.toString()} onFilter={(role) => {
+      {users !== null && <RoleHierarchy users={users} groups={groups} onFilter={(role) => {
         setFilter("role", role);
         accountsTitle.current?.focus();
       }} />}
