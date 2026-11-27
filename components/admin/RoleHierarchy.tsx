@@ -91,27 +91,29 @@ function GroupView({ users, groups, renderMember }: { users: ChartUser[]; groups
   }
 
   return (
-    <ul aria-label="گروه‌های سازمان" className="chart-row chart-lane">
-      {global.length > 0 && <li>
-        <details className="chart-disclosure">
-          <summary className="chart-heading">
-            همهٔ گروه‌ها <span className="text-xs font-normal text-text-muted">{faNum(global.length)} همکار</span>
-          </summary>
-          <ul className="chart-row">
+    <div className="min-w-0">
+      {global.length > 0 && <section aria-labelledby="chart-global-title" className="mb-3 min-w-0">
+        <h3 id="chart-global-title" className="mb-2 text-sm font-medium">همهٔ گروه‌ها</h3>
+        <div className="chart-scroll" tabIndex={0} role="region" aria-label="همکاران همهٔ گروه‌ها">
+          <ul className="chart-row chart-lane">
             {global.map((user) => <li key={user.id} className="chart-person">
               {renderMember(user, `global:${user.id}`, user.roles.filter(hasAllGroups).map((role) => ROLE_LABEL[role]).join("، "))}
             </li>)}
           </ul>
-        </details>
-      </li>}
-      {groups.map((group) => <li key={group.id}>
-        <GroupBranch title={group.name} roles={byGroup.get(group.id)!} renderMember={renderMember} branch={`group:${group.id}`} group={group} />
-      </li>)}
-      {unassigned.size > 0 && <li>
-        <GroupBranch title="بدون گروه" roles={unassigned} renderMember={renderMember} branch="unassigned" />
-      </li>}
-      {!groups.length && <li className="text-sm text-text-muted">هنوز گروهی تعریف نشده است.</li>}
-    </ul>
+        </div>
+      </section>}
+      <div className="chart-scroll" tabIndex={0} role="region" aria-label="پیمایش افقی گروه‌های سازمان">
+        <ul aria-label="گروه‌های سازمان" className="chart-row chart-lane">
+          {groups.map((group) => <li key={group.id}>
+            <GroupBranch title={group.name} roles={byGroup.get(group.id)!} renderMember={renderMember} branch={`group:${group.id}`} group={group} />
+          </li>)}
+          {unassigned.size > 0 && <li>
+            <GroupBranch title="بدون گروه" roles={unassigned} renderMember={renderMember} branch="unassigned" />
+          </li>}
+          {!groups.length && <li className="text-sm text-text-muted">هنوز گروهی تعریف نشده است.</li>}
+        </ul>
+      </div>
+    </div>
   );
 }
 
@@ -258,12 +260,14 @@ export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: 
           بر اساس نقش
         </Button>
       </div>
-      <div id={controlId} className="chart-scroll" tabIndex={0} role="region" aria-label="پیمایش افقی چارت سازمانی" dir="rtl">
+      <div id={controlId} dir="rtl">
         {view === "groups" ? <GroupView {...{ users, groups, renderMember }} /> : (
-          <ul className="chart-row chart-lane">
-            {users.some((user) => user.roles.includes("platform_owner")) && renderNode({ role: "platform_owner" })}
-            {renderNode(hierarchy)}
-          </ul>
+          <div className="chart-scroll" tabIndex={0} role="region" aria-label="پیمایش افقی نقش‌های سازمان">
+            <ul className="chart-row chart-lane">
+              {users.some((user) => user.roles.includes("platform_owner")) && renderNode({ role: "platform_owner" })}
+              {renderNode(hierarchy)}
+            </ul>
+          </div>
         )}
       </div>
     </section>
