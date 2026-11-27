@@ -376,8 +376,8 @@ export const PAGE_META: Record<string, PageMeta> = {
       "ثبت تعطیلات قمری که هر سال جابه‌جا می‌شوند. تاریخ اعلامی را اینجا وارد کنید؛ تعطیلات شمسی خودکارند.",
   },
   "/sales/admin/users": {
-    title: "کاربران",
-    titleEn: "Users",
+    title: "کاربران و دسترسی‌ها",
+    titleEn: "Users and access",
     help: "page.users",
     overview:
       "افزودن و ویرایش کاربران و نقش‌هایشان. تغییر نقش بلافاصله روی دسترسی‌ها اثر می‌گذارد.",

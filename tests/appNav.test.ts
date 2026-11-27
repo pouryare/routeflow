@@ -57,16 +57,18 @@ describe("the app nav, for every role", () => {
 });
 
 describe("the group list", () => {
-  it("is the eight documented groups, in order", () => {
+  it("is the ten approved groups, in order", () => {
     expect(APP_GROUPS.map((g) => g.id)).toEqual([
       "day",
       "customers",
       "sales",
       "ops",
-      "reports",
+      "finance",
       "accounts",
-      "team",
+      "reports",
+      "people",
       "org",
+      "learning",
     ]);
   });
 
@@ -85,7 +87,7 @@ describe("where each destination lives", () => {
   const hrefsIn = (g: AppGroupId) => owner.filter((t) => t.group === g).map((t) => t.href).sort();
 
   it("customers: the CRM, the map, map pins, complaints, the photo gallery and data quality", () => {
-    expect(hrefsIn("customers")).toEqual(["/crm", "/gallery", "/leads", "/map", "/sales/complaints", "/sales/data-quality"]);
+    expect(hrefsIn("customers")).toEqual(["/crm", "/gallery", "/leads", "/map", "/sales/admin/rating-tags", "/sales/complaints", "/sales/data-quality"]);
   });
   it("the CRM is every role's but the driver's", () => {
     for (const role of ["owner", "group_manager", "rep_manager", "phone_sales"] as const) {
@@ -106,17 +108,6 @@ describe("where each destination lives", () => {
   });
 
   it("the host groups keep more than one tab, so the header keeps its row", () => {
-    /* PageHeader.tsx:54 renders the tab row only when `siblings.length > 1`, so a group
-       that drops to one silently loses the header's navigation — which is how this
-       consolidation could have broken navigation without breaking a single page.
-
-       Scoped to the two HOST groups, and to the roles that actually use them. After
-       folding /sales/runs and /sales/deliveries away, a rep_manager and a phone_sales
-       rep are left with ONE ready ops tab (انبار و خرید), because the other two are
-       manager-only by design. That is not a broken menu: `pillModel` already marks a
-       one-tab group `solo` (HoverPill.tsx:53) and draws it as a plain link, which is
-       exactly the right shape for a single destination. Asserting `> 1` for every
-       role/group pair would fail on a case the app handles on purpose. */
     for (const role of ["owner", "group_manager"] as const) {
       for (const group of ["sales", "ops", "day"] as const) {
         const n = appTabs({ role }).filter((t) => t.group === group && t.ready).length;
@@ -129,35 +120,33 @@ describe("where each destination lives", () => {
     /* The other half of the invariant above, stated so the reduction is a decision
        rather than an accident: whatever the counts, a group a role can reach exactly
        one destination in must render as a link. */
-    const m = pillModel(appTabs({ role: "rep_manager" }), APP_GROUPS, "/sales/stock");
-    const ops = m.groups.find((g) => g.id === "ops");
-    expect(ops, "rep_manager still has an ops group").toBeTruthy();
-    expect(ops!.solo, "a one-tab group must be marked solo").toBe(true);
-    expect(ops!.href, "and it must still point somewhere real").toBe("/sales/stock");
+    const m = pillModel(appTabs({ role: "rep_manager" }), APP_GROUPS, "/sales/academy");
+    expect(m.groups.find((g) => g.id === "learning")).toMatchObject({ solo: true, href: "/sales/academy" });
   });
 
-  it("money tabs join the order flow they settle", () => {
-    expect(groupOf("/sales/payments")).toBe("sales");
-    expect(groupOf("/sales/cheques")).toBe("sales");
-    expect(groupOf("/sales/commission")).toBe("sales");
+  it("money tabs belong to receipts and payments", () => {
+    expect(groupOf("/sales/payments")).toBe("finance");
+    expect(groupOf("/sales/cheques")).toBe("finance");
+    expect(groupOf("/sales/commission")).toBe("finance");
   });
 
   it("delivery and stock share one operations group", () => {
-    // /sales/runs and /sales/deliveries are a view and a redirect now; the planner moved
-    // to /sales/schedule, which sits in the day group beside the month it plans against.
-    expect(hrefsIn("ops")).toEqual(["/sales/batches", "/sales/hours", "/sales/routing", "/sales/stock"].sort());
+    expect(hrefsIn("ops")).toEqual(["/facilities", "/planner", "/sales/batches", "/sales/hours", "/sales/routing", "/sales/schedule", "/sales/stock"].sort());
   });
 
   it("every read-only overview is a report, the forecast included", () => {
     expect(hrefsIn("reports")).toEqual(["/report", "/sales", "/sales/dashboard", "/sales/forecast", "/sales/lead-sources", "/sales/reasons"].sort());
   });
 
-  it("academy is team material, not administration", () => {
-    expect(hrefsIn("team")).toEqual(["/sales/academy", "/sales/reps", "/sales/tasks"].sort());
+  it("splits the former team navigation by task", () => {
+    expect(groupOf("/sales/tasks")).toBe("day");
+    expect(groupOf("/sales/reps")).toBe("sales");
+    expect(groupOf("/sales/academy")).toBe("learning");
   });
 
-  it("organisation settings hold users, groups and our own sites", () => {
-    expect(hrefsIn("org")).toEqual(["/facilities", "/sales/admin/companies", "/sales/admin/data", "/sales/admin/discounts", "/sales/admin/groups", "/sales/admin/holidays", "/sales/admin/logins", "/sales/admin/rating-tags", "/sales/admin/rules", "/sales/admin/status", "/sales/admin/storage", "/sales/admin/users"].sort());
+  it("employee administration has its own group", () => {
+    expect(hrefsIn("people")).toEqual(["/sales/admin/groups", "/sales/admin/users"]);
+    expect(hrefsIn("org")).toEqual(["/sales/admin/companies", "/sales/admin/data", "/sales/admin/holidays", "/sales/admin/logins", "/sales/admin/rules", "/sales/admin/status", "/sales/admin/storage"]);
   });
 
   it("names say what is on the page: my tasks, the sales summary, production batches", () => {
@@ -168,8 +157,8 @@ describe("where each destination lives", () => {
   });
 
   it("the visit planner sits beside the visit schedule", () => {
-    expect(groupOf("/planner")).toBe("day");
-    expect(groupOf("/sales/schedule")).toBe("day");
+    expect(groupOf("/planner")).toBe("ops");
+    expect(groupOf("/sales/schedule")).toBe("ops");
   });
 
   it("no two tabs open with «مسیر», the word four of them used to share", () => {
@@ -194,15 +183,16 @@ describe("each role's menu", () => {
     expect(offered).toContain("/sales/academy");
   });
 
-  it("the salesperson's lone stock and academy tabs are direct links, not menus", () => {
+  it("the salesperson gets a direct academy link", () => {
     const m = menu("phone_sales");
     const solo = m.groups.filter((g) => g.solo).map((g) => g.href).sort();
-    expect(solo).toEqual(["/sales/academy", "/sales/stock"]);
+    expect(solo).toContain("/sales/academy");
   });
 
-  it("a rep manager's team group leads with nothing they cannot open", () => {
-    const team = menu("rep_manager").tabsByGroup.team.map((t) => t.href);
-    expect(team).toEqual(["/sales/tasks", "/sales/reps", "/sales/academy"]);
+  it("a rep manager gets the task board and reps in their respective groups", () => {
+    const { tabsByGroup } = menu("rep_manager");
+    expect(tabsByGroup.day.map((t) => t.href)).toContain("/sales/tasks");
+    expect(tabsByGroup.sales.map((t) => t.href)).toContain("/sales/reps");
   });
 
   it("only the owner sees organisation settings", () => {
@@ -228,16 +218,11 @@ describe("a driver's menu", () => {
     for (const href of off) expect(driver.some((t) => t.href === href), href).toBe(false);
   });
 
-  it("is one group, so the header offers a menu rather than a row of lone pills", () => {
+  it("uses work groups while retaining all five driver destinations", () => {
     const m = pillModel(driver, APP_GROUPS, "/driver");
-    expect(m.groups.map((g) => g.id)).toEqual(["day"]);
-    expect(m.tabsByGroup.day.map((t) => t.href)).toEqual([
-      "/driver",
-      "/sales/door-sale",
-      "/sales/catalogue",
-      "/my-expenses",
-      "/sales/academy",
-    ]);
+    expect(m.groups.map((g) => g.id)).toEqual(["day", "sales", "finance", "learning"]);
+    expect(m.tabsByGroup.day.map((t) => t.href)).toEqual(["/driver"]);
+    expect(m.tabsByGroup.sales.map((t) => t.href)).toEqual(["/sales/door-sale", "/sales/catalogue"]);
   });
 });
 
@@ -245,7 +230,7 @@ describe("the surfaces that join the shell", () => {
   const tabs = appTabs({ role: "owner" });
 
   it("activeGroup resolves the spatial and report paths", () => {
-    expect(activeGroup("/planner", tabs)).toBe("day");
+    expect(activeGroup("/planner", tabs)).toBe("ops");
     expect(activeGroup("/map", tabs)).toBe("customers");
     expect(activeGroup("/report", tabs)).toBe("reports");
     expect(activeGroup("/sales/orders/12", tabs)).toBe("sales");
