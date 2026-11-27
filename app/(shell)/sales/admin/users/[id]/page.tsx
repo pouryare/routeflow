@@ -1,0 +1,255 @@
+import { activityFor, settlementsFor, staffCashHandovers, staffOrdersForDay, type Daily } from "@/lib/repo/staffProfile";
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import Avatar from "@/components/meridian/Avatar";
+import { COOKIE_NAME } from "@/lib/auth";
+import { faNum, faToman } from "@/lib/format";
+import { faJalaliDate, jalaliToIsoDate, shiftMonth, tehranTodayIso, todayJalali } from "@/lib/jalali";
+import { auditHistory } from "@/lib/repo/auditLog";
+import { listGroups } from "@/lib/repo/groupsAdmin";
+import { roleEndsFor, rolesFor } from "@/lib/repo/userRoles";
+import { findUserInOrg, listUsers } from "@/lib/repo/usersAdmin";
+import { isOwner, ROLE_DESCRIPTION, roleLabel, type Role } from "@/lib/roles";
+import { getSessionFromCookies } from "@/lib/session";
+import { allowsMultipleGroups, hasAllGroups, userGroupIds } from "@/lib/userGroups";
+
+function monthPeriod(offset: number, throughDay?: number) {
+  const now = todayJalali();
+  const month = shiftMonth(now.jy, now.jm, offset);
+  const next = shiftMonth(month.jy, month.jm, 1);
+  const from = jalaliToIsoDate(month.jy, month.jm, 1);
+  const end = jalaliToIsoDate(next.jy, next.jm, 1);
+  const until = throughDay
+    ? new Date(Math.min(Date.parse(end), Date.parse(from) + throughDay * 86_400_000)).toISOString().slice(0, 10)
+    : end;
+  const to = new Date(Date.parse(until) - 86_400_000).toISOString().slice(0, 10);
+  return { from, to, until };
+}
+
+const METRICS = {
+  netSales: "فروش خالص تحویل‌شده",
+  orders: "سفارش‌های ثبت‌شده", completed: "سفارش‌های تکمیل‌شده", returns: "سفارش‌های برگشتی",
+  delivered: "تحویل موفق", refused: "تحویل ناموفق", visits: "بازدید میدانی", received: "وصولی ثبت‌شده از مشتری",
+} as const;
+
+export default async function StaffProfile({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ month?: string; back?: string; source?: string; history?: string; role?: string; day?: string }>;
+}) {
+  const session = await getSessionFromCookies((await cookies()).get(COOKIE_NAME)?.value);
+  if (!session) redirect("/login");
+  if (!isOwner(session.role)) redirect("/sales");
+  const id = Number((await params).id);
+  if (!Number.isSafeInteger(id) || id < 1) notFound();
+  const user = await findUserInOrg(id, session.organizationId);
+  if (!user) notFound();
+
+  const search = await searchParams;
+  const offset = search.month === "previous" ? -1 : 0;
+  const comparableDay = offset === 0 ? todayJalali().jd : undefined;
+  const period = monthPeriod(offset, comparableDay);
+  const [held, groups, activity, previous, history, colleagues, roleEnds] = await Promise.all([
+    rolesFor(id),
+    listGroups(session.organizationId),
+    activityFor(session.organizationId, id, period),
+    activityFor(session.organizationId, id, monthPeriod(offset - 1, comparableDay)),
+    auditHistory(session.organizationId, { table: "users", rowId: id }),
+    listUsers(session.organizationId),
+    roleEndsFor(id),
+  ]);
+  const roles = held.length ? held : [user.role];
+  const groupIds = userGroupIds(user);
+  const memberships = groupIds.flatMap((groupId) => {
+    const group = groups.find((item) => Number(item.id) === groupId);
+    return group ? [String(group.name)] : [];
+  });
+  const managers = colleagues.filter((candidate) => candidate.id !== id && candidate.active &&
+    (candidate.held_roles.includes("group_manager") || candidate.role === "group_manager") &&
+    (Array.isArray(candidate.additional_group_ids) ? [candidate.group_id, ...candidate.additional_group_ids] : [candidate.group_id])
+      .some((groupId) => groupIds.includes(Number(groupId))));
+  const names = memberships.join("، ") || "بدون گروه";
+
+  const statements = await settlementsFor(session.organizationId, id, roles, period);
+  const back = new URLSearchParams();
+  const provided = new URLSearchParams(typeof search.back === "string" ? search.back : "");
+  for (const key of ["q", "role", "group", "status"]) {
+    const value = provided.get(key);
+    if (value) back.set(key, value);
+  }
+  const returnHref = `/sales/admin/users?${back}${search.source === "chart" ? "#role-chart-title" : ""}`;
+  back.set("edit", String(id));
+  const editHref = `/sales/admin/users?${back}`;
+  const profileQuery = new URLSearchParams();
+  if (search.back) profileQuery.set("back", search.back);
+  if (search.source) profileQuery.set("source", search.source);
+  if (offset) profileQuery.set("month", "previous");
+  const selectedRole = roles.find((role) => role === search.role);
+  if (selectedRole) profileQuery.set("role", selectedRole);
+  const monthQuery = new URLSearchParams(profileQuery);
+  if (offset) monthQuery.delete("month");
+  else monthQuery.set("month", "previous");
+  const accessColumns = ["role", "roles", "role_ends", "group_id", "group_ids", "additional_group_ids", "active"];
+  const accessOnly = search.history === "access";
+  if (!accessOnly) profileQuery.set("history", "access");
+  const audit = accessOnly ? history.filter((entry) => {
+    try { return Object.keys(JSON.parse(entry.changes_json)).some((key) => accessColumns.includes(key)); }
+    catch { return false; }
+  }) : history;
+
+  const cashHandovers = await staffCashHandovers(session.organizationId, id, period);
+  const roleMetrics: Partial<Record<Role, (keyof typeof METRICS)[]>> = {
+    delivery_driver: ["delivered", "refused", "received"],
+    field_rep: ["visits", "orders", "completed", "returns", "received", "netSales"],
+    phone_sales: ["orders", "completed", "returns", "received", "netSales"],
+  };
+  const metrics = Object.entries(METRICS).filter(([key]) =>
+    !selectedRole || !roleMetrics[selectedRole] || roleMetrics[selectedRole].includes(key as keyof typeof METRICS));
+  const day = typeof search.day === "string" && activity.some((row) => row.day === search.day) ? search.day : null;
+  const orders = day ? await staffOrdersForDay(session.organizationId, id, day) : [];
+  const total = (rows: Daily[], metric: keyof typeof METRICS) => rows.reduce((sum, row) => sum + row[metric], 0);
+  const volume = (row: Daily) => row.orders + row.delivered + row.refused + row.visits;
+  const peak = Math.max(1, ...activity.map(volume));
+  return (
+    <div className="grid gap-4" dir="rtl">
+      <header className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface p-4">
+        <Avatar userId={id} name={user.display_name} src={user.avatar_url} size={48} />
+        <div className="flex-1">
+          <h1 className="text-xl font-semibold">{user.display_name}</h1>
+          <p className="text-sm text-text-muted">{user.active ? "فعال" : "غیرفعال"} · {user.username}</p>
+        </div>
+        <Link className="flex min-h-11 items-center text-accent" href={returnHref}>بازگشت به حساب‌ها</Link>
+        <Link className="flex min-h-11 items-center text-accent" href={editHref}>ویرایش حساب</Link>
+      </header>
+
+      <section className="rounded-lg border border-border bg-surface p-4">
+        <h2 className="sechead__title">نقش‌ها و دسترسی</h2>
+        {roles.map((role) => {
+          const end = roleEnds[role];
+          const remaining = end ? Math.round((Date.parse(end) - Date.parse(tehranTodayIso())) / 86_400_000) : null;
+          return (
+          <details key={role} className="border-b border-border py-1">
+            <summary className="min-h-11 cursor-pointer py-2">{roleLabel(role)} · {hasAllGroups(role) ? "همه گروه‌ها" : allowsMultipleGroups(role) ? names : memberships[0] ?? "بدون گروه"}{end ? ` · تا ${faJalaliDate(end)}` : ""}</summary>
+            {remaining !== null && remaining <= 3 && <p className="text-xs text-warn">{remaining === 0 ? "تا پایان امروز" : `${faNum(remaining)} روز مانده`}</p>}
+            <p className="pb-2 text-sm text-text-muted">{ROLE_DESCRIPTION[role]}</p>
+          </details>
+          );
+        })}
+        {Object.entries(roleEnds).filter(([, date]) => date < tehranTodayIso()).map(([role, date]) =>
+          <p key={role} className="py-1 text-xs text-text-muted">{roleLabel(role)} · منقضی در {faJalaliDate(date)}</p>)}
+      </section>
+
+      <section className="rounded-lg border border-border bg-surface p-4">
+        <h2 className="sechead__title">جایگاه در سازمان</h2>
+        <p className="text-sm text-text-muted">{names}</p>
+        {managers.length > 0 && <ul className="mt-2 border-r border-border pr-3">
+          {managers.map((manager) => <li key={manager.id}>
+            <Link className="flex min-h-11 items-center gap-2 text-accent" href={`/sales/admin/users/${manager.id}`}>
+              <Avatar userId={manager.id} name={String(manager.display_name)} src={typeof manager.avatar_url === "string" ? manager.avatar_url : null} />
+              {String(manager.display_name)} <span className="text-xs text-text-muted">مدیر گروه مشترک</span>
+            </Link>
+          </li>)}
+        </ul>}
+      </section>
+
+      <section className="rounded-lg border border-border bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="sechead__title">عملکرد و فعالیت</h2>
+          <Link className="flex min-h-11 items-center text-accent" href={`?${monthQuery}`}>{offset ? "ماه جاری" : "ماه گذشته"}</Link>
+        </div>
+        <p className="text-sm text-text-muted">{faJalaliDate(period.from)} تا {faJalaliDate(period.to)}</p>
+        {roles.length > 1 && <nav aria-label="شاخص‌های نقش" className="flex flex-wrap gap-2">
+          {[null, ...roles].map((role) => {
+            const query = new URLSearchParams(monthQuery);
+            if (offset) query.set("month", "previous");
+            else query.delete("month");
+            if (role) query.set("role", role);
+            else query.delete("role");
+            return <Link key={role ?? "all"} href={`?${query}`} aria-current={(selectedRole ?? null) === role ? "true" : undefined}
+              className="flex min-h-11 items-center rounded border border-border px-2 text-sm aria-current:bg-accent aria-current:text-accent-foreground">
+              {role ? roleLabel(role) : "همهٔ شاخص‌ها"}
+            </Link>;
+          })}
+        </nav>}
+        <dl className="my-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {metrics.map(([key, label]) => {
+            const metric = key as keyof typeof METRICS;
+            const format = metric === "received" || metric === "netSales" ? faToman : faNum;
+            return <div key={key} className="rounded border border-border p-2">
+              <dt className="text-sm text-text-muted">{label}</dt>
+              <dd className="font-semibold">{format(total(activity, metric))}</dd>
+              <dd className="text-xs text-text-muted">دورهٔ قبل {format(total(previous, metric))}</dd>
+            </div>;
+          })}
+        </dl>
+        <h3 className="font-medium">تعداد فعالیت‌های ثبت‌شده در هر روز</h3>
+        {activity.length ? <ul className="my-2 space-y-1">
+          {activity.map((row) => <li key={row.day}>
+            <details>
+              <summary className="min-h-11 cursor-pointer py-2 text-sm">
+                {faJalaliDate(row.day)} · {faNum(volume(row))}
+                <span aria-hidden="true" className="mt-1 block h-1 rounded bg-accent" style={{ width: `${volume(row) * 100 / peak}%` }} />
+              </summary>
+              <p className="pb-2 text-xs text-text-muted">{metrics.map(([key, label]) =>
+                `${label} ${key === "received" || key === "netSales" ? faToman(row[key]) : faNum(row[key as Exclude<keyof Daily, "day">])}`).join(" · ")}</p>
+              {!!row.orders && <Link className="flex min-h-11 items-center text-accent" href={`?${new URLSearchParams({ ...Object.fromEntries(profileQuery), day: row.day })}#day-orders`}>سفارش‌های این روز</Link>}
+            </details>
+          </li>)}
+        </ul> : <p className="py-2 text-sm text-text-muted">فعالیتی در این دوره ثبت نشده است.</p>}
+        {day && <div id="day-orders" className="my-2 border-t border-border pt-2">
+          <h3 className="font-medium">سفارش‌های {faJalaliDate(day)}</h3>
+          <ul>{orders.map((order) => <li key={Number(order.id)}>
+            <Link href={`/sales/orders/${Number(order.id)}`} className="flex min-h-11 items-center text-accent">{String(order.order_no)}</Link>
+          </li>)}</ul>
+        </div>}
+      </section>
+
+      <section className="rounded-lg border border-border bg-surface p-4">
+        <h2 className="sechead__title">پورسانت و پرداخت به همکار</h2>
+        {statements.length ? statements.map(({ label, data, payments, opening, closing }) => <div key={label} className="border-b border-border py-2">
+          <h3 className="font-medium">{label}</h3>
+          <dl className="grid grid-cols-2 gap-2 text-sm">
+            <div><dt>ماندهٔ ابتدای دوره</dt><dd>{faToman(opening)}</dd></div>
+            <div><dt>کارکرد دوره</dt><dd>{faToman(data.accrued_toman)}</dd></div>
+            <div><dt>کسورات دوره</dt><dd>{faToman(data.deduction_toman)}</dd></div>
+            <div><dt>پرداخت‌های دوره</dt><dd>{faToman(data.paid_toman)}</dd></div>
+            <div><dt>ماندهٔ پایان دوره</dt><dd>{faToman(closing)}</dd></div>
+            <div><dt>ماندهٔ فعلی دفتر پورسانت</dt><dd>{faToman(data.owed_toman)}</dd></div>
+          </dl>
+          {payments.length > 0 && <details className="mt-2">
+            <summary className="min-h-11 cursor-pointer py-2 text-sm">ریز پرداخت‌های دوره</summary>
+            <ul className="space-y-2 text-sm">{payments.map((payment) => <li key={payment.id}>
+              {faJalaliDate(payment.paid_on)} · {faToman(payment.amount_toman)}
+              {payment.notes && <p className="text-xs text-text-muted">{payment.notes}</p>}
+            </li>)}</ul>
+          </details>}
+        </div>) : <p className="py-2 text-sm text-text-muted">برای نقش‌های این حساب صورت‌حساب پورسانت تعریف نشده است.</p>}
+        <div className="border-b border-border py-2">
+          <h3 className="font-medium">وجه نقد تحویل‌شده به شرکت</h3>
+          <p>{faToman(cashHandovers.reduce((sum, row) => sum + Number(row.counted_toman), 0))}</p>
+          {cashHandovers.length > 0 && <details>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm">ریز تحویل وجه</summary>
+            <ul className="text-sm">{cashHandovers.map((handover) => <li key={Number(handover.id)}>
+              {faJalaliDate(String(handover.through_at))} · {faToman(Number(handover.counted_toman))}
+              {handover.reason ? ` · ${String(handover.reason)}` : ""}
+            </li>)}</ul>
+          </details>}
+        </div>
+        <Link className="flex min-h-11 items-center text-accent" href="/sales/commission">باز کردن دفتر پورسانت</Link>
+      </section>
+
+      <section className="rounded-lg border border-border bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="sechead__title">تاریخچهٔ حساب</h2>
+          <Link className="flex min-h-11 items-center text-accent" href={`?${profileQuery}#history`}>{accessOnly ? "همهٔ تغییرات" : "فقط تغییرات دسترسی"}</Link>
+        </div>
+        <div id="history">
+          {audit.length ? audit.map((entry) => <details key={entry.id} className="border-b border-border">
+            <summary className="min-h-11 cursor-pointer py-2 text-sm">{entry.actor_name ?? "سامانه"} · {faJalaliDate(entry.created_at)} · {entry.lines[0] ?? "تغییر حساب"}</summary>
+            <ul className="space-y-1 pb-2 text-sm text-text-muted">{entry.lines.map((line, index) => <li key={index}>{line}</li>)}</ul>
+          </details>) : <p className="py-2 text-sm text-text-muted">تغییری ثبت نشده است.</p>}
+        </div>
+      </section>
+    </div>
+  );
+}

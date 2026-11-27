@@ -17,7 +17,7 @@ export async function pickRep(db: Db, organizationId: number, groupId: number): 
       `SELECT u.id,
               (SELECT COUNT(*) FROM customers c WHERE c.owner_user_id = u.id AND c.organization_id = u.organization_id AND c.lifecycle = 'lead' AND c.closed_at IS NULL) AS open
          FROM users u
-         JOIN user_roles r ON r.user_id = u.id AND r.role = 'phone_sales'
+         JOIN active_user_roles r ON r.user_id = u.id AND r.role = 'phone_sales'
         WHERE u.organization_id = ? AND u.group_id = ? AND u.active = 1 AND (u.leave_until IS NULL OR u.leave_until < ?)
         ORDER BY u.id`
     )

@@ -514,7 +514,7 @@ export async function refreshSnapshots(organizationId: number, period: string): 
   const sellers = (
     await db
       .prepare(
-        `SELECT u.id FROM users u JOIN user_roles _r ON _r.user_id = u.id AND _r.role = 'phone_sales'
+        `SELECT u.id FROM users u JOIN active_user_roles _r ON _r.user_id = u.id AND _r.role = 'phone_sales'
           WHERE u.organization_id = ? AND u.active = 1`
       )
       .all(organizationId) as { id: number }[]

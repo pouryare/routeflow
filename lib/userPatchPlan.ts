@@ -5,11 +5,12 @@
 
 import { allowsMultipleGroups, groupAssignmentRole, hasAllGroups, primaryUserRole, validGroupIds, validUserRoles } from "@/lib/userGroups";
 import { type Role, type UserRow } from "@/lib/db";
-import { rolesFor } from "@/lib/repo/userRoles";
+import { roleEndsFor, rolesFor, type RoleEnds } from "@/lib/repo/userRoles";
 import { hashPassword } from "@/lib/auth";
 import { groupExists } from "@/lib/repo/groupsAdmin";
 import { otherActiveOwners, usernameTakenInOrg } from "@/lib/repo/usersAdmin";
 import { loanBalanceOf } from "@/lib/repo/staffLoans";
+import { tehranTodayIso } from "@/lib/jalali";
 import { faToman } from "@/lib/format";
 
 export const MIN_PASSWORD = 8;
@@ -23,7 +24,7 @@ async function deactivationRefusal(target: UserRow, organizationId: number): Pro
 }
 
 export type UserPatchPlan =
-  | { ok: true; sets: string[]; values: (string | number | null)[]; roles?: Role[] }
+  | { ok: true; sets: string[]; values: (string | number | null)[]; roles?: Role[]; roleEnds?: RoleEnds }
   | { ok: false; error: string; status: number };
 
 const fail = (error: string, status: number): UserPatchPlan => ({ ok: false, error, status });
@@ -81,6 +82,10 @@ export async function planUserPatch(
   }
 
   let roles: Role[] | undefined;
+  let roleEnds: RoleEnds | undefined;
+  if (body?.role_ends !== undefined && body.roles === undefined && body.role === undefined) {
+    return fail("برای تعیین پایان دسترسی، نقش‌ها را هم انتخاب کنید", 400);
+  }
   if (body?.roles !== undefined || body?.role !== undefined) {
     const requested = validUserRoles(body.roles === undefined ? [body.role] : body.roles);
     if (!requested) return fail("نقش نامعتبر است", 400);
@@ -94,6 +99,27 @@ export async function planUserPatch(
     const nextRole = primaryUserRole(roles, body.roles === undefined ? undefined : target.role);
     if (await wouldStrandTheApp(target, nextRole !== "owner")) {
       return fail("این تنها مالک فعال است. اول یک مالک دیگر بسازید.", 409);
+    }
+    const currentEnds = await roleEndsFor(target.id);
+    const requestedEnds = body.role_ends;
+    if (requestedEnds !== undefined && (!requestedEnds || typeof requestedEnds !== "object" || Array.isArray(requestedEnds))) {
+      return fail("تاریخ پایان نقش نامعتبر است", 400);
+    }
+    roleEnds = {};
+    for (const role of roles) {
+      const supplied = (requestedEnds as Record<string, unknown> | undefined)?.[role];
+      const old = currentEnds[role];
+      const value = supplied === undefined ? old : supplied;
+      if (value === null || value === undefined || value === "") continue;
+      if (role === nextRole || role === "owner" || role === "platform_owner") {
+        return fail("نقش اصلی حساب باید دائمی باشد", 400);
+      }
+      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return fail("تاریخ پایان نقش نامعتبر است", 400);
+      const day = new Date(value);
+      if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value || value < tehranTodayIso()) {
+        return fail("تاریخ پایان نقش باید امروز یا بعد از آن باشد", 400);
+      }
+      roleEnds[role] = value;
     }
     sets.push("role = ?");
     values.push(nextRole);
@@ -183,5 +209,5 @@ export async function planUserPatch(
     return fail("چیزی برای ذخیره نیست", 400);
   }
   if (bumpVersion) sets.push("token_version = token_version + 1");
-  return { ok: true, sets, values, roles };
+  return { ok: true, sets, values, roles, roleEnds };
 }

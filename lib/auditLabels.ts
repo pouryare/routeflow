@@ -1,8 +1,9 @@
 /* How the audit record reads to a person (docs/plans/event-architecture-2026-11-12.md E4): Persian names
  * for the audited tables and columns, and one line per change. Pure, so it is tested without a database. */
 
-import { ROLE_LABEL, type Role } from "@/lib/roles";
+import { ROLE_LABEL, roleLabel, type Role } from "@/lib/roles";
 import { ORDER_STATUS_LABEL } from "@/lib/orderStateMachine";
+import { faJalaliDate } from "@/lib/jalali";
 import { LIFECYCLE_LABEL } from "@/lib/types";
 
 export const AUDIT_TABLES: Record<string, string> = {
@@ -54,6 +55,11 @@ const COLUMNS: Record<string, string> = {
   parent_customer_id: "مشتری مادر",
   username: "نام کاربری",
   role: "نقش",
+  roles: "نقش‌ها",
+  group_ids: "گروه‌ها",
+  additional_group_ids: "گروه‌های دیگر",
+  role_ends: "پایان دسترسی نقش‌ها",
+  access_reason: "دلیل تغییر دسترسی",
   active: "فعال",
   must_change_password: "تغییر اجباری رمز",
   price_toman: "قیمت (تومان)",
@@ -97,6 +103,8 @@ const COLUMNS: Record<string, string> = {
 /** Columns that hold the id of another record, and which kind it is: the card shows its name, not «۱۷». */
 const REF_KIND: Record<string, RefKind> = {
   group_id: "group",
+  group_ids: "group",
+  additional_group_ids: "group",
   salesperson_user_id: "user",
   owner_user_id: "user",
   credit_override_by: "user",
@@ -124,7 +132,7 @@ export function auditRefs(changesJson: string): { kind: RefKind; id: number }[] 
     for (const [col, v] of Object.entries(ch)) {
       const kind = REF_KIND[col];
       if (!kind) continue;
-      for (const x of [v.old, v.new]) if (typeof x === "number") out.push({ kind, id: x });
+      for (const x of [v.old, v.new].flat()) if (typeof x === "number") out.push({ kind, id: x });
     }
   } catch {
     /* unreadable JSON has no references */
@@ -148,6 +156,11 @@ function show(col: string, v: unknown, names?: AuditNames): string {
   if (typeof v === "boolean") return v ? "بله" : "خیر";
   const kind = REF_KIND[col];
   if (kind && typeof v === "number") return names?.[kind]?.get(v) ?? `#${v}`;
+  if (col === "role_ends" && typeof v === "object" && !Array.isArray(v)) {
+    return Object.entries(v).map(([role, date]) => `${roleLabel(role)} تا ${faJalaliDate(String(date))}`).join("، ") || "دائمی";
+  }
+  if (col === "roles" && Array.isArray(v)) return v.map((item) => roleLabel(String(item))).join("، ") || dash;
+  if (kind && Array.isArray(v)) return v.map((item) => names?.[kind]?.get(Number(item)) ?? `#${item}`).join("، ") || dash;
   if (col === "role") return ROLE_LABEL[v as Role] ?? String(v);
   if (col === "status") return (ORDER_STATUS_LABEL as Record<string, string>)[String(v)] ?? String(v);
   if (col === "lifecycle") return (LIFECYCLE_LABEL as Record<string, string>)[String(v)] ?? String(v);

@@ -125,7 +125,7 @@ export async function createRun(
   // Assigning one to a manager would make a day of stops that nothing in the driver app can
   // reach; refusing a driver who also sells would do the same, silently.
   const canDrive = await db
-    .prepare("SELECT 1 FROM user_roles WHERE user_id = ? AND role = 'delivery_driver'")
+    .prepare("SELECT 1 FROM active_user_roles WHERE user_id = ? AND role = 'delivery_driver'")
     .get(input.driver_user_id);
   if (!canDrive) throw new DeliveryError("این حساب راننده تحویل نیست");
 

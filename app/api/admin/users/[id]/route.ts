@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb, type UserRow } from "@/lib/db";
 import { deactivateUser, findUserInOrg, otherActiveOwners, updateUser } from "@/lib/repo/usersAdmin";
-import { setRoles } from "@/lib/repo/userRoles";
+import { roleEndsFor, rolesFor, setRoles } from "@/lib/repo/userRoles";
 import { planUserPatch } from "@/lib/userPatchPlan";
 import { requireRole } from "@/lib/session";
+import { userGroupIds } from "@/lib/userGroups";
 import { OWNER_ROLES } from "@/lib/roles";
 import { guardStepUp } from "@/lib/repo/stepUp";
 import { loanBalanceOf } from "@/lib/repo/staffLoans";
@@ -46,8 +47,34 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/admin/user
 
       const plan = await planUserPatch(body, target, guard.session.organizationId, guard.session.user.id);
       if (!plan.ok) return NextResponse.json({ ok: false, error: plan.error }, { status: plan.status });
+      const changesAccess = !!plan.roles || body?.group_ids !== undefined || body?.group_id !== undefined;
+      const previousRoles = changesAccess ? await rolesFor(userId) : [];
+      const previousEnds = plan.roles ? await roleEndsFor(userId) : {};
       await updateUser(userId, guard.session.organizationId, plan.sets, plan.values);
-      if (plan.roles) await setRoles(userId, plan.roles);
+      if (plan.roles) await setRoles(userId, plan.roles, plan.roleEnds);
+
+      if (changesAccess) {
+        const updated = await findUserInOrg(userId, guard.session.organizationId);
+        if (!updated) throw new Error("Edited user no longer exists");
+        const oldRoles = (previousRoles.length ? previousRoles : [target.role]).sort();
+        const newRoles = [...(plan.roles ?? oldRoles)].sort();
+        const oldGroups = userGroupIds(target);
+        const newGroups = userGroupIds(updated);
+        const changes: Record<string, { old?: unknown; new: unknown }> = {};
+        if (JSON.stringify(oldRoles) !== JSON.stringify(newRoles)) changes.roles = { old: oldRoles, new: newRoles };
+        if (JSON.stringify(oldGroups) !== JSON.stringify(newGroups)) changes.group_ids = { old: oldGroups, new: newGroups };
+        if (plan.roles && JSON.stringify(Object.entries(previousEnds).sort()) !== JSON.stringify(Object.entries(plan.roleEnds ?? {}).sort())) {
+          changes.role_ends = { old: previousEnds, new: plan.roleEnds ?? {} };
+        }
+        if (Object.keys(changes).length) {
+          if (typeof body?.reason === "string" && body.reason.trim()) changes.access_reason = { new: body.reason.trim().slice(0, 300) };
+          await getDb().prepare(
+            `INSERT INTO audit_log (organization_id, table_name, row_id, op, changes_json, actor_user_id, impersonated_by, created_at)
+             VALUES (?, 'users', ?, 'update', ?, ?, ?, ?)`,
+          ).run(guard.session.organizationId, userId, JSON.stringify(changes), guard.session.user.id,
+            guard.session.actorId ?? null, new Date().toISOString());
+        }
+      }
       return NextResponse.json({ ok: true });
     });
   } catch (e) {

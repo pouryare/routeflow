@@ -78,7 +78,7 @@ async function resolveSession(token: string | undefined | null): Promise<Session
 
   /* The user row and their role set in one round trip (they were two, on every request). */
   const row = await getDb()
-    .prepare("SELECT u.*, ARRAY(SELECT r.role FROM user_roles r WHERE r.user_id = u.id ORDER BY r.role) AS held_roles FROM users u WHERE u.id = ?")
+    .prepare("SELECT u.*, ARRAY(SELECT r.role FROM active_user_roles r WHERE r.user_id = u.id ORDER BY r.role) AS held_roles FROM users u WHERE u.id = ?")
     .get(claims.uid) as (UserRow & { held_roles: string[] }) | undefined;
   if (!row) return null;
   const { held_roles: heldRoles, ...user } = row;

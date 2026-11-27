@@ -88,6 +88,35 @@ describe("POST /api/admin/users", () => {
     expect(session && assignedGroupIds(session)).toEqual(expect.arrayContaining([west, east]));
   });
 
+  it("audits a temporary secondary role and stops granting it after its Tehran end date", async () => {
+    const { tehranTodayIso } = await import("@/lib/jalali");
+    const { getSession } = await import("@/lib/session");
+    const { auditHistory } = await import("@/lib/repo/auditLog");
+    const response = await createUser(as(ownerId, "owner", null, URL_NEW, json("POST", {
+      username: "temp-role", password: "pw-123456", display_name: "همکار موقت",
+      roles: ["phone_sales"], group_ids: [east],
+    })));
+    expect(response.status).toBe(200);
+    const { id } = await response.json();
+    const url = `${URL_NEW}/${id}`;
+    const ctx = { params: Promise.resolve({ id: String(id) }) };
+    const end = tehranTodayIso();
+    const payload = { roles: ["phone_sales", "shareholder"], role_ends: { shareholder: end }, reason: "جانشینی" };
+    const primary = await patchUser(as(ownerId, "owner", null, url, json("PATCH", {
+      ...payload, role_ends: { phone_sales: end },
+    })), ctx);
+    expect(primary.status).toBe(400);
+    const saved = await patchUser(as(ownerId, "owner", null, url, json("PATCH", payload)), ctx);
+    expect(saved.status).toBe(200);
+    expect((await auditHistory(1, { table: "users", rowId: id })).flatMap((row) => row.lines)).toContain("دلیل تغییر دسترسی: جانشینی");
+
+    const signed = createSessionToken({ uid: id, role: "shareholder", gid: east, oid: 1, tv: 1, name: "t" });
+    const request = new NextRequest(url, { headers: { cookie: `${COOKIE_NAME}=${signed}` } });
+    expect((await getSession(request))?.role).toBe("shareholder");
+    await getDb().prepare("UPDATE user_roles SET ends_on = '2000-01-01'::date WHERE user_id = ? AND role = 'shareholder'").run(id);
+    expect((await getSession(request))?.role).toBe("phone_sales");
+  });
+
   it("stores a scrypt hash, never the password itself", async () => {
     await createUser(as(ownerId, "owner", null, URL_NEW,
       json("POST", { username: "hashme", password: "pw-abcdef", display_name: "هش", role: "delivery_driver", group_id: east })));

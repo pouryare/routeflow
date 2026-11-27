@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Button } from "@heroui/react";
 import Avatar from "@/components/meridian/Avatar";
 import { Icon } from "@/components/meridian/Icon";
@@ -27,9 +28,10 @@ const hierarchy: RoleNode = {
   ],
 };
 
-export default function RoleHierarchy({ users, groups, onFilter }: {
-  users: { id: number; roles: Role[]; display_name: string; avatar_url: string | null; group_id: number | null; additional_group_ids: number[] }[];
+export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: {
+  users: { id: number; roles: Role[]; display_name: string; avatar_url: string | null; active?: number; group_id: number | null; additional_group_ids: number[] }[];
   groups: { id: number; name: string; active?: number }[];
+  returnQuery: string;
   onFilter: (role: Role) => void;
 }) {
   const groupsById = new Map(groups.map((group) => [group.id, group]));
@@ -54,9 +56,11 @@ export default function RoleHierarchy({ users, groups, onFilter }: {
                   return group ? [group] : [];
                 });
                 return <li key={user.id} className="flex min-w-0 items-center gap-2">
-                <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} />
                 <div className="min-w-0 break-words">
-                  <span className="block">{user.display_name}</span>
+                  <Link className="flex min-h-11 items-center gap-2" href={`/sales/admin/users/${user.id}?back=${encodeURIComponent(returnQuery)}&source=chart`}>
+                    <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} />
+                    <span>{user.display_name}{user.active === 0 && <small className="block text-text-muted">حساب غیرفعال</small>}</span>
+                  </Link>
                   {companyWide || memberships.length === 0 ? (
                     <small className="block text-text-muted">{companyWide ? "همه گروه‌ها" : "بدون گروه"}</small>
                   ) : (
@@ -87,7 +91,10 @@ export default function RoleHierarchy({ users, groups, onFilter }: {
   return (
     <section aria-labelledby="role-chart-title" className="rounded-lg border border-border bg-surface p-4" data-tour="admin-role-chart">
       <h2 id="role-chart-title" className="sechead__title mb-3">سلسله‌مراتب نقش‌ها</h2>
-      <ul className="role-chart" dir="rtl">{renderNode(hierarchy)}</ul>
+      <ul className="role-chart" dir="rtl">
+        {users.some((user) => user.roles.includes("platform_owner")) && renderNode({ role: "platform_owner" })}
+        {renderNode(hierarchy)}
+      </ul>
     </section>
   );
 }

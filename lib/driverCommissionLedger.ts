@@ -222,7 +222,7 @@ export async function allDriverStatements(
           .prepare(
             `SELECT u.id FROM users u
               WHERE u.active = 1${org.sql}
-                AND EXISTS (SELECT 1 FROM user_roles r
+                AND EXISTS (SELECT 1 FROM active_user_roles r
                              WHERE r.user_id = u.id AND r.role IN ('delivery_driver', 'field_rep'))
               ORDER BY u.display_name`
           )
@@ -231,7 +231,7 @@ export async function allDriverStatements(
           .prepare(
             `SELECT u.id FROM users u
               WHERE u.active = 1 AND u.group_id IN (${groupIds.map(() => "?").join(", ")})${org.sql}
-                AND EXISTS (SELECT 1 FROM user_roles r
+                AND EXISTS (SELECT 1 FROM active_user_roles r
                              WHERE r.user_id = u.id AND r.role IN ('delivery_driver', 'field_rep'))
               ORDER BY u.display_name`
           )

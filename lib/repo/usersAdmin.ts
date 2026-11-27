@@ -12,7 +12,9 @@ export async function listUsers(organizationId: number): Promise<(Record<string,
       `SELECT u.id, u.username, u.display_name, u.role, u.group_id, u.staff_code, u.phone,
               u.telegram_chat_id, u.active, u.location_consent_at, u.created_at,
               u.avatar_url, g.name AS group_name,
-              to_json(ARRAY(SELECT r.role FROM user_roles r WHERE r.user_id = u.id ORDER BY r.role)) AS held_roles,
+              COALESCE((SELECT json_object_agg(r.role, r.ends_on::text)
+                FROM user_roles r WHERE r.user_id = u.id AND r.ends_on IS NOT NULL), '{}'::json) AS role_ends,
+              to_json(ARRAY(SELECT r.role FROM active_user_roles r WHERE r.user_id = u.id ORDER BY r.role)) AS held_roles,
               to_json(ARRAY(SELECT membership.id FROM groups membership
                     WHERE membership.organization_id = u.organization_id
                       AND membership.id = ANY(u.additional_group_ids)

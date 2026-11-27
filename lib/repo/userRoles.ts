@@ -1,5 +1,5 @@
 import { getDb } from "../db";
-import type { Role } from "../roles";
+import { ROLES, type Role } from "../roles";
 
 /** Everyone's roles, and the queries that ask about them.
  *
@@ -21,7 +21,7 @@ export async function rolesFor(userId: number): Promise<Role[]> {
   // than passing on a lie.
   return (
     await getDb()
-      .prepare("SELECT role FROM user_roles WHERE user_id = ? ORDER BY role")
+      .prepare("SELECT role FROM active_user_roles WHERE user_id = ? ORDER BY role")
       .all(userId) as Array<{ role: string }>
   ).map((r) => r.role as Role);
 }
@@ -29,18 +29,28 @@ export async function rolesFor(userId: number): Promise<Role[]> {
 export async function hasRole(userId: number, role: Role): Promise<boolean> {
   return (
     await getDb()
-      .prepare("SELECT 1 FROM user_roles WHERE user_id = ? AND role = ?")
+      .prepare("SELECT 1 FROM active_user_roles WHERE user_id = ? AND role = ?")
       .get(userId, role) !== undefined
   );
 }
 
+export type RoleEnds = Partial<Record<Role, string>>;
+
+/** Keep past end dates available to the account timeline. Permission reads use the active view. */
+export async function roleEndsFor(userId: number): Promise<RoleEnds> {
+  const dates = await getDb().prepare(
+    "SELECT role, ends_on::text AS ends_on FROM user_roles WHERE user_id = ? AND ends_on IS NOT NULL",
+  ).all(userId);
+  return Object.fromEntries(dates.filter((row) => ROLES.includes(row.role as Role)).map((row) => [row.role, row.ends_on]));
+}
+
 /** Replace a person's set outright. An empty array leaves them with no roles, which
  *  `requireRole` reads as "reaches nothing" -- the same reading as an empty scope. */
-export async function setRoles(userId: number, roles: Role[]): Promise<void> {
+export async function setRoles(userId: number, roles: Role[], ends: RoleEnds = {}): Promise<void> {
   const db = getDb();
   await db.prepare("DELETE FROM user_roles WHERE user_id = ?").run(userId);
-  const ins = db.prepare("INSERT INTO user_roles (user_id, role) VALUES (?, ?) ON CONFLICT DO NOTHING");
-  for (const r of roles) await ins.run(userId, r);
+  const ins = db.prepare("INSERT INTO user_roles (user_id, role, ends_on) VALUES (?, ?, ?::date) ON CONFLICT DO NOTHING");
+  for (const r of roles) await ins.run(userId, r, ends[r] ?? null);
 }
 
 /** Everyone in the organisation who HOLDS this role, whoever their primary is.
@@ -54,7 +64,7 @@ export async function usersWithRole(
   return await getDb()
     .prepare(
       `SELECT u.id, u.display_name, u.group_id
-         FROM users u JOIN user_roles r ON r.user_id = u.id
+         FROM users u JOIN active_user_roles r ON r.user_id = u.id
         WHERE u.organization_id = ? AND r.role = ? AND u.active = 1
         ORDER BY u.display_name`
     )
@@ -66,7 +76,7 @@ export async function usersWithRole(
  *  Usage: `FROM users u ${roleFilterJoin("u", "delivery_driver")}`. Built as one function so
  *  no call site hand-writes the join and forgets the tenant or the active flag. */
 export function roleFilterJoin(alias: string, role: Role): string {
-  return `JOIN user_roles ${alias}_r ON ${alias}_r.user_id = ${alias}.id AND ${alias}_r.role = '${role}'`;
+  return `JOIN active_user_roles ${alias}_r ON ${alias}_r.user_id = ${alias}.id AND ${alias}_r.role = '${role}'`;
 }
 
 /** A reusable EXISTS predicate, for a query that must MATCH a column holding a role name.
@@ -76,5 +86,5 @@ export function roleFilterJoin(alias: string, role: Role): string {
  *  "does this person hold the role this row names?" -- so the column moves to the other side
  *  of the comparison and cannot be a bound parameter. */
 export function roleNameMatches(column: string, userIdParam: string): string {
-  return `EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = ${userIdParam} AND r.role = ${column})`;
+  return `EXISTS (SELECT 1 FROM active_user_roles r WHERE r.user_id = ${userIdParam} AND r.role = ${column})`;
 }

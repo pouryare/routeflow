@@ -4,14 +4,19 @@ import { Button } from "@heroui/react";
 import RoleHierarchy from "@/components/admin/RoleHierarchy";
 import UserGroupField from "@/components/admin/UserGroupField";
 import UserRoleField from "@/components/admin/UserRoleField";
-import { allowsMultipleGroups, groupAssignmentRole, hasAllGroups } from "@/lib/userGroups";
+import { allowsMultipleGroups, groupAssignmentRole, hasAllGroups, primaryUserRole, userGroupIds } from "@/lib/userGroups";
 import { sendUpload } from "@/lib/uploads/send";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import { FieldInput } from "@/components/FieldInput";
 import { PasswordInput } from "@/components/TextInput";
 import { FieldPassword } from "@/components/PasswordRoll";
 import { useUndoableAction } from "@/components/tapflow/useUndoableAction";
-import { labelCells } from "@/lib/tableCards";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import BottomSheet from "@/components/mobile/BottomSheet";
+import DayChips from "@/components/mobile/DayChips";
+import SmartPicker from "@/components/mobile/SmartPicker";
+import { matchesQuery } from "@/lib/persian";
 import { useRunAfterMount } from "@/lib/useRunAfterMount";
 import { friendlyError } from "@/lib/userMessage";
 import { Icon } from "@/components/meridian/Icon";
@@ -23,8 +28,8 @@ import UserAddFlow from "@/components/flows/UserAddFlow";
 import HandoverCard from "@/components/admin/HandoverCard";
 import LeaveCard from "@/components/admin/LeaveCard";
 import AssetsCard from "@/components/admin/AssetsCard";
-import { isPlatformOwner, MANAGE_ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
-import { faJalaliDate } from "@/lib/jalali";
+import { isPlatformOwner, MANAGE_ROLES, ROLE_LABEL, ROLES, roleLabel, type Role } from "@/lib/roles";
+import { faJalaliDate, tehranTodayIso } from "@/lib/jalali";
 import { AVATAR_PRESETS } from "@/lib/avatarPresets";
 
 interface UserRow {
@@ -33,6 +38,7 @@ interface UserRow {
   display_name: string;
   role: Role;
   roles: Role[];
+  role_ends?: Partial<Record<Role, string>>;
   group_id: number | null;
   additional_group_ids: number[];
   staff_code: string | null;
@@ -207,9 +213,6 @@ function AvatarCell({
   );
 }
 
-/** The column headers, in order: on a phone each row is a card and these become its labels. */
-const USER_HEAD = ["عکس", "نام", "نام کاربری", "نقش", "گروه", "شناسه همکار", "تلگرام", "اجازه موقعیت", "آخرین ورود", "وضعیت", "کارها"];
-
 const EMPTY = {
   username: "",
   password: "",
@@ -231,10 +234,42 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserRow[] | null>(null);
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [form, setForm] = useState(EMPTY);
-  const [roleFilter, setRoleFilter] = useState<Role | null>(null);
+  const params = useSearchParams();
+  const roleFilter = ROLES.find((role) => role === params.get("role")) ?? "";
+  const query = params.get("q") ?? "";
+  const groupFilter = params.get("group") ?? "";
+  const statusFilter = params.get("status") ?? "";
+  const editingId = Number(params.get("edit"));
+  const returnQuery = new URLSearchParams(params);
+  returnQuery.delete("edit");
+
+  function setFilter(key: string, value: string) {
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+    window.history.replaceState(null, "", url);
+  }
+  const [accessReason, setAccessReason] = useState("");
+  const [expiryDraft, setExpiryDraft] = useState<Partial<Record<Role, string>>>({});
   const accountsTitle = useRef<HTMLHeadingElement>(null);
   const [edits, setEdits] = useState<Record<number, { roles: Role[]; group_ids: number[]; saving?: boolean }>>({});
-  const visibleUsers = users?.filter((user) => roleFilter === null || user.roles.includes(roleFilter));
+  function closeEditor() {
+    setAccessReason("");
+    setExpiryDraft({});
+    setEdits((current) => {
+      const next = { ...current };
+      delete next[editingId];
+      return next;
+    });
+    setFilter("edit", "");
+  }
+  const visibleUsers = users?.filter((user) =>
+    (!roleFilter || user.roles.includes(roleFilter)) &&
+    (!groupFilter || user.roles.some(hasAllGroups) || userGroupIds(user).includes(Number(groupFilter))) &&
+    (!statusFilter || (user.active ? statusFilter === "active" : statusFilter === "inactive")) &&
+    (!query || [user.display_name, user.username, user.staff_code ?? ""].some((value) => matchesQuery(value, query))),
+  );
+  const editingUser = users?.find((user) => user.id === editingId);
   const canCreate = form.roles.length > 0 && (hasAllGroups(groupAssignmentRole(form.roles)) || form.group_ids.length > 0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -357,13 +392,13 @@ export default function AdminUsersPage() {
           <label className="flex flex-col gap-1 text-xs text-text-muted">نام نمایشی<FieldInput
             value={form.display_name}
             onChange={(e) => setForm({ ...form, display_name: e.target.value })}
-           
+
             className="text-right text-text w-full"
           /></label>
           <label className="flex flex-col gap-1 text-xs text-text-muted">نام کاربری<FieldInput
             value={form.username}
             onChange={(e) => setForm({ ...form, username: e.target.value })}
-           
+
             dir="ltr"
             className="text-left font-mono text-text w-full"
           /></label>
@@ -387,7 +422,7 @@ export default function AdminUsersPage() {
           <label className="flex flex-col gap-1 text-xs text-text-muted">شناسه همکار<FieldInput
             value={form.staff_code}
             onChange={(e) => setForm({ ...form, staff_code: e.target.value })}
-           
+
             dir="ltr"
             className="text-left font-mono text-text w-full"
           /></label>
@@ -408,233 +443,277 @@ export default function AdminUsersPage() {
 
       <section className="rounded-lg border border-border bg-surface p-4">
         <h2 ref={accountsTitle} tabIndex={-1} className="sechead__title mb-3 scroll-mt-24">حساب‌ها</h2>
-        {roleFilter && <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
-          <span role="status">{ROLE_LABEL[roleFilter]}</span>
-          <Button variant="ghost" size="sm" className="touch min-h-11 text-accent" onPress={() => setRoleFilter(null)}>
-            <Icon name="x" size="sm" />
-            نمایش همه حساب‌ها
-          </Button>
-        </div>}
+        <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <FieldInput aria-label="جست‌وجوی حساب‌ها" placeholder="نام، نام کاربری یا شناسه همکار"
+            value={query} onChange={(event) => setFilter("q", event.target.value)} />
+          <SmartPicker scope="admin-roles" label="فیلتر نقش" value={roleFilter}
+            items={ROLES.map((role) => ({ id: role, label: ROLE_LABEL[role] }))}
+            onChange={(value) => setFilter("role", value)} clearLabel="همهٔ نقش‌ها" placeholder="همهٔ نقش‌ها" />
+          <SmartPicker scope="admin-groups" label="فیلتر گروه" value={groupFilter}
+            items={groups.map((group) => ({ id: String(group.id), label: group.name }))}
+            onChange={(value) => setFilter("group", value)} clearLabel="همهٔ گروه‌ها" placeholder="همهٔ گروه‌ها" />
+          <SmartPicker scope="admin-user-status" label="فیلتر وضعیت" value={statusFilter}
+            items={[{ id: "active", label: "فعال" }, { id: "inactive", label: "غیرفعال" }]}
+            onChange={(value) => setFilter("status", value)} clearLabel="همهٔ وضعیت‌ها" placeholder="همهٔ وضعیت‌ها" />
+        </div>
         {visibleUsers === undefined ? (
           <p className="text-sm text-text-muted">در حال بارگذاری…</p>
         ) : visibleUsers.length === 0 ? (
           <p className="text-sm text-text-muted">حسابی یافت نشد.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="acct-cards w-full text-right text-sm md:min-w-3xl">
-              <thead>
-                <tr className="border-b border-border text-xs text-text-muted">
-                  <th className="p-2 font-normal">عکس</th>
-                  <th className="p-2 font-normal">نام</th>
-                  <th className="p-2 font-normal">نام کاربری</th>
-                  <th className="p-2 font-normal">نقش</th>
-                  <th className="p-2 font-normal">گروه</th>
-                  <th className="p-2 font-normal">شناسه همکار</th>
-                  <th className="p-2 font-normal">تلگرام</th>
-                  <th className="p-2 font-normal">اجازه موقعیت</th>
-                  <th className="p-2 font-normal">آخرین ورود</th>
-                  <th className="p-2 font-normal">وضعیت</th>
-                  <th className="p-2 font-normal">کارها</th>
-                </tr>
-              </thead>
-              <tbody>
-                {labelCells(visibleUsers.map((u) => {
-                  const savedGroups = u.group_id === null ? [] : [u.group_id, ...(u.additional_group_ids ?? [])];
-                  const edit = edits[u.id];
-                  const selectedRoles = edit?.roles ?? u.roles;
-                  const selectedGroups = edit?.group_ids ?? savedGroups;
-                  const stage = (roles: Role[], group_ids: number[]) => setEdits((current) => ({ ...current, [u.id]: { roles, group_ids } }));
-                  const discard = () => setEdits((current) => {
-                    const next = { ...current };
-                    delete next[u.id];
-                    return next;
-                  });
-                  return (
-                  <tr key={u.id} className={`border-b border-border last:border-b-0 ${u.active ? "" : "opacity-50"}`}>
-                    <td className="p-2">
-                      <AvatarCell
-                        user={u}
-                        onUploaded={(avatar_url) => setUsers((current) =>
-                          current?.map((person) => person.id === u.id ? { ...person, avatar_url } : person) ?? null)}
-                        onSave={(v) => send(`/api/admin/users/${u.id}`, "PATCH", { avatar_url: v ?? "" })}
-                      />
-                    </td>
-                    <td className="p-2">
-                      <FieldInput
-                        key={u.display_name}
-                        defaultValue={u.display_name}
-                        dir="rtl"
-                        placeholder="—"
-                        aria-label={`نام نمایشی ${u.display_name}`}
-                        onBlur={(e) => {
-                          const v = e.target.value.trim();
-                          if (v === u.display_name) return;
-                          send(`/api/admin/users/${u.id}`, "PATCH", { display_name: v });
-                        }}
-                        className="w-32 text-right text-text"
-                      />
-                    </td>
-                    <td className="p-2">
-                      <FieldInput
-                        key={u.username}
-                        defaultValue={u.username}
-                        dir="ltr"
-                        placeholder="—"
-                        aria-label={`نام کاربری ${u.username}`}
-                        onBlur={(e) => {
-                          const v = e.target.value.trim();
-                          if (v === u.username) return;
-                          send(`/api/admin/users/${u.id}`, "PATCH", { username: v });
-                        }}
-                        className="w-28 text-left font-mono text-text"
-                      />
-                    </td>
-                    <td className="p-2">
-                      {isPlatformOwner(u.role) ? (
-                        <span className="text-text-muted">{ROLE_LABEL.platform_owner}</span>
-                      ) : (
-                        <UserRoleField label={`نقش‌های ${u.display_name}`} value={selectedRoles} disabled={edit?.saving}
-                          onChange={(roles) => stage(roles, groupsForRoles(roles, selectedGroups))} />
-                      )}
-                    </td>
-                    <td className="p-2">
-                      {selectedRoles.length > 0 && <UserGroupField role={groupAssignmentRole(selectedRoles)} label={`گروه ${u.display_name}`} groups={groups}
-                        create={createGroup} value={selectedGroups}
-                        onChange={(ids) => { if (!edit?.saving) stage(selectedRoles, ids); }} />}
-                      {edit && <div className="mt-1 flex flex-wrap gap-1">
-                        <Button variant="primary" size="sm" className="touch min-h-11"
-                          isDisabled={edit.saving || !edit.roles.length || (!hasAllGroups(groupAssignmentRole(edit.roles)) && !edit.group_ids.length)}
-                          onPress={async () => {
-                            setEdits((current) => ({ ...current, [u.id]: { ...edit, saving: true } }));
-                            try {
-                              if (await send(`/api/admin/users/${u.id}`, "PATCH", { roles: edit.roles, group_ids: edit.group_ids })) discard();
-                              else stage(edit.roles, edit.group_ids);
-                            } catch {
-                              stage(edit.roles, edit.group_ids);
-                              setError("کاربر ذخیره نشد؛ دوباره تلاش کنید");
-                            }
-                          }}>
-                          <Icon name="save" size="sm" /> ذخیره
-                        </Button>
-                        <Button variant="ghost" size="sm" className="touch min-h-11" isDisabled={edit.saving} onPress={discard}>
-                          <Icon name="x" size="sm" /> انصراف
-                        </Button>
-                      </div>}
-                    </td>
-                    <td className="p-2">
-                      <FieldInput
-                        key={u.staff_code ?? ""}
-                        defaultValue={u.staff_code ?? ""}
-                        dir="ltr"
-                        placeholder="—"
-                        aria-label={`شناسه همکار ${u.display_name}`}
-                        onBlur={(e) => {
-                          const v = e.target.value.trim();
-                          if (v === (u.staff_code ?? "")) return;
-                          send(`/api/admin/users/${u.id}`, "PATCH", { staff_code: v || null });
-                        }}
-                        className="w-24 text-left font-mono text-text"
-                      />
-                    </td>
-                    <td className="p-2">
-                      <TelegramCell
-                        user={u}
-                        onSave={(v) => send(`/api/admin/users/${u.id}`, "PATCH", { telegram_chat_id: v })}
-                      />
-                    </td>
-                    {/* Unused until Phase 2, but showing it now costs nothing and makes
-                        the consent state visible before anything depends on it. */}
-                    <td className="p-2 font-mono text-xs text-text-muted">
-                      {u.location_consent_at ? faJalaliDate(u.location_consent_at) : "—"}
-                    </td>
-                    <td className="p-2 font-mono text-xs text-text-muted">
-                      {u.last_sign_in_at ? faJalaliDate(u.last_sign_in_at) : "—"}
-                    </td>
-                    <td className="p-2 text-xs">
-                      <span className={u.active ? "text-good" : "text-neutral"}>
-                        {u.active ? "فعال" : "غیرفعال"}
-                      </span>
-                    </td>
-                    <td className="p-2">
-                      <div className="flex gap-2 text-xs">
-                        {resetting?.id === u.id ? (
-                          <span className="flex flex-wrap items-center gap-2">
-                            <FieldPassword
-                              label="رمز تازه"
-                              autoComplete="new-password"
-                              autoFocus
-                              value={resetting.pw}
-                              onChange={(e) => setResetting({ ...resetting, pw: e.target.value })}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") void resetPassword(resetting, resetting.pw);
-                                if (e.key === "Escape") setResetting(null);
-                              }}
-                              placeholder="رمز تازه (حداقل ۸ نویسه)" aria-label={`رمز تازه برای ${u.display_name}`}
-                              
-                            />
-                            <button
-                              type="button"
-                              onClick={() => void resetPassword(resetting, resetting.pw)}
-                              className="cursor-pointer text-accent transition-colors hover:underline"
-                            >
-                              <Icon name="save" size="md" />
-                              ذخیرهٔ رمز تازه
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setResetting(null)}
-                              className="cursor-pointer text-text-muted transition-colors hover:text-text"
-                            >
-                              <Icon name="x" size="md" />
-                              انصراف از تغییر رمز
-                            </button>
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => { setNotice(null); setResetting({ id: u.id, name: u.display_name, pw: "" }); }}
-                            className="cursor-pointer text-text-muted transition-colors hover:text-accent"
-                          >
-                            <Icon name="key" size="md" />
-                            تعیین رمز تازه
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!u.active) {
-                              void send(`/api/admin/users/${u.id}`, "PATCH", { active: true });
-                              return;
-                            }
-                            /* Deactivating signs them out at once, so it says so and is held 5 s with
-                               «بازگردانی ثبت» instead of a dialog. */
-                            undoable.run({
-                              message: `حساب «${u.display_name}» غیرفعال شد؛ نشست‌های باز او بسته می‌شود`,
-                              send: async () => ((await send(`/api/admin/users/${u.id}`, "PATCH", { active: false })) ? { ok: true } : { ok: false }),
-                              failure: "حساب غیرفعال نشد؛ دوباره تلاش کنید",
-                            });
-                          }}
-                          className="cursor-pointer text-text-muted transition-colors hover:text-crit"
-                        >
-                          <Icon name="ban" size="md" />
-                          {u.active ? "غیرفعال کردن" : "فعال کردن"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                  );
-                }), USER_HEAD)}
-              </tbody>
-            </table>
-          </div>
+          <ul className="divide-y divide-border">
+            {visibleUsers.map((user) => {
+              const names = userGroupIds(user).flatMap((id) => groups.find((group) => group.id === id)?.name ?? []);
+              const companyWide = user.roles.some(hasAllGroups);
+              return (
+                <li key={user.id} className="flex flex-wrap items-center gap-3 py-3">
+                  <Link className="flex min-h-11 min-w-0 flex-1 items-center gap-2" href={`/sales/admin/users/${user.id}?back=${encodeURIComponent(returnQuery.toString())}`}>
+                    <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} size={36} />
+                    <div className="min-w-0 break-words">
+                      <p className="font-medium">{user.display_name}</p>
+                    <p className="text-sm text-text-muted">{user.roles.map(roleLabel).join("، ")}</p>
+                    <p className="text-xs text-text-muted">{[companyWide ? "همه گروه‌ها" : "", ...names].filter(Boolean).join("، ") || "بدون گروه"}</p>
+                    </div>
+                  </Link>
+                  <span className={user.active ? "text-xs text-good" : "text-xs text-text-muted"}>{user.active ? "فعال" : "غیرفعال"}</span>
+                  <Button variant="ghost" className="touch min-h-11" aria-label={`ویرایش ${user.display_name}`} onPress={() => setFilter("edit", String(user.id))}>
+                    <Icon name="edit" size="sm" /> ویرایش
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
         )}
-        <p className="mt-3 text-xs text-text-faint">
-          با تغییر رمز، نقش، گروه یا غیرفعال کردن یک حساب، نشست‌های باز آن کاربر بلافاصله
-          بی‌اعتبار می‌شوند.
-        </p>
       </section>
-      {users !== null && <RoleHierarchy users={users} groups={groups} onFilter={(role) => {
-        setRoleFilter(role);
+      {editingUser && <BottomSheet open title={`ویرایش ${editingUser.display_name}`} closeLabel="بستن ویرایش حساب" dirty={!!edits[editingId]} onClose={closeEditor}>
+        {error && <p className="px-4 text-sm text-crit" role="alert">{error}</p>}
+        {((u: UserRow) => {
+          const savedGroups = userGroupIds(u);
+          const edit = edits[u.id];
+          const selectedRoles = edit?.roles ?? u.roles;
+          const selectedGroups = edit?.group_ids ?? savedGroups;
+          const primary = selectedRoles.length ? primaryUserRole(selectedRoles, u.role) : undefined;
+          const expiryFor = (role: Role) => expiryDraft[role] ?? (u.roles.includes(role) ? u.role_ends?.[role] : undefined) ?? "";
+          const selectedExpiries = Object.fromEntries(selectedRoles.map((role) => [role, role === primary ? null : expiryFor(role) || null]));
+          const stage = (roles: Role[], group_ids: number[]) => setEdits((current) => ({ ...current, [u.id]: { roles, group_ids } }));
+          const discard = () => setEdits((current) => {
+            const next = { ...current };
+            delete next[u.id];
+            return next;
+          });
+          return (
+          <div className="grid gap-2 px-4 pb-4 sm:grid-cols-2">
+            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">عکس</p>
+              <AvatarCell
+                user={u}
+                onUploaded={(avatar_url) => setUsers((current) =>
+                  current?.map((person) => person.id === u.id ? { ...person, avatar_url } : person) ?? null)}
+                onSave={(v) => send(`/api/admin/users/${u.id}`, "PATCH", { avatar_url: v ?? "" })}
+              />
+            </div>
+            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">نام</p>
+              <FieldInput
+                key={u.display_name}
+                defaultValue={u.display_name}
+                dir="rtl"
+                placeholder="—"
+                aria-label={`نام نمایشی ${u.display_name}`}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v === u.display_name) return;
+                  send(`/api/admin/users/${u.id}`, "PATCH", { display_name: v });
+                }}
+                className="w-32 text-right text-text"
+              />
+            </div>
+            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">نام کاربری</p>
+              <FieldInput
+                key={u.username}
+                defaultValue={u.username}
+                dir="ltr"
+                placeholder="—"
+                aria-label={`نام کاربری ${u.username}`}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v === u.username) return;
+                  send(`/api/admin/users/${u.id}`, "PATCH", { username: v });
+                }}
+                className="w-28 text-left font-mono text-text"
+              />
+            </div>
+            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">نقش‌ها</p>
+              {isPlatformOwner(u.role) ? (
+                <span className="text-text-muted">{ROLE_LABEL.platform_owner}</span>
+              ) : (
+                <UserRoleField label={`نقش‌های ${u.display_name}`} value={selectedRoles} disabled={edit?.saving}
+                  onChange={(roles) => stage(roles, groupsForRoles(roles, selectedGroups))} />
+              )}
+              {!isPlatformOwner(u.role) && selectedRoles.filter((role) => role !== primary).map((role) => {
+                const until = expiryFor(role);
+                const change = (value: string) => {
+                  setExpiryDraft((current) => ({ ...current, [role]: value }));
+                  stage(selectedRoles, selectedGroups);
+                };
+                return <details key={role} className="rounded border border-border px-2">
+                  <summary className="min-h-11 cursor-pointer py-2 text-xs">
+                    {roleLabel(role)} · {until ? `تا ${faJalaliDate(until)}` : "دائمی"}
+                  </summary>
+                  <div className="flex flex-wrap gap-1 pb-1">
+                    <Button size="sm" variant="secondary" className="touch min-h-11" aria-pressed={!until} onPress={() => change("")}>دائمی</Button>
+                    <Button size="sm" variant="secondary" className="touch min-h-11" aria-pressed={!!until} onPress={() => change(until || tehranTodayIso())}>تا تاریخ مشخص</Button>
+                  </div>
+                  {until && <DayChips value={until} onChange={change} ariaLabel={`پایان دسترسی ${roleLabel(role)}`} />}
+                </details>;
+              })}
+            </div>
+            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">گروه‌ها</p>
+              {selectedRoles.length > 0 && <UserGroupField role={groupAssignmentRole(selectedRoles)} label={`گروه ${u.display_name}`} groups={groups}
+                create={createGroup} value={selectedGroups}
+                onChange={(ids) => { if (!edit?.saving) stage(selectedRoles, ids); }} />}
+              {edit && <div className="mt-1 space-y-2">
+                <div className="text-xs text-text-muted" role="status">
+                  <p>نقش‌ها: {u.roles.map(roleLabel).join("، ")} ← {edit.roles.map(roleLabel).join("، ") || "بدون نقش"}</p>
+                  {selectedRoles.filter((role) => role !== primary && expiryFor(role)).map((role) => (
+                    <p key={role}>{roleLabel(role)} تا {faJalaliDate(expiryFor(role))}</p>
+                  ))}
+                  <p>گروه‌ها: {savedGroups.map((id) => groups.find((group) => group.id === id)?.name).filter(Boolean).join("، ") || "بدون گروه"} ← {edit.group_ids.map((id) => groups.find((group) => group.id === id)?.name).filter(Boolean).join("، ") || (edit.roles.length && hasAllGroups(groupAssignmentRole(edit.roles)) ? "همه گروه‌ها" : "بدون گروه")}</p>
+                </div>
+                <FieldInput aria-label="دلیل تغییر دسترسی" placeholder="دلیل تغییر (اختیاری)"
+                  value={accessReason} maxLength={300} onChange={(event) => setAccessReason(event.target.value)} />
+                <div className="flex flex-wrap gap-1">
+                <Button variant="primary" size="sm" className="touch min-h-11"
+                  isDisabled={edit.saving || !edit.roles.length || (!hasAllGroups(groupAssignmentRole(edit.roles)) && !edit.group_ids.length)}
+                  onPress={async () => {
+                    setEdits((current) => ({ ...current, [u.id]: { ...edit, saving: true } }));
+                    try {
+                      if (await send(`/api/admin/users/${u.id}`, "PATCH", { roles: edit.roles, group_ids: edit.group_ids, role_ends: selectedExpiries, reason: accessReason })) {
+                        discard();
+                        setAccessReason("");
+                        setExpiryDraft({});
+                      }
+                      else stage(edit.roles, edit.group_ids);
+                    } catch {
+                      stage(edit.roles, edit.group_ids);
+                      setError("کاربر ذخیره نشد؛ دوباره تلاش کنید");
+                    }
+                  }}>
+                  <Icon name="save" size="sm" /> ذخیره
+                </Button>
+                <Button variant="ghost" size="sm" className="touch min-h-11" isDisabled={edit.saving} onPress={() => { discard(); setExpiryDraft({}); }}>
+                  <Icon name="x" size="sm" /> انصراف
+                </Button>
+                </div>
+              </div>}
+            </div>
+            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">شناسه همکار</p>
+              <FieldInput
+                key={u.staff_code ?? ""}
+                defaultValue={u.staff_code ?? ""}
+                dir="ltr"
+                placeholder="—"
+                aria-label={`شناسه همکار ${u.display_name}`}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v === (u.staff_code ?? "")) return;
+                  send(`/api/admin/users/${u.id}`, "PATCH", { staff_code: v || null });
+                }}
+                className="w-24 text-left font-mono text-text"
+              />
+            </div>
+            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">تلگرام</p>
+              <TelegramCell
+                user={u}
+                onSave={(v) => send(`/api/admin/users/${u.id}`, "PATCH", { telegram_chat_id: v })}
+              />
+            </div>
+            {/* Unused until Phase 2, but showing it now costs nothing and makes
+                the consent state visible before anything depends on it. */}
+            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">اجازه موقعیت</p>
+              {u.location_consent_at ? faJalaliDate(u.location_consent_at) : "—"}
+            </div>
+            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">آخرین ورود</p>
+              {u.last_sign_in_at ? faJalaliDate(u.last_sign_in_at) : "—"}
+            </div>
+            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">وضعیت</p>
+              <span className={u.active ? "text-good" : "text-neutral"}>
+                {u.active ? "فعال" : "غیرفعال"}
+              </span>
+            </div>
+            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">کارها</p>
+              <div className="flex gap-2 text-xs">
+                {resetting?.id === u.id ? (
+                  <span className="flex flex-wrap items-center gap-2">
+                    <FieldPassword
+                      label="رمز تازه"
+                      autoComplete="new-password"
+                      autoFocus
+                      value={resetting.pw}
+                      onChange={(e) => setResetting({ ...resetting, pw: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void resetPassword(resetting, resetting.pw);
+                        if (e.key === "Escape") setResetting(null);
+                      }}
+                      placeholder="رمز تازه (حداقل ۸ نویسه)" aria-label={`رمز تازه برای ${u.display_name}`}
+
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void resetPassword(resetting, resetting.pw)}
+                      className="cursor-pointer text-accent transition-colors hover:underline"
+                    >
+                      <Icon name="save" size="md" />
+                      ذخیرهٔ رمز تازه
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setResetting(null)}
+                      className="cursor-pointer text-text-muted transition-colors hover:text-text"
+                    >
+                      <Icon name="x" size="md" />
+                      انصراف از تغییر رمز
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => { setNotice(null); setResetting({ id: u.id, name: u.display_name, pw: "" }); }}
+                    className="cursor-pointer text-text-muted transition-colors hover:text-accent"
+                  >
+                    <Icon name="key" size="md" />
+                    تعیین رمز تازه
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!u.active) {
+                      void send(`/api/admin/users/${u.id}`, "PATCH", { active: true });
+                      return;
+                    }
+                    /* Deactivating signs them out at once, so it says so and is held 5 s with
+                       «بازگردانی ثبت» instead of a dialog. */
+                    undoable.run({
+                      message: `حساب «${u.display_name}» غیرفعال شد؛ نشست‌های باز او بسته می‌شود`,
+                      send: async () => ((await send(`/api/admin/users/${u.id}`, "PATCH", { active: false })) ? { ok: true } : { ok: false }),
+                      failure: "حساب غیرفعال نشد؛ دوباره تلاش کنید",
+                    });
+                  }}
+                  className="cursor-pointer text-text-muted transition-colors hover:text-crit"
+                >
+                  <Icon name="ban" size="md" />
+                  {u.active ? "غیرفعال کردن" : "فعال کردن"}
+                </button>
+              </div>
+            </div>
+          </div>
+          );
+        })(editingUser)}
+        <p className="px-4 pb-4 text-xs text-text-faint">
+          با تغییر رمز، نقش، گروه یا غیرفعال کردن یک حساب، نشست‌های باز آن کاربر بی‌اعتبار می‌شوند.
+        </p>
+      </BottomSheet>}
+      {users !== null && <RoleHierarchy users={users} groups={groups} returnQuery={returnQuery.toString()} onFilter={(role) => {
+        setFilter("role", role);
         accountsTitle.current?.focus();
       }} />}
     </div>    </>

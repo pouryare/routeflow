@@ -34,6 +34,9 @@ function sign(payload: string): string {
 export interface SessionClaims {
   uid: number;
   role: Role;
+  /** Signed active-role expiry and the permanent role to use afterwards. */
+  roleUntil?: number;
+  permanentRole?: Role;
   /** null for an owner, who is not scoped to a group. */
   gid: number | null;
   /** The tenant. A hint for proxy.ts, which has no safe route to the database -- the
@@ -97,6 +100,9 @@ export function parseSessionToken(token: string | undefined | null): SessionClai
 
   if (typeof claims.uid !== "number" || typeof claims.exp !== "number") return null;
   if (claims.exp <= Math.floor(Date.now() / 1000)) return null;
+  if (claims.roleUntil !== undefined && claims.permanentRole && Date.now() >= claims.roleUntil) {
+    return { ...claims, role: claims.permanentRole, roleUntil: undefined, permanentRole: undefined };
+  }
   return claims;
 }
 

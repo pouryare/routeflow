@@ -19,7 +19,7 @@ export async function queueOverdueLessonNudges(organizationId: number, today = t
       .prepare(
         `SELECT u.id, u.created_at FROM users u
           WHERE u.organization_id = ? AND u.active = 1${l.group_id === null ? "" : " AND u.group_id = ?"}
-            AND (u.role = ANY(?::text[]) OR EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = ANY(?::text[])))`
+            AND (u.role = ANY(?::text[]) OR EXISTS (SELECT 1 FROM active_user_roles r WHERE r.user_id = u.id AND r.role = ANY(?::text[])))`
       )
       .all(organizationId, ...(l.group_id === null ? [] : [l.group_id]), `{${roles.join(",")}}`, `{${roles.join(",")}}`)) as unknown as { id: number; created_at: string }[];
     for (const u of people) {

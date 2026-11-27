@@ -267,7 +267,7 @@ export async function assertAssignableDriver(conn: Db, session: Session, driverU
   // only that, so every route assignment started returning 422. Widening the literal list is
   // not a safe intermediate step either — a dual-hat person still would not appear.
   const canVisit = await conn
-    .prepare("SELECT 1 FROM user_roles WHERE user_id = ? AND role IN ('field_rep', 'delivery_driver')")
+    .prepare("SELECT 1 FROM active_user_roles WHERE user_id = ? AND role IN ('field_rep', 'delivery_driver')")
     .get(u.id);
   if (!canVisit) throw new LeadRunError(422, "این کاربر بازدیدکننده نیست");
   // 404 rather than 403 for another group's driver, as everywhere else here.
@@ -300,7 +300,7 @@ export async function assignableDrivers(conn: Db, session: Session): Promise<Arr
   const rows = await conn
     .prepare(`SELECT u.id, u.display_name, u.group_id, u.avatar_url
                 FROM users u
-                JOIN user_roles r ON r.user_id = u.id AND r.role IN ('field_rep', 'delivery_driver')
+                JOIN active_user_roles r ON r.user_id = u.id AND r.role IN ('field_rep', 'delivery_driver')
                WHERE u.organization_id = ? AND u.active = 1
                  ${scope.sql}
                ORDER BY u.display_name`)

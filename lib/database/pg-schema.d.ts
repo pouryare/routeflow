@@ -2364,6 +2364,7 @@ export interface UserRecoveryCodes {
 }
 
 export interface UserRoles {
+  ends_on: Timestamp | null;
   role: string;
   user_id: number;
 }
@@ -2638,6 +2639,7 @@ export interface DB {
   tutorial_assignments: TutorialAssignments;
   tutorial_counts: TutorialCounts;
   user_recovery_codes: UserRecoveryCodes;
+  active_user_roles: UserRoles;
   user_roles: UserRoles;
   users: Users;
   van_positions: VanPositions;

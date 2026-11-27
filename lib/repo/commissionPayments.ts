@@ -111,3 +111,21 @@ export async function paidByPerson(
     .all(period.from.slice(0, 10), period.to.slice(0, 10), ...personIds) as unknown as { person_id: number; period: number; lifetime: number }[];
   return new Map(rows.map((r) => [r.person_id, { period: Number(r.period), lifetime: Number(r.lifetime) }]));
 }
+
+/** The original payment rows for a tenant-scoped employee statement. */
+export async function commissionPaymentsFor(
+  db: Db,
+  kind: CommissionPaymentKind,
+  organizationId: number,
+  userId: number,
+  period: { from: string; to: string },
+) {
+  const { table, person } = KINDS[kind];
+  return await db.prepare(
+    `SELECT id, amount_toman, paid_on, period_from, period_to, notes
+       FROM ${table} WHERE organization_id = ? AND ${person} = ? AND paid_on BETWEEN ? AND ?
+       ORDER BY paid_on DESC, id DESC`,
+  ).all(organizationId, userId, period.from, period.to) as {
+    id: number; amount_toman: number; paid_on: string; period_from: string | null; period_to: string | null; notes: string | null;
+  }[];
+}
