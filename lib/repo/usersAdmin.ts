@@ -1,9 +1,10 @@
 /** Staff accounts as an owner administers them. Every lookup and write names the company, so
  *  an id from another tenant is "not found" rather than an editable row. */
 
-import { getDb, type UserRow } from "@/lib/db";
+import { getDb, type Role, type UserRow } from "@/lib/db";
+import { setRoles } from "@/lib/repo/userRoles";
 
-export async function listUsers(organizationId: number): Promise<Record<string, unknown>[]> {
+export async function listUsers(organizationId: number): Promise<(Record<string, unknown> & { id: number; role: Role; held_roles: Role[] })[]> {
   // Never password_hash: a scrypt digest is no password, but there is no reason for it to
   // cross the wire. telegram_chat_id is a live delivery address, hence the company filter.
   return await getDb()
@@ -11,6 +12,7 @@ export async function listUsers(organizationId: number): Promise<Record<string, 
       `SELECT u.id, u.username, u.display_name, u.role, u.group_id, u.staff_code, u.phone,
               u.telegram_chat_id, u.active, u.location_consent_at, u.created_at,
               u.avatar_url, g.name AS group_name,
+              to_json(ARRAY(SELECT r.role FROM user_roles r WHERE r.user_id = u.id ORDER BY r.role)) AS held_roles,
               to_json(ARRAY(SELECT membership.id FROM groups membership
                     WHERE membership.organization_id = u.organization_id
                       AND membership.id = ANY(u.additional_group_ids)
@@ -19,11 +21,11 @@ export async function listUsers(organizationId: number): Promise<Record<string, 
        WHERE u.organization_id = ?
        ORDER BY u.active DESC, u.display_name`
     )
-    .all(organizationId) as unknown as Record<string, unknown>[];
+    .all(organizationId) as (Record<string, unknown> & { id: number; role: Role; held_roles: Role[] })[];
 }
 
-export async function findUserInOrg(id: number, organizationId: number): Promise<UserRow | undefined> {
-  return await getDb().prepare("SELECT * FROM users WHERE id = ? AND organization_id = ?").get(id, organizationId) as UserRow | undefined;
+export async function findUserInOrg(id: number, organizationId: number, lock = false): Promise<UserRow | undefined> {
+  return await getDb().prepare(`SELECT * FROM users WHERE id = ? AND organization_id = ?${lock ? " FOR UPDATE" : ""}`).get(id, organizationId) as UserRow | undefined;
 }
 
 /** Would losing this owner leave the company without an active one? Other companies' owners do not count. */
@@ -46,6 +48,7 @@ export interface NewUser {
   passwordHash: string;
   displayName: string;
   role: string;
+  roles?: Role[];
   groupId: number | null;
   additionalGroupIds?: number[];
   staffCode: string | null;
@@ -55,13 +58,18 @@ export interface NewUser {
 
 /** Throws the database's UNIQUE error on a taken username; callers map it to a 409. */
 export async function insertUser(u: NewUser): Promise<number> {
-  const result = await getDb()
-    .prepare(
-      `INSERT INTO users (username, password_hash, display_name, role, group_id, staff_code, phone, active, token_version, created_at, organization_id, must_change_password, additional_group_ids)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, 1, ?::bigint[])`
-    )
-    .run(u.username, u.passwordHash, u.displayName, u.role, u.groupId, u.staffCode, u.phone, new Date().toISOString(), u.organizationId, `{${(u.additionalGroupIds ?? []).join(",")}}`);
-  return Number(result.lastInsertRowid);
+  const db = getDb();
+  return db.tx(async () => {
+    const result = await db
+      .prepare(
+        `INSERT INTO users (username, password_hash, display_name, role, group_id, staff_code, phone, active, token_version, created_at, organization_id, must_change_password, additional_group_ids)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?, ?, 1, ?::bigint[])`
+      )
+      .run(u.username, u.passwordHash, u.displayName, u.role, u.groupId, u.staffCode, u.phone, new Date().toISOString(), u.organizationId, `{${(u.additionalGroupIds ?? []).join(",")}}`);
+    const id = Number(result.lastInsertRowid);
+    if (u.roles && u.roles.length > 1) await setRoles(id, u.roles);
+    return id;
+  });
 }
 
 /** A person replaced their own password (F35): store it, clear the "must change" mark, and end

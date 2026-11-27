@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { UserRow } from "@/lib/db";
+import { getDb, type UserRow } from "@/lib/db";
 import { deactivateUser, findUserInOrg, otherActiveOwners, updateUser } from "@/lib/repo/usersAdmin";
+import { setRoles } from "@/lib/repo/userRoles";
 import { planUserPatch } from "@/lib/userPatchPlan";
 import { requireRole } from "@/lib/session";
 import { OWNER_ROLES } from "@/lib/roles";
 import { guardStepUp } from "@/lib/repo/stepUp";
 import { loanBalanceOf } from "@/lib/repo/staffLoans";
+
+/** Two concurrent edits to different owners must agree on who is still active. */
+async function lockOwnerChanges(organizationId: number) {
+  await getDb().prepare("SELECT pg_advisory_xact_lock(hashtext('admin_users_owner'), hashtext(?))").get(String(organizationId));
+}
 
 /** Would this change leave this organisation with no active owner? (Another company's owners do not count.)
  *
@@ -28,24 +34,26 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/admin/user
     return NextResponse.json({ ok: false, error: "شناسه نامعتبر است" }, { status: 400 });
   }
 
-  // Tenant-scoped: an owner administers their own organisation's staff and no one else's.
-  // A cross-tenant id reads as "not found" rather than becoming an editable row.
-  const target = await findUserInOrg(userId, guard.session.organizationId);
-  if (!target) return NextResponse.json({ ok: false, error: "کاربر پیدا نشد" }, { status: 404 });
-
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-  const plan = await planUserPatch(body, target, guard.session.organizationId, guard.session.user.id);
-  if (!plan.ok) return NextResponse.json({ ok: false, error: plan.error }, { status: plan.status });
-  const { sets, values } = plan;
-
   try {
-    await updateUser(userId, guard.session.organizationId, sets, values);
+    return await getDb().tx(async () => {
+      if (body?.roles !== undefined || body?.role !== undefined || body?.active !== undefined) {
+        await lockOwnerChanges(guard.session.organizationId);
+      }
+      // Serialize edits to the user row and its role assignments together.
+      const target = await findUserInOrg(userId, guard.session.organizationId, true);
+      if (!target) return NextResponse.json({ ok: false, error: "کاربر پیدا نشد" }, { status: 404 });
+
+      const plan = await planUserPatch(body, target, guard.session.organizationId, guard.session.user.id);
+      if (!plan.ok) return NextResponse.json({ ok: false, error: plan.error }, { status: plan.status });
+      await updateUser(userId, guard.session.organizationId, plan.sets, plan.values);
+      if (plan.roles) await setRoles(userId, plan.roles);
+      return NextResponse.json({ ok: true });
+    });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "خطا";
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }
-
-  return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/admin/users/[id]">) {
@@ -60,22 +68,21 @@ export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/admin/use
     return NextResponse.json({ ok: false, error: "شناسه نامعتبر است" }, { status: 400 });
   }
 
-  // Same tenant scoping as PATCH -- deactivating is at least as consequential as editing.
-  const target = await findUserInOrg(userId, guard.session.organizationId);
-  if (!target) return NextResponse.json({ ok: false, error: "کاربر پیدا نشد" }, { status: 404 });
+  return getDb().tx(async () => {
+    await lockOwnerChanges(guard.session.organizationId);
+    const target = await findUserInOrg(userId, guard.session.organizationId, true);
+    if (!target) return NextResponse.json({ ok: false, error: "کاربر پیدا نشد" }, { status: 404 });
 
-  if (await wouldStrandTheApp(target, true)) {
-    return NextResponse.json(
-      { ok: false, error: "این تنها مالک فعال است. اول یک مالک دیگر بسازید." },
-      { status: 409 }
-    );
-  }
+    if (await wouldStrandTheApp(target, true)) {
+      return NextResponse.json(
+        { ok: false, error: "این تنها مالک فعال است. اول یک مالک دیگر بسازید." },
+        { status: 409 }
+      );
+    }
 
-  // Deactivate, never delete; the token bump is what actually ends their session.
-  {
     const owes = await loanBalanceOf(guard.session.organizationId, userId);
     if (owes > 0) return NextResponse.json({ ok: false, error: "این نفر به شرکت بدهکار است؛ اول وام را تسویه یا ببخشید" }, { status: 409 });
-  }
-  await deactivateUser(userId, guard.session.organizationId);
-  return NextResponse.json({ ok: true, deactivated: true });
+    await deactivateUser(userId, guard.session.organizationId);
+    return NextResponse.json({ ok: true, deactivated: true });
+  });
 }

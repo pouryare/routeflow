@@ -64,7 +64,9 @@ describe("exactly one platform_owner", () => {
   it("tenant-facing user controls never offer platform_owner", () => {
     const page = readFileSync("app/(shell)/sales/admin/users/page.tsx", "utf8");
     const flow = readFileSync("lib/flows/userAdd.ts", "utf8");
-    expect(page).toMatch(/ASSIGNABLE_ROLES/);
+    const field = readFileSync("components/admin/UserRoleField.tsx", "utf8");
+    expect(page).toMatch(/UserRoleField/);
+    expect(field).toMatch(/ASSIGNABLE_ROLES/);
     expect(flow).toMatch(/r !== "platform_owner"/);
     expect(page).not.toMatch(/items=\{ROLES\.map/);
   });

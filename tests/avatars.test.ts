@@ -235,24 +235,22 @@ it("refuses a file that lies about its type but is not decodable", async () => {
     expect([200, 404]).toContain(res.status);
   });
 
-  it("a preset is served to any authenticated caller, not just an owner", async () => {
+  it("serves every bundled preset to a driver without seeding runtime files", async () => {
     const { GET } = await import("@/app/api/users/[id]/avatar/route");
-    // Seed the preset the way scripts/seed-avatars.mjs does, so this test does not depend
-    // on data/photos/avatars/ having been seeded on whichever machine runs it.
-    const key = AVATAR_PRESETS[0].key;
-    const src = path.join(process.cwd(), "public", "avatars", `driver.${key}.jpg`);
-    const { encodeImage, AVATAR_MAX_EDGE } = await import("@/lib/imagePipeline");
-    const encoded = await encodeImage(fs.readFileSync(src), AVATAR_MAX_EDGE);
-    fs.writeFileSync(path.join(avatarTmp, `${key}.webp`), encoded.webp);
-
-    const res = await GET(
-      new NextRequest(`http://localhost/api/users/${driver}/avatar?key=${key}`, {
-        headers: { cookie: `${COOKIE_NAME}=${tokenFor(driver, "delivery_driver")}` },
-      }),
-      { params: Promise.resolve({ id: String(driver) }) } as never,
-    );
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("image/webp");
+    for (const { key } of AVATAR_PRESETS) {
+      for (const format of ["avif", "webp"]) {
+        expect(fs.existsSync(path.join(avatarTmp, `${key}.${format}`))).toBe(false);
+        const res = await GET(
+          new NextRequest(`http://localhost/api/users/${driver}/avatar?key=${key}&format=${format}`, {
+            headers: { cookie: `${COOKIE_NAME}=${tokenFor(driver, "delivery_driver")}` },
+          }),
+          { params: Promise.resolve({ id: String(driver) }) },
+        );
+        expect(res.status).toBe(200);
+        expect(res.headers.get("content-type")).toBe(`image/${format}`);
+        expect((await sharp(Buffer.from(await res.arrayBuffer())).metadata()).width).toBeGreaterThan(0);
+      }
+    }
   });
 
   it("the serve route refuses an unauthenticated caller", async () => {

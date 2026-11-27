@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { COOKIE_NAME, MAX_AGE_SECONDS, parseSessionToken } from "./auth";
 import { getDb, type Role, type UserRow } from "./db";
 import { isVanRole } from "./roles";
+import { hasAllGroups } from "./userGroups";
 import { scopeForCompany, setRequestActorResolver, setRequestScopeResolver, withDbScope, type DbScope } from "./database/scope";
 
 export interface Session {
@@ -145,7 +146,7 @@ async function resolveSession(token: string | undefined | null): Promise<Session
     user,
     role,
     roles,
-    groupId: role === "rep_manager" ? null : user.group_id,
+    groupId: hasAllGroups(role) ? null : user.group_id,
     managedGroupIds,
     organizationId: actingOrg ?? user.organization_id,
     actorId,

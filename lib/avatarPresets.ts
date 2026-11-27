@@ -8,9 +8,7 @@ export interface AvatarPreset {
   label_fa: string;
 }
 
-/** The five files already committed under `public/avatars/`, which nothing referenced. They
- *  were made for exactly this and never wired up. `scripts/seed-avatars.mjs` re-encodes
- *  them through the app's own pipeline, so a preset is the same bytes an upload would be. */
+/** Bundled AVIF and WebP portraits under `public/avatars/`. */
 export const AVATAR_PRESETS: AvatarPreset[] = [
   { key: "hossein", label_fa: "حسین" },
   { key: "maryam", label_fa: "مریم" },

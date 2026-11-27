@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import type { Role } from "@/lib/roles";
 
 const testDbPath = path.join(os.tmpdir(), `coverage-test-adminusers-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
 process.env.ROUTEFLOW_DB_PATH = testDbPath;
@@ -42,12 +43,12 @@ beforeAll(async () => {
   eastMgrId = Number((await u.run("east-mgr", "x:y", "شرقی", "group_manager", east, now)).lastInsertRowid);
 });
 
-function as(userId: number, role: "owner" | "group_manager" | "delivery_driver", gid: number | null, url: string, init: ReqInit = {}) {
+function as(userId: number, role: Role, gid: number | null, url: string, init: ReqInit = {}) {
   const token = createSessionToken({ uid: userId, role, gid, oid: 1, tv: 0, name: "t" });
   return new NextRequest(url, { ...init, headers: { ...(init.headers ?? {}), cookie: `${COOKIE_NAME}=${token}` } });
 }
 
-const { POST: createUser } = await import("@/app/api/admin/users/route");
+const { GET: listUsers, POST: createUser } = await import("@/app/api/admin/users/route");
 const { PATCH: patchUser } = await import("@/app/api/admin/users/[id]/route");
 
 const URL_NEW = "http://localhost/api/admin/users";
@@ -115,6 +116,49 @@ describe("PATCH /api/admin/users/[id]", () => {
   async function versionOf(username: string): Promise<number> {
     return (await getDb().prepare("SELECT token_version FROM users WHERE username = ?").get(username) as { token_version: number }).token_version;
   }
+
+  it("creates, lists, switches and replaces multiple roles for the same account", async () => {
+    const res = await createUser(as(ownerId, "owner", null, URL_NEW, json("POST", {
+      username: "board-sales", password: "pw-123456", display_name: "عضو و فروشنده",
+      roles: ["phone_sales", "shareholder", "phone_sales"], group_ids: [east],
+    })));
+    expect(res.status).toBe(200);
+    const { id } = await res.json();
+    const listed = await listUsers(as(ownerId, "owner", null, URL_NEW));
+    expect((await listed.json()).users).toContainEqual(expect.objectContaining({
+      id, role: "phone_sales", roles: ["phone_sales", "shareholder"], group_id: east,
+    }));
+
+    const { getSession } = await import("@/lib/session");
+    const req = as(id, "phone_sales", east, "http://localhost/api/me/role",
+      json("POST", { role: "shareholder" }));
+    expect((await getSession(req))?.groupId).toBe(east);
+    const { POST: switchRole } = await import("@/app/api/me/role/route");
+    const switched = await switchRole(req);
+    expect(switched.status).toBe(200);
+    const cookie = switched.cookies.get(COOKIE_NAME)?.value;
+    const boardRequest = new NextRequest("http://localhost/my-share", { headers: { cookie: `${COOKIE_NAME}=${cookie}` } });
+    expect(await getSession(boardRequest)).toMatchObject({ role: "shareholder", groupId: null, organizationId: 1 });
+
+    const updated = await patchUser(as(ownerId, "owner", null, `${URL_NEW}/${id}`,
+      json("PATCH", { roles: ["shareholder"], group_ids: [] })), { params: Promise.resolve({ id: String(id) }) });
+    expect(updated.status).toBe(200);
+    const after = await listUsers(as(ownerId, "owner", null, URL_NEW));
+    expect((await after.json()).users).toContainEqual(expect.objectContaining({
+      id, role: "shareholder", roles: ["shareholder"], group_id: null,
+    }));
+    expect(await getSession(boardRequest)).toBeNull();
+  });
+
+  it("creates a board-only account without a group and refuses protected role assignments", async () => {
+    const account = { username: "board-only", password: "pw-123456", display_name: "عضو هیئت‌مدیره" };
+    for (const roles of [[], ["shareholder", "platform_owner"], ["shareholder", "no-such-role"]]) {
+      expect((await createUser(as(ownerId, "owner", null, URL_NEW, json("POST", { ...account, roles })))).status).toBe(400);
+    }
+    expect((await createUser(as(ownerId, "owner", null, URL_NEW, json("POST", {
+      ...account, roles: ["shareholder"],
+    })))).status).toBe(200);
+  });
 
   it("resets a password and bumps token_version", async () => {
     const id = (await getDb().prepare("SELECT id FROM users WHERE username = 'newdrv'").get() as { id: number }).id;

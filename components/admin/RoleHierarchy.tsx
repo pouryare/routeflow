@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@heroui/react";
-import { useState } from "react";
+import Avatar from "@/components/meridian/Avatar";
 import { Icon } from "@/components/meridian/Icon";
 import { faNum } from "@/lib/format";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
@@ -28,41 +28,37 @@ const hierarchy: RoleNode = {
 };
 
 export default function RoleHierarchy({ users, groups, onFilter }: {
-  users: { id: number; role: Role; display_name: string; group_id: number | null; additional_group_ids: number[] }[];
+  users: { id: number; roles: Role[]; display_name: string; avatar_url: string | null; group_id: number | null; additional_group_ids: number[] }[];
   groups: { id: number; name: string }[];
   onFilter: (role: Role) => void;
 }) {
-  const [expanded, setExpanded] = useState<Role | null>(null);
-
   function renderNode({ role, children }: RoleNode) {
-    const members = users.filter((user) => user.role === role);
+    const members = users.filter((user) => user.roles.includes(role));
     const groupNames = (members: typeof users) => {
-      const ids = new Set(members.flatMap((user) => [user.group_id, ...(user.additional_group_ids ?? [])]));
+      const ids = new Set(members.flatMap((user) => [user.group_id, ...(role === "group_manager" ? user.additional_group_ids : [])]));
       return groups.filter((group) => ids.has(group.id)).map((group) => group.name);
     };
     const names = groupNames(members);
     const summary = hasAllGroups(role) ? "همه گروه‌ها" : names.length ? `${faNum(names.length)} گروه` : "بدون گروه";
-    const open = expanded === role;
     return (
       <li key={role} className="role-chart__node">
         <div className="role-chart__card min-w-0 rounded-lg border border-border bg-surface p-2">
-          <Button variant="ghost" className="touch flex h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal px-2 py-2 text-start"
-            aria-expanded={open} aria-controls={open ? `role-details-${role}` : undefined}
-            onPress={() => setExpanded(open ? null : role)}>
-            <span className="min-w-0">
-              <span className="block font-medium">{ROLE_LABEL[role]}</span>
-              <span className="block text-xs text-text-muted">{faNum(members.length)} حساب · {summary}</span>
-            </span>
-            <Icon name="chevron-down" className={open ? "rotate-180" : undefined} size="sm" />
-          </Button>
-          {open && <div id={`role-details-${role}`} className="border-t border-border px-2 pt-2">
-            {members.length ? <ul className="space-y-2 text-sm">
-              {members.map((user) => <li key={user.id} className="break-words">
-                {user.display_name}
-                {!hasAllGroups(role) && <small className="block text-text-muted">{groupNames([user]).join("، ") || "بدون گروه"}</small>}
+          <div className="px-2 py-2">
+            <h3 className="break-words font-medium">{ROLE_LABEL[role]}</h3>
+            <p className="text-xs text-text-muted">{faNum(members.length)} حساب · {summary}</p>
+          </div>
+          {members.length > 0 && <div className="border-t border-border px-2 pt-2">
+            <ul className="space-y-2 text-sm">
+              {members.map((user) => <li key={user.id} className="flex min-w-0 items-center gap-2">
+                <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} />
+                <div className="min-w-0 break-words">
+                  <span className="block">{user.display_name}</span>
+                  {!hasAllGroups(role) && <small className="block text-text-muted">{groupNames([user]).join("، ") || "بدون گروه"}</small>}
+                </div>
               </li>)}
-            </ul> : <p className="text-sm text-text-muted">حسابی برای این نقش ثبت نشده است.</p>}
-            <Button variant="ghost" size="sm" className="touch mt-1 min-h-11 px-2 text-accent" onPress={() => onFilter(role)}>
+            </ul>
+            <Button variant="ghost" size="sm" className="touch mt-1 h-auto min-h-11 max-w-full whitespace-normal px-2 text-accent"
+              aria-label={`نمایش حساب‌های ${ROLE_LABEL[role]}`} onPress={() => onFilter(role)}>
               <Icon name="users" size="sm" />
               نمایش در حساب‌ها
             </Button>

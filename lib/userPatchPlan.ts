@@ -3,8 +3,9 @@
  *  the lookups it names (group, username and last-owner checks), so each rule can be read and tested on
  *  its own. */
 
-import { hasAllGroups, validGroupIds } from "@/lib/userGroups";
-import { ROLES, type Role, type UserRow } from "@/lib/db";
+import { groupAssignmentRole, hasAllGroups, primaryUserRole, validGroupIds, validUserRoles } from "@/lib/userGroups";
+import { type Role, type UserRow } from "@/lib/db";
+import { rolesFor } from "@/lib/repo/userRoles";
 import { hashPassword } from "@/lib/auth";
 import { groupExists } from "@/lib/repo/groupsAdmin";
 import { otherActiveOwners, usernameTakenInOrg } from "@/lib/repo/usersAdmin";
@@ -22,7 +23,7 @@ async function deactivationRefusal(target: UserRow, organizationId: number): Pro
 }
 
 export type UserPatchPlan =
-  | { ok: true; sets: string[]; values: (string | number | null)[] }
+  | { ok: true; sets: string[]; values: (string | number | null)[]; roles?: Role[] }
   | { ok: false; error: string; status: number };
 
 const fail = (error: string, status: number): UserPatchPlan => ({ ok: false, error, status });
@@ -79,17 +80,18 @@ export async function planUserPatch(
     values.push(username);
   }
 
-  const nextRole = body?.role as Role | undefined;
-  if (nextRole !== undefined) {
-    if (!ROLES.includes(nextRole)) {
-      return fail("نقش نامعتبر است", 400);
-    }
-    /* Same rule as the create route, and for the same reason: there is exactly one
-       platform_owner and UNTOUCHABLE is gone from lib/impersonation.ts. Promoting a
-       colleague here would hand them the ability to act as anyone in any tenant. */
-    if (nextRole === "platform_owner") {
+  let roles: Role[] | undefined;
+  if (body?.roles !== undefined || body?.role !== undefined) {
+    const requested = validUserRoles(body.roles === undefined ? [body.role] : body.roles);
+    if (!requested) return fail("نقش نامعتبر است", 400);
+    if (target.role === "platform_owner" || requested.includes("platform_owner")) {
       return fail("این نقش فقط برای بنیان‌گذار سامانه است", 400);
     }
+    // Single-role clients replace the primary role and retain other assignments.
+    roles = body.roles === undefined
+      ? [...new Set([...requested, ...(await rolesFor(target.id)).filter((role) => role !== target.role)])]
+      : requested;
+    const nextRole = primaryUserRole(roles, body.roles === undefined ? undefined : target.role);
     if (await wouldStrandTheApp(target, nextRole !== "owner")) {
       return fail("این تنها مالک فعال است. اول یک مالک دیگر بسازید.", 409);
     }
@@ -98,8 +100,9 @@ export async function planUserPatch(
     bumpVersion = true;
   }
 
-  const finalRole = nextRole ?? target.role;
-  if (body?.group_ids !== undefined || body?.group_id !== undefined || nextRole !== undefined) {
+  if (body?.group_ids !== undefined || body?.group_id !== undefined || roles !== undefined) {
+    const held = roles ?? await rolesFor(target.id);
+    const finalRole = groupAssignmentRole(held.length ? held : [target.role]);
     const rawGroups = body?.group_ids !== undefined ? body.group_ids
       : body?.group_id !== undefined ? (body.group_id === null ? [] : [body.group_id])
       : target.group_id === null ? [] : [target.group_id, ...(finalRole === "group_manager" ? (target.additional_group_ids ?? []).map(Number) : [])];
@@ -180,5 +183,5 @@ export async function planUserPatch(
     return fail("چیزی برای ذخیره نیست", 400);
   }
   if (bumpVersion) sets.push("token_version = token_version + 1");
-  return { ok: true, sets, values };
+  return { ok: true, sets, values, roles };
 }

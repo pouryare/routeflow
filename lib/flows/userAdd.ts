@@ -1,26 +1,30 @@
 import type { FlowConfig, FlowContext, FlowOption } from "@/lib/crm/flows/types";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
 
-import { hasAllGroups } from "@/lib/userGroups";
+import { groupAssignmentRole, hasAllGroups } from "@/lib/userGroups";
 
 /** Creates accounts with generated credentials and role-specific group selection. */
 type Vals = { values: Record<string, string> };
+const selectedRoles = (st: Vals) => (st.values.roles ?? "").split(",").filter(Boolean) as Role[];
 
 export const ASSIGNABLE_ROLES = (roles: readonly Role[]): Role[] => roles.filter((r) => r !== "platform_owner");
 
 export function userAddFlow(roles: readonly Role[]): FlowConfig {
   return {
     id: "user_add",
-    start: () => "role",
+    start: () => "roles",
     budget: { common: 4, longest: 5 },
     steps: {
-      role: {
-        id: "role",
-        kind: "choice",
-        q: "این حساب برای چه نقشی است؟",
-        options: ASSIGNABLE_ROLES(roles).map(
-          (r): FlowOption => ({ id: r, label: ROLE_LABEL[r], put: { role: r }, next: hasAllGroups(r) ? "name" : r === "group_manager" ? "groups" : "group" }),
-        ),
+      roles: {
+        id: "roles",
+        kind: "multi",
+        q: "این حساب چه نقش‌هایی دارد؟",
+        minChoices: 1,
+        choices: () => ASSIGNABLE_ROLES(roles).map((role) => ({ id: role, label: ROLE_LABEL[role] })),
+        options: [{ id: "ok", label: "ادامه", next: (_, state) => {
+          const role = groupAssignmentRole(selectedRoles(state));
+          return hasAllGroups(role) ? "name" : role === "group_manager" ? "groups" : "group";
+        } }],
       },
       group: {
         id: "group",
@@ -69,7 +73,7 @@ export function userAddRequest(ctx: FlowContext, st: Vals) {
     username: ctx.vars.username,
     password: ctx.vars.password,
     display_name: (st.values.display_name ?? "").trim(),
-    role: st.values.role,
+    roles: selectedRoles(st),
     ...(st.values.groups ? { group_ids: st.values.groups.split(",").map(Number) } : {}),
     group_id: st.values.group ? Number(st.values.group) : null,
     staff_code: null,
@@ -83,8 +87,8 @@ export function credentialsMessage(name: string, username: string, password: str
 }
 
 export function userAddChips(ctx: FlowContext, st: Vals): string[] {
-  const role = st.values.role as Role;
+  const roles = selectedRoles(st);
   const ids = (st.values.groups ?? st.values.group ?? "").split(",");
   const groups = (ctx.lists?.group ?? []).filter((g) => ids.includes(String(g.id))).map((g) => g.label);
-  return [(st.values.display_name ?? "").trim(), ROLE_LABEL[role] ?? "نامشخص", ...(hasAllGroups(role) ? ["همه گروه‌ها"] : groups)];
+  return [(st.values.display_name ?? "").trim(), ...roles.map((role) => ROLE_LABEL[role]), ...(hasAllGroups(groupAssignmentRole(roles)) ? ["همه گروه‌ها"] : groups)];
 }

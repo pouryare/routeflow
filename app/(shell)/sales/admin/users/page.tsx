@@ -3,14 +3,14 @@
 import { Button } from "@heroui/react";
 import RoleHierarchy from "@/components/admin/RoleHierarchy";
 import UserGroupField from "@/components/admin/UserGroupField";
-import { hasAllGroups } from "@/lib/userGroups";
+import UserRoleField from "@/components/admin/UserRoleField";
+import { groupAssignmentRole, hasAllGroups } from "@/lib/userGroups";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import { FieldInput } from "@/components/FieldInput";
 import { PasswordInput } from "@/components/TextInput";
 import { FieldPassword } from "@/components/PasswordRoll";
 import { useUndoableAction } from "@/components/tapflow/useUndoableAction";
 import { labelCells } from "@/lib/tableCards";
-import SmartPicker from "@/components/mobile/SmartPicker";
 import { useRunAfterMount } from "@/lib/useRunAfterMount";
 import { friendlyError } from "@/lib/userMessage";
 import { Icon } from "@/components/meridian/Icon";
@@ -22,16 +22,16 @@ import UserAddFlow from "@/components/flows/UserAddFlow";
 import HandoverCard from "@/components/admin/HandoverCard";
 import LeaveCard from "@/components/admin/LeaveCard";
 import AssetsCard from "@/components/admin/AssetsCard";
-import { isPlatformOwner, MANAGE_ROLES, ROLE_LABEL, ROLES, type Role } from "@/lib/roles";
+import { isPlatformOwner, MANAGE_ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 import { faJalaliDate } from "@/lib/jalali";
 import { AVATAR_PRESETS } from "@/lib/avatarPresets";
-import { ASSIGNABLE_ROLES } from "@/lib/flows/userAdd";
 
 interface UserRow {
   id: number;
   username: string;
   display_name: string;
   role: Role;
+  roles: Role[];
   group_id: number | null;
   additional_group_ids: number[];
   staff_code: string | null;
@@ -105,34 +105,34 @@ function AvatarCell({
       // The upload route already wrote the row, so on failure there is nothing to undo
       // here; on success the value is already correct and this is belt-and-braces for the
       // case where the row was edited between the two requests.
-      await onSave(res.ok ? `/api/users/${user.id}/avatar` : null);
+      if (res.ok) await onSave(`/api/users/${user.id}/avatar`);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} size={34} />
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={`انتخاب عکس برای ${user.display_name}`}
-        className="flex cursor-pointer items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-text transition-colors hover:border-accent"
+        className="flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-text transition-colors hover:border-accent"
       >
         <Icon name="camera" size="md" />
         انتخاب
       </button>
       {open ? (
-        <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-2">
+        <div className="flex w-full flex-col gap-2 rounded-lg border border-border bg-surface p-2">
           <div className="flex flex-wrap gap-2">
             {AVATAR_PRESETS.map((p) => (
               <button
                 key={p.key}
                 type="button"
                 onClick={() => onSave(`/api/users/${user.id}/avatar?key=${p.key}`)}
-                className="cursor-pointer overflow-hidden rounded-lg border border-border transition-colors hover:border-accent"
+                className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-border transition-colors hover:border-accent"
                 title={p.label_fa}
                 aria-label={`عکس ${p.label_fa} برای ${user.display_name}`}
               >
@@ -201,15 +201,18 @@ const EMPTY = {
   username: "",
   password: "",
   display_name: "",
-  role: "delivery_driver" as Role,
+  roles: ["delivery_driver"] as Role[],
   group_ids: [] as number[],
   staff_code: "",
   phone: "",
 };
 
-/** Roles a tenant owner may grant. The platform owner is a vendor account created only
- *  through the bootstrap script, never from a tenant-facing control. */
-const TENANT_ASSIGNABLE_ROLES = ASSIGNABLE_ROLES(ROLES);
+function groupsForRoles(roles: Role[], ids: number[]): number[] {
+  if (!roles.length) return ids;
+  const groupRole = groupAssignmentRole(roles);
+  if (hasAllGroups(groupRole)) return [];
+  return groupRole === "group_manager" ? ids : ids.slice(0, 1);
+}
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserRow[] | null>(null);
@@ -217,9 +220,9 @@ export default function AdminUsersPage() {
   const [form, setForm] = useState(EMPTY);
   const [roleFilter, setRoleFilter] = useState<Role | null>(null);
   const accountsTitle = useRef<HTMLHeadingElement>(null);
-  const [edits, setEdits] = useState<Record<number, { role: Role; group_ids: number[]; saving?: boolean }>>({});
-  const visibleUsers = users?.filter((user) => roleFilter === null || user.role === roleFilter);
-  const canCreate = hasAllGroups(form.role) || form.group_ids.length > 0;
+  const [edits, setEdits] = useState<Record<number, { roles: Role[]; group_ids: number[]; saving?: boolean }>>({});
+  const visibleUsers = users?.filter((user) => roleFilter === null || user.roles.includes(roleFilter));
+  const canCreate = form.roles.length > 0 && (hasAllGroups(groupAssignmentRole(form.roles)) || form.group_ids.length > 0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const undoable = useUndoableAction();
@@ -359,16 +362,15 @@ export default function AdminUsersPage() {
             placeholder="حداقل ۸ نویسه"
             className="mb-0"
           />
-          <div className="flex flex-col gap-1 text-xs text-text-muted">نقش
-            <SmartPicker scope="admin-roles" label="نقش" items={TENANT_ASSIGNABLE_ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))} value={form.role} onChange={(id) => setForm((current) => ({
-              ...current, role: id as Role,
-              group_ids: hasAllGroups(id as Role) ? [] : id === "group_manager" ? current.group_ids : current.group_ids.slice(0, 1),
+          <div className="flex flex-col gap-1 text-xs text-text-muted">نقش‌ها
+            <UserRoleField label="نقش‌های حساب تازه" value={form.roles} onChange={(roles) => setForm((current) => ({
+              ...current, roles, group_ids: groupsForRoles(roles, current.group_ids),
             }))} />
           </div>
-          <div className="flex flex-col gap-1 text-xs text-text-muted">گروه
-            <UserGroupField role={form.role} label="گروه" groups={groups} create={createGroup}
+          {form.roles.length > 0 && <div className="flex flex-col gap-1 text-xs text-text-muted">گروه
+            <UserGroupField role={groupAssignmentRole(form.roles)} label="گروه" groups={groups} create={createGroup}
               value={form.group_ids} onChange={(group_ids) => setForm((current) => ({ ...current, group_ids }))} />
-          </div>
+          </div>}
           <label className="flex flex-col gap-1 text-xs text-text-muted">شناسه همکار<FieldInput
             value={form.staff_code}
             onChange={(e) => setForm({ ...form, staff_code: e.target.value })}
@@ -387,7 +389,7 @@ export default function AdminUsersPage() {
         </button>
       </form>
 
-      {users !== null && <LeaveCard people={users.filter((u) => u.active).map((u) => ({ id: u.id, display_name: u.display_name, manager: MANAGE_ROLES.includes(u.role) }))} />}
+      {users !== null && <LeaveCard people={users.filter((u) => u.active).map((u) => ({ id: u.id, display_name: u.display_name, manager: u.roles.some((role) => MANAGE_ROLES.includes(role)) }))} />}
       {users !== null && <AssetsCard people={users.filter((u) => u.active).map((u) => ({ id: u.id, display_name: u.display_name }))} />}
       {users !== null && <HandoverCard people={users.filter((u) => u.active).map((u) => ({ id: u.id, display_name: u.display_name }))} />}
 
@@ -426,9 +428,9 @@ export default function AdminUsersPage() {
                 {labelCells(visibleUsers.map((u) => {
                   const savedGroups = u.group_id === null ? [] : [u.group_id, ...(u.additional_group_ids ?? [])];
                   const edit = edits[u.id];
-                  const selectedRole = edit?.role ?? u.role;
+                  const selectedRoles = edit?.roles ?? u.roles;
                   const selectedGroups = edit?.group_ids ?? savedGroups;
-                  const stage = (role: Role, group_ids: number[]) => setEdits((current) => ({ ...current, [u.id]: { role, group_ids } }));
+                  const stage = (roles: Role[], group_ids: number[]) => setEdits((current) => ({ ...current, [u.id]: { roles, group_ids } }));
                   const discard = () => setEdits((current) => {
                     const next = { ...current };
                     delete next[u.id];
@@ -476,33 +478,24 @@ export default function AdminUsersPage() {
                       {isPlatformOwner(u.role) ? (
                         <span className="text-text-muted">{ROLE_LABEL.platform_owner}</span>
                       ) : (
-                        <SmartPicker
-                          scope="admin-roles"
-                          label={`نقش ${u.display_name}`}
-                          items={TENANT_ASSIGNABLE_ROLES.map((r) => ({ id: r, label: ROLE_LABEL[r] }))}
-                          value={selectedRole}
-                          onChange={(id) => {
-                            if (edit?.saving) return;
-                            const role = id as Role;
-                            stage(role, hasAllGroups(role) ? [] : role === "group_manager" ? selectedGroups : selectedGroups.slice(0, 1));
-                          }}
-                        />
+                        <UserRoleField label={`نقش‌های ${u.display_name}`} value={selectedRoles} disabled={edit?.saving}
+                          onChange={(roles) => stage(roles, groupsForRoles(roles, selectedGroups))} />
                       )}
                     </td>
                     <td className="p-2">
-                      <UserGroupField role={selectedRole} label={`گروه ${u.display_name}`} groups={groups}
+                      {selectedRoles.length > 0 && <UserGroupField role={groupAssignmentRole(selectedRoles)} label={`گروه ${u.display_name}`} groups={groups}
                         create={createGroup} value={selectedGroups}
-                        onChange={(ids) => { if (!edit?.saving) stage(selectedRole, ids); }} />
+                        onChange={(ids) => { if (!edit?.saving) stage(selectedRoles, ids); }} />}
                       {edit && <div className="mt-1 flex flex-wrap gap-1">
                         <Button variant="primary" size="sm" className="touch min-h-11"
-                          isDisabled={edit.saving || (!hasAllGroups(edit.role) && !edit.group_ids.length)}
+                          isDisabled={edit.saving || !edit.roles.length || (!hasAllGroups(groupAssignmentRole(edit.roles)) && !edit.group_ids.length)}
                           onPress={async () => {
                             setEdits((current) => ({ ...current, [u.id]: { ...edit, saving: true } }));
                             try {
-                              if (await send(`/api/admin/users/${u.id}`, "PATCH", { role: edit.role, group_ids: edit.group_ids })) discard();
-                              else stage(edit.role, edit.group_ids);
+                              if (await send(`/api/admin/users/${u.id}`, "PATCH", { roles: edit.roles, group_ids: edit.group_ids })) discard();
+                              else stage(edit.roles, edit.group_ids);
                             } catch {
-                              stage(edit.role, edit.group_ids);
+                              stage(edit.roles, edit.group_ids);
                               setError("کاربر ذخیره نشد؛ دوباره تلاش کنید");
                             }
                           }}>
