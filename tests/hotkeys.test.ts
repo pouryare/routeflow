@@ -106,12 +106,12 @@ describe("the hotkey registry", () => {
     expect(conflicts(reg)).toEqual([]);
   });
 
-  it("treats a nested route as overlapping its parent — /sales/leads covers /reports/sales-summary", () => {
-    // /sales/leads is a CHILD of /reports/sales-summary. Two components claiming K on each are in conflict
+  it("treats a nested route as overlapping its parent — /crm/map-pins overlaps /crm", () => {
+    // /crm/map-pins is a CHILD of /crm. Two components claiming K on each are in conflict
     // the moment someone opens the leads page, which is the exact bug this prevents.
     const reg = buildRegistry([
-      b({ keys: "K", routes: ["/reports/sales-summary"], description: "یک" }),
-      b({ keys: "K", routes: ["/sales/leads"], description: "دو" }),
+      b({ keys: "K", routes: ["/crm"], description: "یک" }),
+      b({ keys: "K", routes: ["/crm/map-pins"], description: "دو" }),
     ]);
     expect(conflicts(reg)).toHaveLength(1);
   });

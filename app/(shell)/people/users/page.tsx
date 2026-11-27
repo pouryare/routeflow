@@ -28,6 +28,7 @@ import UserAddFlow from "@/components/flows/UserAddFlow";
 import HandoverCard from "@/components/admin/HandoverCard";
 import LeaveCard from "@/components/admin/LeaveCard";
 import AssetsCard from "@/components/admin/AssetsCard";
+import { ASSIGNABLE_ROLES } from "@/lib/flows/userAdd";
 import { isPlatformOwner, MANAGE_ROLES, ROLE_LABEL, ROLES, roleLabel, type Role } from "@/lib/roles";
 import { faJalaliDate, tehranTodayIso } from "@/lib/jalali";
 import { AVATAR_PRESETS } from "@/lib/avatarPresets";
@@ -236,7 +237,8 @@ export default function AdminUsersPage() {
   const [groups, setGroups] = useState<GroupRow[]>([]);
   const [form, setForm] = useState(EMPTY);
   const params = useSearchParams();
-  const roleFilter = ROLES.find((role) => role === params.get("role")) ?? "";
+  const filterRoles = ASSIGNABLE_ROLES(ROLES);
+  const roleFilter = filterRoles.find((role) => role === params.get("role")) ?? "";
   const query = params.get("q") ?? "";
   const groupFilter = params.get("group") ?? "";
   const statusFilter = params.get("status") ?? "";
@@ -531,10 +533,10 @@ export default function AdminUsersPage() {
       <section className="rounded-lg border border-border bg-surface p-4">
         <h2 ref={accountsTitle} tabIndex={-1} className="sechead__title mb-3 scroll-mt-24">حساب‌ها</h2>
         <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <FieldInput aria-label="جست‌وجوی حساب‌ها" placeholder="نام، نام کاربری یا شناسه همکار"
+          <FieldInput aria-label="جستجوی حساب‌ها" placeholder="نام، نام کاربری یا شناسه همکار"
             value={query} onChange={(event) => setFilter("q", event.target.value)} />
           <SmartPicker scope="admin-roles" label="فیلتر نقش" value={roleFilter}
-            items={ROLES.map((role) => ({ id: role, label: ROLE_LABEL[role] }))}
+            items={filterRoles.map((role) => ({ id: role, label: ROLE_LABEL[role] }))}
             onChange={(value) => setFilter("role", value)} clearLabel="همهٔ نقش‌ها" placeholder="همهٔ نقش‌ها" />
           <SmartPicker scope="admin-groups" label="فیلتر گروه" value={groupFilter}
             items={groups.map((group) => ({ id: String(group.id), label: group.name }))}
@@ -646,8 +648,8 @@ export default function AdminUsersPage() {
                     {roleLabel(role)} · {until ? `تا ${faJalaliDate(until)}` : "دائمی"}
                   </summary>
                   <div className="flex flex-wrap gap-1 pb-1">
-                    <Button size="sm" variant="secondary" className="touch min-h-11" aria-pressed={!until} onPress={() => change("")}>دائمی</Button>
-                    <Button size="sm" variant="secondary" className="touch min-h-11" aria-pressed={!!until} onPress={() => change(until || tehranTodayIso())}>تا تاریخ مشخص</Button>
+                    <Button size="sm" variant="secondary" className="touch min-h-11" aria-pressed={!until} onPress={() => change("")}><Icon name="check" size="sm" /> دائمی</Button>
+                    <Button size="sm" variant="secondary" className="touch min-h-11" aria-pressed={!!until} onPress={() => change(until || tehranTodayIso())}><Icon name="calendar" size="sm" /> تا تاریخ مشخص</Button>
                   </div>
                   {until && <DayChips value={until} onChange={change} ariaLabel={`پایان دسترسی ${roleLabel(role)}`} />}
                 </details>;

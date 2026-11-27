@@ -68,7 +68,7 @@ const EXEMPT: { file: string; match: string; reason: string }[] = [
   { file: "app/(shell)/crm/gallery/page.tsx", match: "group flex flex-col overflow-hidden", reason: "a photo thumbnail is the content" },
   { file: "components/PhotoAccordion.tsx", match: "aspect-square", reason: "a photo thumbnail is the content" },
   { file: "components/PhotoAccordion.tsx", match: "photoacc__item", reason: "an accordion photo is the content" },
-  { file: "app/(shell)/people/users/page.tsx", match: "cursor-pointer overflow-hidden rounded-lg", reason: "a photo thumbnail is the content" },
+  { file: "app/(shell)/people/users/page.tsx", match: "<picture>", reason: "the preset photo thumbnail is the content" },
   { file: "components/mobile/KpiCarousel.tsx", match: "kpicarousel__card", reason: "a KPI card is the content" },
   { file: "components/CustomerDetailPanel.tsx", match: "cpanel__grip", reason: "a sheet's drag handle; its drawn bar is the icon" },
   { file: "components/meridian/ProfileMenu.tsx", match: "pm__trigger", reason: "the person's avatar is the icon" },

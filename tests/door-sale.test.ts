@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -14,13 +14,19 @@ const { recordMovementsTxn, onHand } = await import("@/lib/repo/stock");
 const vs = await import("@/lib/repo/vanStock");
 const ds = await import("@/lib/repo/doorSale");
 
-afterAll(() => { for (const s of ["", "-wal", "-shm"]) fs.rmSync(`${testDbPath}${s}`, { force: true }); });
+afterAll(() => {
+  vi.useRealTimers();
+  for (const s of ["", "-wal", "-shm"]) fs.rmSync(`${testDbPath}${s}`, { force: true });
+});
 
 describe("VC4 door sale and samples", () => {
   let driver = 0, customer = 0, product = 0, packaging = 0, wh = 0, van = 0;
   const loaded = 100; // base units on the van: 10 packs of 10
 
   beforeAll(async () => {
+    // CI can run after midnight in Tehran while the server is still on the prior UTC date.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-27T22:00:00.000Z"));
     const db = getDb();
     const now = new Date().toISOString();
     driver = Number((await db.prepare("INSERT INTO users (username,password_hash,display_name,role,active,created_at,organization_id) VALUES ('ds-d','x:y','علی','delivery_driver',1,?,1)").run(now)).lastInsertRowid);

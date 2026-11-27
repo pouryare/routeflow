@@ -37,7 +37,7 @@ export default function UserRoleField({ label, value, onChange, disabled }: {
           })}
         </div>
         <Button variant="primary" className="touch mt-3 min-h-11" onPress={() => setOpen(false)}>
-          پایان انتخاب
+          <Icon name="check" size="sm" /> پایان انتخاب
         </Button>
       </BottomSheet>
     </>

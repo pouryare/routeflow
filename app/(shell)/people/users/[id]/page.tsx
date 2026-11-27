@@ -2,6 +2,8 @@ import { activityFor, settlementsFor, staffCashHandovers, staffOrdersForDay, sta
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import SectionHead from "@/components/meridian/SectionHead";
+import { Icon } from "@/components/meridian/Icon";
 import Avatar from "@/components/meridian/Avatar";
 import { APP_GROUPS, appTabs } from "@/lib/appNav";
 import { COOKIE_NAME } from "@/lib/auth";
@@ -227,7 +229,7 @@ function ActivityPanel({ roles, selectedRole, offset, monthQuery, profileQuery, 
           else query.delete("role");
           return <Link key={role ?? "all"} href={`?${query}`} aria-current={(selectedRole ?? null) === role ? "true" : undefined}
             className="flex min-h-11 items-center rounded border border-border px-2 text-sm aria-current:bg-accent aria-current:text-accent-foreground">
-            {role ? roleLabel(role) : "همهٔ شاخص‌ها"}
+            <Icon name="filter" size="sm" /> {role ? roleLabel(role) : "همهٔ شاخص‌ها"}
           </Link>;
         })}
       </nav>}
@@ -246,7 +248,7 @@ function ActivityPanel({ roles, selectedRole, offset, monthQuery, profileQuery, 
           </div>;
         })}
       </dl>
-      <h3 className="font-medium">تعداد فعالیت‌های ثبت‌شده در هر روز</h3>
+      <SectionHead as="h3" title="تعداد فعالیت‌های ثبت‌شده در هر روز" />
       {activity.length ? <ul className="my-2 space-y-1">
         {activity.map((row) => <li key={row.day}>
           <details>
@@ -261,7 +263,7 @@ function ActivityPanel({ roles, selectedRole, offset, monthQuery, profileQuery, 
         </li>)}
       </ul> : <p className="py-2 text-sm text-text-muted">فعالیتی در این دوره ثبت نشده است.</p>}
       {day && <div id="day-orders" className="my-2 border-t border-border pt-2">
-        <h3 className="font-medium">سفارش‌های {faJalaliDate(day)}</h3>
+        <SectionHead as="h3" title={`سفارش‌های ${faJalaliDate(day)}`} />
         <ul>{orders.map((order) => <li key={Number(order.id)}>
           <Link href={`/sales/orders/${Number(order.id)}`} className="flex min-h-11 items-center text-accent">{String(order.order_no)}</Link>
         </li>)}</ul>
@@ -278,7 +280,7 @@ function FinancePanel({ statements, cashHandovers }: {
     <section className="rounded-lg border border-border bg-surface p-4">
       <h2 className="sechead__title">پورسانت و پرداخت به همکار</h2>
       {statements.length ? statements.map(({ label, data, payments, opening, closing }) => <div key={label} className="border-b border-border py-2">
-        <h3 className="font-medium">{label}</h3>
+        <SectionHead as="h3" title={label} />
         <dl className="grid grid-cols-2 gap-2 text-sm">
           <div><dt>ماندهٔ ابتدای دوره</dt><dd>{faToman(opening)}</dd></div>
           <div><dt>کارکرد دوره</dt><dd>{faToman(data.accrued_toman)}</dd></div>
@@ -298,7 +300,7 @@ function FinancePanel({ statements, cashHandovers }: {
         </details>}
       </div>) : <p className="py-2 text-sm text-text-muted">برای نقش‌های این حساب صورت‌حساب پورسانت تعریف نشده است.</p>}
       <div className="border-b border-border py-2">
-        <h3 className="font-medium">وجه نقد تحویل‌شده به شرکت</h3>
+        <SectionHead as="h3" title="وجه نقد تحویل‌شده به شرکت" />
         <p>{faToman(cashHandovers.reduce((sum, row) => sum + Number(row.counted_toman), 0))}</p>
         {cashHandovers.length > 0 && <details>
           <summary className="min-h-11 cursor-pointer py-2 text-sm">ریز تحویل وجه</summary>
@@ -376,7 +378,7 @@ function TimelinePanel({ timeline, activityKind, profileQuery, statements, chang
           return <Link key={kind ?? "all"} href={`?${query}#timeline`}
             aria-current={!metric && (activityKind ?? null) === kind ? "true" : undefined}
             className="flex min-h-11 items-center rounded border border-border px-2 text-sm aria-current:bg-accent aria-current:text-accent-foreground">
-            {kind ? TIMELINE_NAMES[kind as keyof typeof TIMELINE_NAMES] : "همهٔ فعالیت‌ها"}
+            <Icon name="filter" size="sm" /> {kind ? TIMELINE_NAMES[kind as keyof typeof TIMELINE_NAMES] : "همهٔ فعالیت‌ها"}
           </Link>;
         })}
       </nav>
