@@ -64,7 +64,7 @@ describe("queueMorningDigests", () => {
     expect(concurrent.sort()).toEqual([0, 1]);
     const groups = await listNotificationGroups(1, owner);
     expect(groups).toHaveLength(1);
-    expect(groups[0]).toMatchObject({ group_key: "owner.digest", count: 1, unread_count: 1, href: "/sales/today" });
+    expect(groups[0]).toMatchObject({ group_key: "owner.digest", count: 1, unread_count: 1, href: "/work/today" });
     expect(groups[0].latest_at).toBe("2026-10-21T04:00:00Z");
     expect(await unreadGroupCount(1, owner)).toBe(1);
     await markGroupsRead(1, owner, [groups[0].group_key]);

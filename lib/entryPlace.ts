@@ -19,7 +19,7 @@ export function parsePlace(v: unknown): EntryPlace | null {
 }
 
 /** The app's own map, centred on the spot (lib/deepLink.ts «at» view). */
-export const placeHref = (p: { lat: number; lng: number }): string => `/map?at=${p.lat.toFixed(5)},${p.lng.toFixed(5)},17`;
+export const placeHref = (p: { lat: number; lng: number }): string => `/crm/coverage-map?at=${p.lat.toFixed(5)},${p.lng.toFixed(5)},17`;
 
 /** Adds the phone's current fix, when it has one, to a money entry's request body (Z9). */
 export function withPlace<T extends { body: Record<string, unknown> }>(req: T, pos: { lat: number; lng: number; accuracy?: number | null } | null): T {

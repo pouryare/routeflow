@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 
-const page = readFileSync("app/(shell)/sales/dashboard/page.tsx", "utf8");
+const page = readFileSync("app/(shell)/reports/sales/page.tsx", "utf8");
 
 /** The dashboard's stat tiles and charts all come from one salesDashboard() read. The three
  *  sections below it each do their own heavy reads (commission statements, stock, the action
@@ -56,7 +56,7 @@ describe("the dashboard streams its slow sections", () => {
   });
 
   it("no dashboard file opens the database: they call lib/repo/dashboardView and friends with the session", () => {
-    const files = ["app/(shell)/sales/dashboard/page.tsx", ...["DeepAnalysisSection", "MoneySection", "StockSection"].map((n) => `components/dashboard/${n}.tsx`)];
+    const files = ["app/(shell)/reports/sales/page.tsx", ...["DeepAnalysisSection", "MoneySection", "StockSection"].map((n) => `components/dashboard/${n}.tsx`)];
     for (const f of files) {
       const src = readFileSync(f, "utf8");
       expect(src, f).not.toMatch(/from\s+["']@\/lib\/db["']/);

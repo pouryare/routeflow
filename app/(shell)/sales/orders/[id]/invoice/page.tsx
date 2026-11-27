@@ -19,7 +19,7 @@ export const metadata = { title: "فاکتور رسمی" };
 export default async function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSessionFromCookies((await cookies()).get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
-  if (isVanRole(session.role)) redirect("/driver");
+  if (isVanRole(session.role)) redirect("/work/route");
   const id = Number((await params).id);
   if (!(await orderPageFor(session, id))) notFound();
   const inv = await invoiceFor(session.organizationId, id);

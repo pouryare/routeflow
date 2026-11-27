@@ -28,14 +28,14 @@ let stop: () => Promise<void>;
  *  testing.
  */
 const ROUTES = [
-  "/sales/dashboard",
+  "/reports/sales",
   "/sales/products",
   // The old /sales/deliveries and /sales/journey are views of /sales/orders now; a view
   // has no layout of its own, so the host page is the one that is measured.
   "/sales/orders",
   "/sales/reps",
-  "/sales/pocket",
-  "/sales/academy",
+  "/work/pocket",
+  "/learning/academy",
 ];
 
 /** Viewports the app is actually used at. The two-column and one-column defects the user
@@ -60,7 +60,7 @@ afterAll(async () => {
 async function open(
   route: string,
   viewport: { width: number; height: number },
-  /* Map tiles can keep the network busy past networkidle; /map waits for load instead. */
+  /* Map tiles can keep the network busy past networkidle; /crm/coverage-map waits for load instead. */
   waitUntil: "networkidle" | "load" = "networkidle",
 ) {
   const context = await browser.newContext({ locale: "fa-IR", viewport });
@@ -75,7 +75,7 @@ async function open(
      every assertion below would pass while testing none of the routes named above. This
      is the difference between a green suite and a working one. */
   const landed = new URL(page.url()).pathname;
-  // A route may carry a query («/sales/schedule?view=runs»); only the path is compared.
+  // A route may carry a query («/operations/schedule?view=runs»); only the path is compared.
   if (landed !== route.split("?")[0]) {
     await context.close();
     throw new Error(`${route} redirected to ${landed} — the smoke session was not accepted`);
@@ -193,7 +193,7 @@ describe("header", () => {
     { name: "laptop", width: 1280, height: 800 },
     { name: "small laptop", width: 1024, height: 768 },
   ])("keeps nav and actions on one row at $name", async (viewport) => {
-    const { page, close } = await open("/sales/dashboard", viewport);
+    const { page, close } = await open("/reports/sales", viewport);
     const [nav, actions] = await page.evaluate(() =>
       [".chrome .top .seg-groups", ".chrome .top .topright"].map((s) => {
         const r = document.querySelector(s)!.getBoundingClientRect();
@@ -206,7 +206,7 @@ describe("header", () => {
   }, 90_000);
 
   it("every group chip is clearly wider than tall", async () => {
-    const { page, close } = await open("/sales/dashboard", { width: 1440, height: 900 });
+    const { page, close } = await open("/reports/sales", { width: 1440, height: 900 });
     const ratios = await page.evaluate(() =>
       Array.from(document.querySelectorAll<HTMLElement>(".seg-groups .seg-item > a")).map((a) => {
         const r = a.getBoundingClientRect();
@@ -227,14 +227,14 @@ describe("search overlay", () => {
      asserted from the same key. Page results are used because they exist for every role,
      which keeps this independent of whichever user the smoke session mints. */
   it.each([
-    { route: "/sales/dashboard", wait: "networkidle" as const },
-    { route: "/map", wait: "load" as const },
+    { route: "/reports/sales", wait: "networkidle" as const },
+    { route: "/crm/coverage-map", wait: "load" as const },
   ])("Ctrl-K opens it full-screen on $route, finds a page, Escape closes it", async ({ route, wait }) => {
     const { page, close } = await open(route, { width: 1440, height: 900 }, wait);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-    /* Pressed before hydration the key goes nowhere; /map hydrates well after load. */
+    /* Pressed before hydration the key goes nowhere; /crm/coverage-map hydrates well after load. */
     await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
     await page.keyboard.press("Control+k");
     const dialog = page.locator('[role="dialog"][aria-label="جستجو"]');
@@ -260,7 +260,7 @@ describe("layout", () => {
   /* Items 4 and 6. The pocket's four stat tiles came out on two rows because .statrow
      was a three-column grid; the day briefing stacked its short panels one per row across
      the full width. Measured, because only a browser knows where a wrap happens. */
-  it.each(["/sales/pocket", "/sales/dashboard", "/sales", "/sales/stock"])(
+  it.each(["/work/pocket", "/reports/sales", "/reports/sales-summary", "/operations/stock"])(
     "every stat row on %s stays on one line at laptop width",
     async (route) => {
       const { page, close } = await open(route, { width: 1280, height: 800 });
@@ -279,7 +279,7 @@ describe("layout", () => {
   );
 
   it("the day briefing puts its panels side by side", async () => {
-    const { page, close } = await open("/sales/today", { width: 1440, height: 900 });
+    const { page, close } = await open("/work/today", { width: 1440, height: 900 });
     const { panels, columns } = await page.evaluate(() => {
       const cards = Array.from(document.querySelectorAll<HTMLElement>(".briefing-grid > .kblock"));
       return { panels: cards.length, columns: new Set(cards.map((c) => Math.round(c.getBoundingClientRect().left))).size };
@@ -294,7 +294,7 @@ describe("runs", () => {
      the whole point of the form is that stop N sits in the same column in every lane. If a
      lane drifts off the axis, the chart silently lies about which van is further along. */
   it("every lane's stops sit on the shared stop axis, on one row", async () => {
-    const { page, close } = await open("/sales/schedule?view=runs", { width: 1440, height: 900 });
+    const { page, close } = await open("/operations/schedule?view=runs", { width: 1440, height: 900 });
     const report = await page.evaluate(() => {
       const ticks = Array.from(document.querySelectorAll<HTMLElement>(".mlanes__ticks > li")).map((t) => {
         const r = t.getBoundingClientRect();
@@ -323,7 +323,7 @@ describe("runs", () => {
   }, 90_000);
 
   it("the driver streak grid is seven days tall in every week", async () => {
-    const { page, close } = await open("/sales/schedule?view=runs", { width: 1440, height: 900 });
+    const { page, close } = await open("/operations/schedule?view=runs", { width: 1440, height: 900 });
     const bad = await page.evaluate(() =>
       Array.from(document.querySelectorAll<HTMLElement>(".streak__week"))
         .map((w) => w.querySelectorAll(".streak__cell").length)
@@ -342,7 +342,7 @@ describe("map", () => {
     { name: "desktop", width: 1440, height: 900 },
     { name: "phone", width: 390, height: 844 },
   ])("the map frame fits the viewport at $name", async (viewport) => {
-    const { page, close } = await open("/map", viewport, "load");
+    const { page, close } = await open("/crm/coverage-map", viewport, "load");
     await page.locator(".map-viewport").waitFor({ timeout: 30_000 });
     const r = await page.evaluate(() => {
       const b = document.querySelector(".map-viewport")!.getBoundingClientRect();
@@ -358,7 +358,7 @@ describe("map", () => {
      and so are the map's own copies of the skin and accent controls the header already
      carries. */
   it("the sidebar leads with the worklist, and repeats no navigation", async () => {
-    const { page, close } = await open("/map", { width: 1440, height: 900 }, "load");
+    const { page, close } = await open("/crm/coverage-map", { width: 1440, height: 900 }, "load");
     await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
     await page.getByRole("button", { name: "باز کردن پنل" }).click();
     await page.locator("#mwork-heading").waitFor({ state: "visible", timeout: 10_000 });
@@ -406,7 +406,7 @@ describe("order pipeline drag", () => {
     expect(line, "the snapshot has no priced product to order").toBeTruthy();
     expect(customer, "the snapshot has no customer").toBeTruthy();
 
-    const { page, close } = await open("/sales/dashboard", { width: 1440, height: 900 });
+    const { page, close } = await open("/reports/sales", { width: 1440, height: 900 });
     const created = await page.context().request.post(`${BASE}/api/sales/orders`, {
       data: {
         customer_id: customer!.id,
@@ -457,7 +457,7 @@ describe("global services", () => {
   /* Slice N. The app had no not-found page at all: a mistyped address showed the
      framework's bare English default. */
   it("an unknown address gets the themed 404, in Persian, with a clean console", async () => {
-    const { page, close } = await open("/sales/dashboard", { width: 1440, height: 900 });
+    const { page, close } = await open("/reports/sales", { width: 1440, height: 900 });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
@@ -474,7 +474,7 @@ describe("global services", () => {
   /* Items 19/21, the input half: the browser's Gregorian date picker is gone from every
      form; the Shamsi picker stores the same ISO value. */
   it("the date field picks a Shamsi date", async () => {
-    const { page, close } = await open("/sales/routing", { width: 1440, height: 900 });
+    const { page, close } = await open("/operations/routing", { width: 1440, height: 900 });
     await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
     const field = page.locator(".jdate__field").first();
     await field.click();
@@ -494,17 +494,17 @@ describe("global services", () => {
       .get()) as { id: number; display_name: string } | undefined;
     expect(target, "the snapshot has no active salesperson").toBeTruthy();
 
-    const { page, close } = await open("/sales/dashboard", { width: 1440, height: 900 });
+    const { page, close } = await open("/reports/sales", { width: 1440, height: 900 });
     const started = await page.context().request.post(`${BASE}/api/admin/impersonate`, { data: { user_id: target!.id } });
     expect(started.status(), await started.text()).toBe(200);
 
-    await page.goto(`${BASE}/sales/pocket`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/work/pocket`, { waitUntil: "networkidle" });
     const banner = page.locator(".actas");
     await banner.waitFor({ state: "visible", timeout: 10_000 });
     const text = (await banner.textContent()) ?? "";
 
     await page.getByRole("button", { name: "بازگشت به حساب خودم" }).click();
-    await page.waitForURL(/\/sales$/, { timeout: 15_000 });
+    await page.waitForURL(/\/reports\/sales-summary$/, { timeout: 15_000 });
     await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
     const after = await page.locator(".actas").count();
     await close();
@@ -528,7 +528,7 @@ describe("panels and controls stay where they belong", () => {
   ])("the notification panel opens inside the viewport on $name", async (viewport) => {
     // `inset-inline-end-0` is not a Tailwind utility, so the panel had no inline anchor
     // and hung off the left edge of the screen from the bell.
-    const { page, close } = await open("/sales", viewport);
+    const { page, close } = await open("/reports/sales-summary", viewport);
     await page.locator('button[aria-label="اعلان‌ها"]').first().click();
     const pane = page.locator('[data-pane="notifications"]');
     await pane.waitFor({ state: "visible", timeout: 10_000 });
@@ -605,7 +605,7 @@ describe("panels and controls stay where they belong", () => {
   }, 90_000);
 
   it.each(["light", "dark"] as const)("the map follows the %s skin and its sidebar text is readable", async (skin) => {
-    const { page, close } = await open("/map", { width: 1440, height: 900 }, "load");
+    const { page, close } = await open("/crm/coverage-map", { width: 1440, height: 900 }, "load");
     await page.evaluate((s) => localStorage.setItem("coverage-theme", s), skin);
     await page.reload({ waitUntil: "load", timeout: 60_000 });
     await page.locator("#mwork-heading").waitFor({ state: "visible", timeout: 30_000 });
@@ -650,7 +650,7 @@ describe("panels and controls stay where they belong", () => {
       };
     });
     await close();
-    expect(found.hasSide, "no .mapside on /map").toBe(true);
+    expect(found.hasSide, "no .mapside on /crm/coverage-map").toBe(true);
     expect(found.ground, `the ${skin} skin opened onto a map of the other ground`).toBe(skin);
     expect(found.low, `sidebar text under 3:1 contrast in the ${skin} skin`).toEqual([]);
   }, 120_000);

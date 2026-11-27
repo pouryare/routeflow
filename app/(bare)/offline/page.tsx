@@ -10,7 +10,7 @@ import { Icon } from "@/components/meridian/Icon";
  *
  *  The worker answers the address the reader asked for with this page, so a reload is a
  *  retry of THAT page, which is what someone whose signal just came back wants. The second
- *  button used to be «بازگشت به نقشه»: a driver cannot open /map and it is nobody's home.
+ *  button used to be «بازگشت به نقشه»: a driver cannot open /crm/coverage-map and it is nobody's home.
  *  `/` sends each role to its own start (app/page.tsx), and needs no session read here,
  *  which a page cached at install time could not do anyway. */
 export default function OfflinePage() {

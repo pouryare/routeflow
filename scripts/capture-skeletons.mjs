@@ -38,8 +38,8 @@ const ROLES = ["demo.owner", "demo.platform", "demo.gm", "demo.rep_lead", "demo.
 const WIDTHS = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 900 } };
 /* A dynamic route is captured on the first record its list page links to. */
 const DYNAMIC_FROM = {
-  "/crm/[id]": ["/crm", "/sales/data-quality"],
-  "/sales/orders/[id]": ["/sales/orders", "/sales/today"],
+  "/crm/[id]": ["/crm", "/crm/data-quality"],
+  "/sales/orders/[id]": ["/sales/orders", "/work/today"],
   "/sales/reps/[id]": ["/sales/reps"],
   "/accounting/suppliers/[supplierId]": ["/accounting/suppliers", "/accounting/payables"],
   "/accounting/ledger/[accountId]": ["/accounting/trial-balance"],

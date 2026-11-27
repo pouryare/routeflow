@@ -423,7 +423,7 @@ export default async function OrdersPage({
   const jar = await cookies();
   const session = await getSessionFromCookies(jar.get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
-  if (isVanRole(session.role)) redirect("/driver");
+  if (isVanRole(session.role)) redirect("/work/route");
 
   const params = (await searchParams) as SearchParams;
   const view: OrdersView = oneOf(params, VIEWS, "");

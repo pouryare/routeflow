@@ -40,7 +40,7 @@ export async function searchCustomers(db: Db, session: Session, q: string, limit
       id: `customer:${c.id}`,
       label: c.business_name,
       sub: c.customer_code ? faDigits(c.customer_code) : undefined,
-      href: `/map${buildMapLink({ customerId: c.id })}`,
+      href: `/crm/coverage-map${buildMapLink({ customerId: c.id })}`,
     }));
 }
 
@@ -146,7 +146,7 @@ export async function searchUsers(db: Db, session: Session, q: string, limit = D
       id: `user:${u.id}`,
       label: u.display_name,
       sub: (ROLE_LABEL as Record<string, string>)[u.role] ?? "کاربر",
-      href: "/sales",
+      href: "/reports/sales-summary",
     }));
 }
 
@@ -187,7 +187,7 @@ export async function searchDistricts(db: Db, session: Session, q: string, limit
       // overlay is shown in Persian. Stored ASCII keeps the prefix match and the
       // west-to-east sort stable; the display is a rendering concern only.
       sub: faDigits(r.code),
-      href: `/map?district=${r.id}`,
+      href: `/crm/coverage-map?district=${r.id}`,
     }));
 }
 

@@ -14,7 +14,7 @@ import {
 const b = (over: Partial<Binding> = {}): Binding => ({
   keys: "K",
   description: "کاری",
-  routes: ["/sales"],
+  routes: ["/reports/sales-summary"],
   order: 50,
   ...over,
 });
@@ -31,13 +31,13 @@ describe("the hotkey registry", () => {
     // winning silently.
     const reg = buildRegistry([b({ keys: "K", description: "یک" }), b({ keys: "k", description: "دو" })]);
     expect(conflicts(reg).length).toBe(1);
-    expect(conflicts(reg)[0].routes).toContain("/sales");
+    expect(conflicts(reg)[0].routes).toContain("/reports/sales-summary");
   });
 
   it("does NOT report a conflict when the routes do not overlap", () => {
     const reg = buildRegistry([
-      b({ keys: "K", routes: ["/sales"], description: "یک" }),
-      b({ keys: "K", routes: ["/map"], description: "دو" }),
+      b({ keys: "K", routes: ["/reports/sales-summary"], description: "یک" }),
+      b({ keys: "K", routes: ["/crm/coverage-map"], description: "دو" }),
     ]);
     expect(conflicts(reg)).toEqual([]);
   });
@@ -48,18 +48,18 @@ describe("the hotkey registry", () => {
 
   it("supports a modifier prefix and treats Cmd and Ctrl as the same chord", () => {
     const reg = buildRegistry([
-      b({ keys: "Mod+K", routes: ["/sales"], description: "جستجو" }),
-      b({ keys: "Ctrl+K", routes: ["/sales"], description: "دوباره" }),
+      b({ keys: "Mod+K", routes: ["/reports/sales-summary"], description: "جستجو" }),
+      b({ keys: "Ctrl+K", routes: ["/reports/sales-summary"], description: "دوباره" }),
     ]);
     expect(conflicts(reg)).toHaveLength(1);
   });
 
   it("filters to the bindings live on a given route", () => {
     const reg = buildRegistry([
-      b({ keys: "K", routes: ["/sales"] }),
-      b({ keys: "G", routes: ["/map"] }),
+      b({ keys: "K", routes: ["/reports/sales-summary"] }),
+      b({ keys: "G", routes: ["/crm/coverage-map"] }),
     ]);
-    expect(helpRows(reg, "/sales").map((r) => r.keys)).toEqual(["K"]);
+    expect(helpRows(reg, "/reports/sales-summary").map((r) => r.keys)).toEqual(["K"]);
   });
 
   it("orders help rows the way the app reads, not alphabetically", () => {
@@ -72,7 +72,7 @@ describe("the hotkey registry", () => {
   });
 
   it("an empty registry produces no help rows and no crash", () => {
-    expect(helpRows([], "/sales")).toEqual([]);
+    expect(helpRows([], "/reports/sales-summary")).toEqual([]);
   });
 
   it("an undescribed binding is still a conflict, and is NOT a help row", () => {
@@ -82,7 +82,7 @@ describe("the hotkey registry", () => {
     // hidden, i.e. the opposite of what this rule is for.
     const reg = buildRegistry([b({ keys: "K", description: "" }), b({ keys: "k", description: "  " })]);
     expect(conflicts(reg)).toHaveLength(1);
-    expect(helpRows(reg, "/sales")).toEqual([]);
+    expect(helpRows(reg, "/reports/sales-summary")).toEqual([]);
   });
 
   /* Beyond the plan's nine. */
@@ -106,11 +106,11 @@ describe("the hotkey registry", () => {
     expect(conflicts(reg)).toEqual([]);
   });
 
-  it("treats a nested route as overlapping its parent — /sales/leads covers /sales", () => {
-    // /sales/leads is a CHILD of /sales. Two components claiming K on each are in conflict
+  it("treats a nested route as overlapping its parent — /sales/leads covers /reports/sales-summary", () => {
+    // /sales/leads is a CHILD of /reports/sales-summary. Two components claiming K on each are in conflict
     // the moment someone opens the leads page, which is the exact bug this prevents.
     const reg = buildRegistry([
-      b({ keys: "K", routes: ["/sales"], description: "یک" }),
+      b({ keys: "K", routes: ["/reports/sales-summary"], description: "یک" }),
       b({ keys: "K", routes: ["/sales/leads"], description: "دو" }),
     ]);
     expect(conflicts(reg)).toHaveLength(1);
@@ -119,7 +119,7 @@ describe("the hotkey registry", () => {
   it("an empty routes array means EVERYWHERE, so it overlaps everything", () => {
     const reg = buildRegistry([
       b({ keys: "K", routes: [], description: "سراسری" }),
-      b({ keys: "K", routes: ["/map"], description: "نقشه" }),
+      b({ keys: "K", routes: ["/crm/coverage-map"], description: "نقشه" }),
     ]);
     expect(conflicts(reg)).toHaveLength(1);
   });
@@ -127,17 +127,17 @@ describe("the hotkey registry", () => {
   it("helpRows includes an everywhere binding on every route", () => {
     const reg = buildRegistry([
       b({ keys: "?", routes: [], description: "راهنما", order: 1 }),
-      b({ keys: "K", routes: ["/sales"], description: "کاری", order: 2 }),
+      b({ keys: "K", routes: ["/reports/sales-summary"], description: "کاری", order: 2 }),
     ]);
-    expect(helpRows(reg, "/map").map((r) => r.keys)).toEqual(["?"]);
-    expect(helpRows(reg, "/sales").map((r) => r.keys)).toEqual(["?", "K"]);
+    expect(helpRows(reg, "/crm/coverage-map").map((r) => r.keys)).toEqual(["?"]);
+    expect(helpRows(reg, "/reports/sales-summary").map((r) => r.keys)).toEqual(["?", "K"]);
   });
 
   it("helpRows does NOT leak a child route's binding onto its parent", () => {
     // The mirror of the overlap rule: a binding scoped to /sales/leads must not appear on
-    // /sales, or the cheatsheet would promise a key that does nothing there.
+    // /reports/sales-summary, or the cheatsheet would promise a key that does nothing there.
     const reg = buildRegistry([b({ keys: "L", routes: ["/sales/leads"], description: "سرنخ" })]);
-    expect(helpRows(reg, "/sales")).toEqual([]);
+    expect(helpRows(reg, "/reports/sales-summary")).toEqual([]);
     expect(helpRows(reg, "/sales/leads")).toHaveLength(1);
     expect(helpRows(reg, "/sales/leads/7")).toHaveLength(1);
   });
@@ -161,7 +161,7 @@ describe("the hotkey registry", () => {
     const before = JSON.stringify(input);
     buildRegistry(input);
     conflicts(input);
-    helpRows(input, "/sales");
+    helpRows(input, "/reports/sales-summary");
     expect(JSON.stringify(input)).toBe(before);
   });
 
@@ -224,33 +224,33 @@ describe("dispatching a keystroke", () => {
 
   it("fires the binding live on this route", () => {
     let fired = 0;
-    const hit = bindingFor([run({ keys: "K", routes: ["/sales"], run: () => fired++ })], "/sales", ev());
+    const hit = bindingFor([run({ keys: "K", routes: ["/reports/sales-summary"], run: () => fired++ })], "/reports/sales-summary", ev());
     expect(hit).not.toBeNull();
     hit!.run!();
     expect(fired).toBe(1);
   });
 
   it("does not fire a binding scoped to another route", () => {
-    const hit = bindingFor([run({ keys: "K", routes: ["/map"], run: () => {} })], "/sales", ev());
+    const hit = bindingFor([run({ keys: "K", routes: ["/crm/coverage-map"], run: () => {} })], "/reports/sales-summary", ev());
     expect(hit).toBeNull();
   });
 
   it("a documentation-only binding is never fired, even when it matches", () => {
     // No `run` means the entry documents a key that already has its own listener. Firing it
     // here would double-handle it.
-    const doc = run({ keys: "K", routes: ["/sales"] });
+    const doc = run({ keys: "K", routes: ["/reports/sales-summary"] });
     expect(doc.run).toBeUndefined();
-    expect(bindingFor([doc], "/sales", ev())).toBeNull();
+    expect(bindingFor([doc], "/reports/sales-summary", ev())).toBeNull();
     expect(runnableBindings([doc])).toEqual([]);
   });
 
   it("a runnable binding WINS over a documentation-only one on the same chord", () => {
     // The map documents "?" and the help dialog really handles it. If the documented entry
     // were consulted first it would shadow the real one and "?" would silently stop working.
-    const doc = run({ keys: "?", routes: ["/map"], order: 1 });
+    const doc = run({ keys: "?", routes: ["/crm/coverage-map"], order: 1 });
     let fired = 0;
-    const real = run({ keys: "?", routes: ["/map"], order: 2, run: () => fired++ });
-    const hit = bindingFor([doc, real], "/map", ev({ key: "?", shiftKey: true }));
+    const real = run({ keys: "?", routes: ["/crm/coverage-map"], order: 2, run: () => fired++ });
+    const hit = bindingFor([doc, real], "/crm/coverage-map", ev({ key: "?", shiftKey: true }));
     expect(hit).toBe(real);
     hit!.run!();
     expect(fired).toBe(1);

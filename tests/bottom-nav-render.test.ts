@@ -30,14 +30,14 @@ describe("the phone's bottom bar", () => {
   });
 
   it("lights «بیشتر» when the page is one of the other destinations", () => {
-    path = "/sales/commission";
+    path = "/finance/commission";
     const h = html("phone_sales");
     expect(h.match(/aria-current="page"/g)).toHaveLength(1);
     expect(h.slice(h.indexOf('aria-current="page"') - 120, h.indexOf('aria-current="page"') + 120)).toContain("aria-haspopup");
   });
 
   it("the «بیشتر» sheet lists every other destination under its group heading", () => {
-    path = "/sales/today";
+    path = "/work/today";
     const h = html("owner");
     for (const w of ["همهٔ بخش‌ها", "حسابداری", "تراز آزمایشی", "کاربران", "گزارش‌ها", "تحلیل فروش"]) expect(h).toContain(w);
   });
@@ -53,11 +53,11 @@ describe("the phone's bottom bar", () => {
   });
 
   it("«حساب من» comes last in the sheet, and repeats no tab", () => {
-    path = "/sales/today";
+    path = "/work/today";
     const h = html("owner");
     expect(h.lastIndexOf("حساب من")).toBeGreaterThan(h.lastIndexOf("تنظیمات سازمان"));
     for (const w of ["ورود به‌عنوان…", "تنظیمات اعلان‌ها", "امنیت و ورود"]) expect(h).toContain(w);
-    expect(bottomTabs({ role: "owner" }).account.map((l) => l.href)).not.toContain("/map");
+    expect(bottomTabs({ role: "owner" }).account.map((l) => l.href)).not.toContain("/crm/coverage-map");
   });
 
   it("lights «بیشتر» on a settings page", () => {
@@ -86,8 +86,8 @@ describe("quick actions", () => {
   });
   it("sends the others to their page with the parameter that opens its flow", () => {
     const h = html("owner");
-    expect(h).toContain("/sales/payments?new=1");
-    expect(h).toContain("/sales/complaints?new=1");
+    expect(h).toContain("/finance/payments?new=1");
+    expect(h).toContain("/crm/complaints?new=1");
     expect(h).toContain("/sales/orders/new?quick=1");
   });
 });

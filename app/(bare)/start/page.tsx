@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
  *
  *  A single-role person is sent straight to the world that role belongs to, unchanged. But
  *  someone holding SEVERAL roles must not be redirected before they can choose — a driver
- *  who also sells, currently on `field_rep`, would be bounced to /sales/today and never see
+ *  who also sells, currently on `field_rep`, would be bounced to /work/today and never see
  *  the picker that lets them go back. So the redirect applies only to people with one role;
  *  everyone else lands here, sees the picker, and their briefing renders for the role they
  *  are currently in. */
@@ -32,7 +32,7 @@ export default async function TodayPage() {
   const session = await getSessionFromCookies(jar.get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
   if (session.roles.length < 2 && !isVanRole(session.role)) {
-    /* Same rule as /driver: a platform_owner gets the notice and a way forward, everyone
+    /* Same rule as /work/route: a platform_owner gets the notice and a way forward, everyone
        else is still redirected. The `roles.length < 2` test stays OUTSIDE this — a
        multi-role person landing here is a feature (the picker), not a dead end, and only
        the founder's single-role founder account is the case the spec means. */

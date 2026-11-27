@@ -9,7 +9,7 @@ import path from "node:path";
  *  Not "should pass one" -- may not have one. An optional `distanceFn` with a silent
  *  straight-line default is the mechanism that let six sites each hold their own opinion
  *  about how far two points are. Every one of them compiled, every one of them looked
- *  correct, and `/leads` could be right on Monday while `?view=runs` was wrong on Tuesday,
+ *  correct, and `/crm/map-pins` could be right on Monday while `?view=runs` was wrong on Tuesday,
  *  in the same app, behind the same button. The duplication was never three copies of a
  *  function; it was three places each allowed to answer "how far?" differently.
  *

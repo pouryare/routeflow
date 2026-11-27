@@ -80,7 +80,7 @@ export default async function OrderDetailPage({
   const jar = await cookies();
   const session = await getSessionFromCookies(jar.get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
-  if (isVanRole(session.role)) redirect("/driver");
+  if (isVanRole(session.role)) redirect("/work/route");
 
   const id = Number((await params).id);
   const page = await orderPageFor(session, id);
@@ -119,7 +119,7 @@ export default async function OrderDetailPage({
             <CustomerName id={order.customer_id} name={order.customer_name} />{" "}
             <Link
               /* buildMapLink already includes the leading "?" -- see lib/deepLink.ts. */
-              href={`/map${buildMapLink({ customerId: order.customer_id })}`}
+              href={`/crm/coverage-map${buildMapLink({ customerId: order.customer_id })}`}
               className="touch inline-flex min-h-11 min-w-11 items-center justify-center align-middle text-[var(--muted)] hover:text-[var(--accent)]"
               aria-label="نمایش روی نقشه"
               title="نمایش روی نقشه"

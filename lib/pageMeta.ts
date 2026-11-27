@@ -27,14 +27,14 @@ export type PageMeta = { title: string; titleEn: string; overview: string; help?
 
 export const PAGE_META: Record<string, PageMeta> = {
   // میدان و نقشه
-  "/map": {
+  "/crm/coverage-map": {
     title: "نقشهٔ پوشش",
     titleEn: "Coverage map",
     help: "page.map",
     overview:
       "همهٔ مشتریان و مناطق روی یک نقشه. لایه‌ها را روشن و خاموش کنید تا پوشش، تراکم و مسیرها را کنار هم ببینید؛ روی هر نقطه بزنید تا پروندهٔ آن مشتری باز شود.",
   },
-  "/planner": {
+  "/operations/route-planner": {
     title: "برنامه‌ریز مسیر",
     titleEn: "Route planner",
     help: "page.planner",
@@ -48,7 +48,7 @@ export const PAGE_META: Record<string, PageMeta> = {
     overview:
       "همهٔ کسب‌وکارهایی که با آن‌ها کار دارید، از سرنخ تازه تا مشتری دائمی. تماس بگیرید، نتیجه را با چند لمس ثبت کنید، و ببینید امروز با چه کسی کار دارید.",
   },
-  "/leads": {
+  "/crm/map-pins": {
     title: "پین‌های نقشه",
     titleEn: "Map pins",
     help: "page.leads",
@@ -60,7 +60,7 @@ export const PAGE_META: Record<string, PageMeta> = {
       "مکان‌هایی که روی نقشه دیده‌اید و هنوز دربارهٔ آن‌ها تصمیم نگرفته‌اید. هر پینی که به یک فهرست اضافه شود، سرنخ می‌شود و از این صفحه می‌رود. «پین‌های نقشه» جای مکان‌هایی است که دیده‌اید، «مشتریان و سرنخ‌ها» جای کسب‌وکارهایی که می‌شناسید.",
   },
 
-  "/sales/data-quality": {
+  "/crm/data-quality": {
     title: "کیفیت اطلاعات",
     titleEn: "Data quality",
     help: "page.data-quality",
@@ -69,28 +69,28 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
 
   // روز من
-  "/sales/today": {
+  "/work/today": {
     title: "امروز",
     titleEn: "Today",
     help: "page.today",
     overview:
       "خلاصهٔ روز شما در یک صفحه: کارهای سررسیدشده، سفارش‌های منتظر، و هشدارهایی که همین امروز باید دیده شوند. از بالا به پایین کار کنید.",
   },
-  "/sales/pocket": {
+  "/work/pocket": {
     title: "کارهای من",
     titleEn: "My tasks",
     help: "page.pocket",
     overview:
       "کارهای شما در سه دسته: امروز، این هفته و انجام‌شده. مدیرها نوار تیم را هم می‌بینند و با زدن روی هر نفر، کارهای او را باز می‌کنند.",
   },
-  "/my-expenses": {
+  "/finance/my-expenses": {
     title: "هزینه‌های من",
     titleEn: "My expenses",
     help: "page.my-expenses",
     overview:
       "هزینه‌ای که از جیب خودتان برای کار داده‌اید را اینجا ثبت کنید. مدیر تأیید می‌کند و مبلغ به شما برگردانده می‌شود. مدیرها درخواست‌های منتظر تأیید را هم همین‌جا می‌بینند.",
   },
-  "/sales/schedule": {
+  "/operations/schedule": {
     title: "برنامهٔ تحویل",
     titleEn: "Delivery schedule",
     help: "page.schedule",
@@ -99,14 +99,14 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
 
   // فروش و سفارش
-  "/sales": {
+  "/reports/sales-summary": {
     title: "خلاصهٔ فروش",
     titleEn: "Sales overview",
     help: "page.sales-home",
     overview:
       "نمای کلی فروش: ارقام سرصفحه، روند دوره، و میان‌برهایی به کارهایی که بیشتر از همه انجام می‌دهید.",
   },
-  "/sales/dashboard": {
+  "/reports/sales": {
     title: "تحلیل فروش",
     titleEn: "Sales analysis",
     help: "page.dashboard",
@@ -127,21 +127,21 @@ export const PAGE_META: Record<string, PageMeta> = {
     overview:
       "ثبت سفارش تازه: مشتری، اقلام و قیمت‌ها. پیش از تأیید، مانده و اعتبار مشتری کنار فرم نشان داده می‌شود.",
   },
-  "/sales/forecast": {
+  "/reports/forecast": {
     title: "پیش‌بینی",
     titleEn: "Forecast",
     help: "page.forecast",
     overview:
       "برآورد فروش دوره‌های آینده بر پایهٔ روند گذشته و ظرفیت. برای برنامه‌ریزی خرید و انبار، نه برای تعهد به عدد.",
   },
-  "/sales/reasons": {
+  "/reports/reasons": {
     title: "دلیل‌های ناکامی",
     titleEn: "Failure reasons",
     help: "page.reasons",
     overview:
       "چرا تحویل‌ها ناموفق شدند، سفارش‌ها لغو شدند، برگشتند یا دیر رسیدند، به تفکیک دلیل. برای پیدا کردن بزرگ‌ترین علت هر ماه، نه برای قضاوت دربارهٔ یک نفر.",
   },
-  "/sales/lead-sources": {
+  "/reports/lead-sources": {
     title: "منبع سرنخ‌ها",
     titleEn: "Lead sources",
     help: "page.lead-sources",
@@ -155,7 +155,7 @@ export const PAGE_META: Record<string, PageMeta> = {
     overview:
       "فهرست کالاها با قیمت جاری و تاریخچهٔ تغییرات. قیمت را اینجا عوض کنید تا در سفارش‌های بعدی اعمال شود.",
   },
-  "/sales/commission": {
+  "/finance/commission": {
     title: "پورسانت",
     titleEn: "Commission",
     help: "page.commission",
@@ -163,7 +163,7 @@ export const PAGE_META: Record<string, PageMeta> = {
       "پورسانت هر نماینده بر پایهٔ فروش تأییدشده و نرخ‌های تعریف‌شده. ردیف‌ها تا سفارش‌های پشتشان قابل باز کردن‌اند.",
   },
 
-  "/sales/commission/month": {
+  "/finance/commission/month": {
     title: "برگهٔ پرداخت ماه",
     titleEn: "Monthly pay sheet",
     help: "page.commission-month",
@@ -172,14 +172,14 @@ export const PAGE_META: Record<string, PageMeta> = {
   },
 
   // تحویل
-  "/sales/batches": {
+  "/operations/batches": {
     title: "سری‌های ساخت",
     titleEn: "Production batches",
     help: "page.batches",
     overview:
       "سری‌های ساخت با وضعیت کیفی و موجودی هرکدام. برای ردیابی اینکه یک شکایت کیفی به کدام سری ساخت برمی‌گردد.",
   },
-  "/sales/routing": {
+  "/operations/routing": {
     title: "مسیریابی",
     titleEn: "Routing",
     help: "page.routing",
@@ -187,7 +187,7 @@ export const PAGE_META: Record<string, PageMeta> = {
       "ساخت و تنظیم مسیرهای تحویل: قالب‌های مسیر، خودروها و ظرفیت روزانه. خروجی این صفحه، «سفرهای تحویل» است.",
   },
 
-  "/sales/hours": {
+  "/operations/hours": {
     title: "ساعت کار رانندگان",
     titleEn: "Driver hours",
     help: "page.hours",
@@ -251,7 +251,7 @@ export const PAGE_META: Record<string, PageMeta> = {
     overview:
       "شرکا، درصد سهم هرکدام با تاریخ شروع، و نوع شرکت. سود هر شریک از دفتر و همین درصدها محاسبه می‌شود.",
   },
-  "/my-share": {
+  "/reports/board": {
     title: "گزارش هیئت‌مدیره",
     titleEn: "Board overview",
     help: "page.myShare",
@@ -264,21 +264,21 @@ export const PAGE_META: Record<string, PageMeta> = {
     overview:
       "تأمین‌کنندگان و صورت‌حساب هرکدام از دفتر خوانده می‌شود؛ مانده همیشه با ترازنامه می‌خواند.",
   },
-  "/sales/payments": {
+  "/finance/payments": {
     title: "دریافت‌ها",
     titleEn: "Payments received",
     help: "page.payments",
     overview:
       "ثبت و پیگیری دریافتی‌ها از مشتریان. مانده و سررسید هر مشتری کنار فرم می‌آید تا پیش از ثبت، تصویر کامل را ببینید.",
   },
-  "/sales/cheques": {
+  "/finance/cheques": {
     title: "چک‌ها",
     titleEn: "Cheques",
     help: "page.cheques",
     overview:
       "چرخهٔ عمر چک‌ها از دریافت تا وصول یا برگشت. چک‌های نزدیک سررسید و برگشتی‌ها بالای فهرست می‌آیند.",
   },
-  "/report": {
+  "/reports/coverage": {
     title: "گزارش پوشش",
     titleEn: "Coverage report",
     help: "page.report",
@@ -290,7 +290,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   // how they are distributed by status, and how many convert.
 
   // انبار
-  "/sales/stock": {
+  "/operations/stock": {
     title: "انبار و خرید",
     titleEn: "Stock and purchasing",
     help: "page.stock",
@@ -298,24 +298,24 @@ export const PAGE_META: Record<string, PageMeta> = {
       "موجودی جاری، نقطهٔ سفارش، و خریدهای در راه. اقلامی که زیر حد هشدار رفته‌اند بالای فهرست علامت خورده‌اند.",
   },
 
-  "/sales/stock/buy-list": {
+  "/operations/stock/buy-list": {
     title: "فهرست خرید",
     titleEn: "Buy list",
     overview: "کالاهایی که به نقطهٔ سفارش رسیده‌اند، به تفکیک ارزان‌ترین تأمین‌کننده و با رعایت حداقل سفارش او.",
   },
-  "/sales/stock/orders": {
+  "/operations/stock/orders": {
     title: "سفارش‌های خرید",
     titleEn: "Purchase orders",
     overview: "سفارش‌هایی که به تأمین‌کننده داده‌اید و هنوز نرسیده‌اند، با تاریخ انتظار و آنچه رسیده است.",
   },
-  "/sales/stock/on-date": {
+  "/operations/stock/on-date": {
     title: "موجودی در یک روز",
     titleEn: "Stock on a date",
     overview: "موجودی هر کالا در پایان یک روز گذشته، از حرکت‌های انبار.",
   },
 
   // مدیریت
-  "/sales/tasks": {
+  "/work/tasks": {
     title: "کارتابل",
     titleEn: "Work queue",
     help: "page.tasks",
@@ -336,14 +336,14 @@ export const PAGE_META: Record<string, PageMeta> = {
     overview:
       "دیدن برنامه از چشم هر کاربر، در هر سازمانی. هر کاری که اینجا انجام دهید به نام همان شخص ثبت می‌شود.",
   },
-  "/sales/academy": {
+  "/learning/academy": {
     title: "آموزش",
     titleEn: "Academy",
     help: "page.academy",
     overview:
       "کتابخانهٔ پاسخ به اعتراض‌های رایج و نکات فروش. کوتاه و قابل مرور پشت درٔ مشتری.",
   },
-  "/sales/academy/manage": {
+  "/learning/academy/manage": {
     title: "مدیریت درس‌ها",
     titleEn: "Manage lessons",
     overview:
@@ -361,82 +361,82 @@ export const PAGE_META: Record<string, PageMeta> = {
     overview:
       "کالاها با عکس، بسته‌بندی و قیمت، برای وقتی پشت در مشتری سؤال می‌کنند. بدون اینترنت هم آخرین نسخه دیده می‌شود.",
   },
-  "/sales/complaints": {
+  "/crm/complaints": {
     title: "شکایات",
     titleEn: "Complaints",
     help: "page.complaints",
     overview:
       "شکایت‌های ثبت‌شده و مسیر رسیدگی هرکدام. گراف رسیدگی نشان می‌دهد کار روی کدام گام ایستاده است.",
   },
-  "/sales/admin/holidays": {
+  "/admin/holidays": {
     title: "تعطیلات",
     titleEn: "Holidays",
     help: "page.holidays",
     overview:
       "ثبت تعطیلات قمری که هر سال جابه‌جا می‌شوند. تاریخ اعلامی را اینجا وارد کنید؛ تعطیلات شمسی خودکارند.",
   },
-  "/sales/admin/users": {
+  "/people/users": {
     title: "کاربران و دسترسی‌ها",
     titleEn: "Users and access",
     help: "page.users",
     overview:
       "افزودن و ویرایش کاربران و نقش‌هایشان. تغییر نقش بلافاصله روی دسترسی‌ها اثر می‌گذارد.",
   },
-  "/sales/admin/logins": {
+  "/admin/logins": {
     title: "گزارش ورودها",
     titleEn: "Login history",
     help: "page.logins",
     overview:
       "۱۰۰ تلاش اخیر برای ورود به حساب‌های سازمان: موفق یا ناموفق، از چه دستگاهی و چه نشانی. اگر ورودی عجیب دیدید، از آن کاربر بخواهید رمزش را عوض کند و از همهٔ دستگاه‌ها خارج شود.",
   },
-  "/sales/admin/storage": {
+  "/admin/storage": {
     title: "فضای ذخیره‌سازی",
     titleEn: "Storage",
     help: "page.storage",
     overview:
       "جای عکس‌ها و رسیدهای شرکت: فضاهای S3 خودتان (مثل آروان)، اینکه هر نوع فایل کجا برود، کپی پشتیبان، سطل زباله و گزارش. تا یک فضا اضافه نشود، عکس و رسید ثبت نمی‌شود.",
   },
-  "/sales/admin/data": {
+  "/admin/data": {
     title: "داده‌ها",
     titleEn: "Data",
     overview:
       "همهٔ داده‌های شرکت را در یک فایل اکسل بگیرید، یا فایل ویرایش‌شده را بارگذاری کنید. پیش از ثبت می‌بینید چه چیزی تازه است، چه چیزی عوض می‌شود و کدام ردیف خطا دارد.",
   },
-  "/sales/admin/companies": {
+  "/admin/companies": {
     title: "شرکت‌ها",
     titleEn: "Companies",
     overview:
       "ساخت شرکت تازه با نام، لوگو و مدیر اول، و نشانی اینترنتی هر شرکت (مثل app.example.ir). کاربران هر شرکت فقط از نشانی خودشان وارد می‌شوند و نام و لوگوی شرکت را در صفحهٔ ورود می‌بینند.",
   },
-  "/sales/admin/status": {
+  "/admin/status": {
     title: "وضعیت سامانه",
     titleEn: "System status",
     help: "page.status",
     overview:
       "سلامت خود برنامه در یک صفحه: آخرین پشتیبان، کارهای شبانه، همگام‌سازی گوشی‌ها، تازگی داده و ورودهای ناموفق. هر خط قرمز یعنی چیزی بی‌صدا از کار افتاده است.",
   },
-  "/sales/admin/discounts": {
+  "/sales/discounts": {
     title: "تخفیف‌ها",
     titleEn: "Discounts",
     help: "page.discounts",
     overview:
       "دو تنظیم شرکت برای تخفیف سفارش‌ها: تا چند درصد بدون تأیید رد شود و چه سهمی از تخفیف از کمیسیون افراد کم شود. زیر آن، آخرین تخفیف‌ها و وضعیتشان.",
   },
-  "/sales/admin/rules": {
+  "/admin/rules": {
     title: "قانون‌ها",
     titleEn: "Rules",
     help: "page.rules",
     overview:
       "قانون‌های خودکار سازمان: چه چیزی را می‌بینند، چه می‌سازند و در ۱۴ روز اخیر چند بار اجرا شده‌اند. هر قانون را می‌توان خاموش کرد یا زمان انتظارش را عوض کرد.",
   },
-  "/sales/admin/rating-tags": {
+  "/crm/rating-tags": {
     title: "برچسب‌های ارزیابی",
     titleEn: "Rating tags",
     help: "page.rating-tags",
     overview:
       "برچسب‌های کوتاهی که راننده بعد از ستاره‌های بازدید یک مکان می‌زند، مثل «مشتری زیاد» یا «دسترسی سخت». امتیاز خوب برچسب‌های خوب را نشان می‌دهد و امتیاز کم برچسب‌های کم را.",
   },
-  "/sales/admin/groups": {
+  "/people/groups": {
     title: "گروه‌ها",
     titleEn: "Groups",
     help: "page.groups",
@@ -446,14 +446,14 @@ export const PAGE_META: Record<string, PageMeta> = {
 
 
   // نقشه‌ای‌ها و تنظیمات
-  "/facilities": {
+  "/operations/facilities": {
     title: "مکان‌های ما",
     titleEn: "Our locations",
     help: "page.facilities",
     overview:
       "انبارها و پایگاه‌های خودمان روی نقشه و در فهرست. فاصلهٔ هر مشتری تا نزدیک‌ترین سایت از همین‌ها حساب می‌شود.",
   },
-  "/gallery": {
+  "/crm/gallery": {
     title: "گالری تصاویر",
     titleEn: "Image gallery",
     help: "page.gallery",
@@ -496,12 +496,12 @@ export const PAGE_META: Record<string, PageMeta> = {
 
 /** Copy for a `?view=` whose screen is not the host page's.
  *
- *  /sales/schedule's own title describes the month calendar; its runs view is a different
+ *  /operations/schedule's own title describes the month calendar; its runs view is a different
  *  screen, «سفرهای تحویل», so reading copy by route alone put «برنامهٔ تحویل» above the runs
  *  table. A view is not a route, so it lives here rather than in PAGE_META, whose test wants
  *  one entry per real route and no two routes sharing an English title. */
 export const VIEW_META: Record<string, PageMeta> = {
-  "/sales/schedule?view=runs": {
+  "/operations/schedule?view=runs": {
     title: "سفرهای تحویل",
     titleEn: "Delivery runs",
     help: "page.runs",

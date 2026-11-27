@@ -38,7 +38,7 @@ describe("meridian help registry", () => {
   });
 
   it("F84: the five busiest screens open written help, not the placeholder", () => {
-    for (const [route, view] of [["/sales/today"], ["/crm"], ["/sales/payments"], ["/planner"], ["/sales/schedule", "runs"]]) {
+    for (const [route, view] of [["/work/today"], ["/crm"], ["/finance/payments"], ["/operations/route-planner"], ["/operations/schedule", "runs"]]) {
       const id = pageMetaFor(route, view).help;
       expect(id, route).toBeTruthy();
       expect(isTodo(getHelp(id as string)), route).toBe(false);

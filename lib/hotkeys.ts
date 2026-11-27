@@ -70,7 +70,7 @@ export function routeMatches(route: string, p: string): boolean {
 /** Do two bindings' route sets share at least one route?
  *
  *  Checked in BOTH directions. The plan only asked whether one prefix starts with the other
- *  AS WRITTEN, which misses the case that actually bites: `/sales` and `/sales/leads` are the
+ *  AS WRITTEN, which misses the case that actually bites: `/reports/sales-summary` and `/sales/leads` are the
  *  same place to someone sitting on the leads page, and a binding scoped to each would be
  *  reported conflict-free while both listeners are live there. */
 function routesOverlap(a: string[], b: string[]): boolean {
@@ -107,7 +107,7 @@ export function conflicts(bindings: readonly Binding[]): Array<{ keys: string; r
  *  Derived from the registry so it cannot go stale the way a hand-kept list does — a
  *  shortcut that is not registered simply does not appear, which is the correct failure.
  *
- *  A child route's binding does NOT appear on its parent: promising a key on /sales that only
+ *  A child route's binding does NOT appear on its parent: promising a key on /reports/sales-summary that only
  *  works on /sales/leads is a broken promise, which is worse than an omission. */
 export function helpRows(bindings: readonly Binding[], route: string): Binding[] {
   return buildRegistry(bindings)

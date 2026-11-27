@@ -79,7 +79,7 @@ describe("district search by code", () => {
   it("a district recent survives a reload", () => {
     // isHit in lib/searchModel.ts validates stored recents against KINDS. Without
     // "district" in that list, a district the user opened would silently vanish.
-    const stored = JSON.stringify([{ kind: "district", id: "district:1", label: "منطقه 14", href: "/map?district=1" }]);
+    const stored = JSON.stringify([{ kind: "district", id: "district:1", label: "منطقه 14", href: "/crm/coverage-map?district=1" }]);
     expect(parseRecent(stored)).toHaveLength(1);
   });
 });

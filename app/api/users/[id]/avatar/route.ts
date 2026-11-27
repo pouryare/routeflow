@@ -6,7 +6,7 @@ import { readFile } from "@/lib/storage/files";
 
 /** The encoded bytes for one person's avatar.
  *
- *  Authenticated-but-not-privileged on purpose. `/driver` shows a colleague's face on the
+ *  Authenticated-but-not-privileged on purpose. `/work/route` shows a colleague's face on the
  *  route screen, so a MANAGE_ROLES gate here would blank every avatar in the vehicle app —
  *  the one surface where recognising the person in front of you matters most. There is no
  *  private photograph here: it is the same face the app's own people lists already show,

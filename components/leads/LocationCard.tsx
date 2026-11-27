@@ -1,7 +1,7 @@
 "use client";
 
 import { FieldInput, FieldArea } from "@/components/FieldInput";
-import { SavedLocation } from "@/app/(shell)/leads/hooks/useLeads";
+import { SavedLocation } from "@/app/(shell)/crm/map-pins/hooks/useLeads";
 import StarRating from "@/components/StarRating";
 import CopyButton from "@/components/CopyButton";
 import { Icon } from "@/components/meridian/Icon";
@@ -170,7 +170,7 @@ export default function LocationCard({
         )}
 
         <CopyButton value={location.maps_url} label="لینک اصلی" what="کپی لینک اصلی" className="min-h-11 px-2.5 py-1.5" />
-        <CopyButton value={() => `${window.location.origin}/leads?l=${location.id}`} label="لینک" what="کپی لینک این مکان" className="min-h-11 px-2.5 py-1.5" />
+        <CopyButton value={() => `${window.location.origin}/crm/map-pins?l=${location.id}`} label="لینک" what="کپی لینک این مکان" className="min-h-11 px-2.5 py-1.5" />
 
         <button
           type="button"

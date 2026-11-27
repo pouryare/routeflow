@@ -15,6 +15,8 @@ const KINDS = {
 
 export type CommissionPaymentKind = keyof typeof KINDS;
 
+export const COMMISSION_KIND_FA: Record<CommissionPaymentKind, string> = { sales: "فروشنده", driver: "راننده", manager: "مدیر گروه" };
+
 export interface CommissionPaymentInput {
   amount_toman: number;
   paid_on: string;
@@ -122,10 +124,19 @@ export async function commissionPaymentsFor(
 ) {
   const { table, person } = KINDS[kind];
   return await db.prepare(
-    `SELECT id, amount_toman, paid_on, period_from, period_to, notes
-       FROM ${table} WHERE organization_id = ? AND ${person} = ? AND paid_on BETWEEN ? AND ?
-       ORDER BY paid_on DESC, id DESC`,
-  ).all(organizationId, userId, period.from, period.to) as {
-    id: number; amount_toman: number; paid_on: string; period_from: string | null; period_to: string | null; notes: string | null;
+    `SELECT pmt.id, pmt.amount_toman, pmt.paid_on, pmt.period_from, pmt.period_to, pmt.notes,
+            (SELECT j.id FROM journals j
+              WHERE j.organization_id = pmt.organization_id AND j.source_type = 'COMMISSION_PAYMENT'
+                AND j.source_id = pmt.id AND j.memo = ?
+                AND EXISTS (SELECT 1 FROM ledger_entries e JOIN parties p ON p.id = e.party_id
+                   WHERE e.journal_id = j.id AND p.organization_id = pmt.organization_id
+                     AND p.kind = 'staff' AND p.user_id = pmt.${person})
+              ORDER BY j.id DESC LIMIT 1) AS journal_id
+       FROM ${table} pmt
+       WHERE pmt.organization_id = ? AND pmt.${person} = ? AND pmt.paid_on BETWEEN ? AND ?
+       ORDER BY pmt.paid_on DESC, pmt.id DESC`,
+  ).all(`پرداخت پورسانت ${COMMISSION_KIND_FA[kind]}`, organizationId, userId, period.from, period.to) as {
+    id: number; amount_toman: number; paid_on: string; period_from: string | null; period_to: string | null;
+    notes: string | null; journal_id: number | null;
   }[];
 }

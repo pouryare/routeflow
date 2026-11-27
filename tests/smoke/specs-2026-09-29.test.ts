@@ -13,7 +13,7 @@ import { getDb } from "@/lib/db";
  *  DOM, from a section that was never written. This file drives the real app.
  *
  *  The single most valuable assertion here is the FIRST one: before spec 3's last commit,
- *  /leads could not open at all -- the fold raised FOREIGN KEY constraint failed on the
+ *  /crm/map-pins could not open at all -- the fold raised FOREIGN KEY constraint failed on the
  *  real data and rolled back. Every unit test in the repo was green throughout, because
  *  every unit test used a fixture that did not include the fourth referrer. Only a browser
  *  against the real database would have caught it.
@@ -25,7 +25,7 @@ import { getDb } from "@/lib/db";
  *  failures that way is a harness bug, not a product bug, and the difference is one word.
  *
  *  Every navigation also carries an explicit 120s timeout. `next dev` compiles a route the
- *  first time it is requested, and /leads is a large page behind a layout: the first run
+ *  first time it is requested, and /crm/map-pins is a large page behind a layout: the first run
  *  timed out at Playwright's 30s default while the dev server was still compiling it. The
  *  page was fine -- the sibling assertion that only waited for its heading passed in 3.7s.
  *  A cold compile is slow; it is not a failure.
@@ -72,28 +72,28 @@ async function asRole(role: string): Promise<Page | null> {
 }
 
 describe("spec 3 — the page that could not open at all", () => {
-  it("/leads renders for a manager, with no server error", async () => {
+  it("/crm/map-pins renders for a manager, with no server error", async () => {
     const context = await browser.newContext({ locale: "fa-IR" });
     await context.addCookies([{ ...await sessionCookie(), url: BASE }]);
     const page = await context.newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    const res = await page.goto(`${BASE}/leads`, { waitUntil: "load", timeout: 120_000 });
+    const res = await page.goto(`${BASE}/crm/map-pins`, { waitUntil: "load", timeout: 120_000 });
 
-    expect(res?.status(), "/leads must not be a 500").toBeLessThan(400);
+    expect(res?.status(), "/crm/map-pins must not be a 500").toBeLessThan(400);
     const body = await page.content();
     expect(body, "the page rendered an error boundary").not.toMatch(
       /Application error|Internal Server Error/,
     );
-    expect(errors, "no uncaught error on /leads").toEqual([]);
+    expect(errors, "no uncaught error on /crm/map-pins").toEqual([]);
     await context.close();
   }, 120_000);
 
-  it("/leads renders the pin pool's own copy, so the page really painted", async () => {
+  it("/crm/map-pins renders the pin pool's own copy, so the page really painted", async () => {
     const context = await browser.newContext({ locale: "fa-IR" });
     await context.addCookies([{ ...await sessionCookie(), url: BASE }]);
     const page = await context.newPage();
-    await page.goto(`${BASE}/leads`, { waitUntil: "load", timeout: 120_000 });
+    await page.goto(`${BASE}/crm/map-pins`, { waitUntil: "load", timeout: 120_000 });
     /* The heading is the cheapest proof the page rendered rather than returning a shell.
        A 200 with an empty body is exactly what the FK failure produced. */
     await expect
@@ -103,19 +103,19 @@ describe("spec 3 — the page that could not open at all", () => {
   }, 120_000);
 });
 
-describe("spec 1 — /leads is the office, /driver is My Day", () => {
-  it("a van role asking for /leads is sent to their own day", async () => {
+describe("spec 1 — /crm/map-pins is the office, /work/route is My Day", () => {
+  it("a van role asking for /crm/map-pins is sent to their own day", async () => {
     const page = await asRole("delivery_driver");
     if (!page) return;
-    await page.goto(`${BASE}/leads`, { waitUntil: "load", timeout: 120_000 });
-    expect(new URL(page.url()).pathname, "a driver must not reach the pin pool").toBe("/driver");
+    await page.goto(`${BASE}/crm/map-pins`, { waitUntil: "load", timeout: 120_000 });
+    expect(new URL(page.url()).pathname, "a driver must not reach the pin pool").toBe("/work/route");
     await page.context().close();
   }, 120_000);
 
-  it("/driver shows BOTH sections — deliveries and visits — for a van role", async () => {
+  it("/work/route shows BOTH sections — deliveries and visits — for a van role", async () => {
     const page = await asRole("delivery_driver");
     if (!page) return;
-    await page.goto(`${BASE}/driver`, { waitUntil: "load", timeout: 120_000 });
+    await page.goto(`${BASE}/work/route`, { waitUntil: "load", timeout: 120_000 });
 
     /* The promise of the spec: a person sees all their work regardless of which hat is
        active. Both headings are present, unconditionally. A missing section and an EMPTY

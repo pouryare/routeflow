@@ -410,15 +410,15 @@ export interface FeedGroup {
 }
 
 function notificationHref(row: { type_code: string; entity_type: string | null; entity_id: number | null }): string | null {
-  if (row.type_code === "owner.digest") return "/sales/today";
+  if (row.type_code === "owner.digest") return "/work/today";
   const id = Number(row.entity_id);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   switch (row.entity_type) {
     case "order": return `/sales/orders/${id}`;
     case "customer": return `/crm/${id}`;
-    case "cheque": return "/sales/cheques";
-    case "task": return "/sales/pocket";
-    case "payment": return "/sales/payments";
+    case "cheque": return "/finance/cheques";
+    case "task": return "/work/pocket";
+    case "payment": return "/finance/payments";
     default: return null;
   }
 }

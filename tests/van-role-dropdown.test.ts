@@ -80,7 +80,7 @@ describe("the van-role dropdown queries", () => {
   });
 
   it("the planner's driver list still resolves wherever the planner lives", () => {
-    /* /sales/runs became a redirect to /sales/schedule?view=runs (spec
+    /* /sales/runs became a redirect to /operations/schedule?view=runs (spec
        2026-09-29-orders-and-ops-consolidation section 4), so the fix MOVED rather than
        travelling with the old file name. The loop above checks commission and the
        redirect page; the moved query is here.

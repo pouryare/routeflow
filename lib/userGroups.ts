@@ -1,7 +1,7 @@
 import { isVanRole, ROLES, type Role } from "@/lib/roles";
 
 export function hasAllGroups(role: Role): boolean {
-  return role === "owner" || role === "rep_manager" || role === "platform_owner" || role === "shareholder";
+  return role === "owner" || role === "rep_manager" || role === "platform_owner" || role === "shareholder" || role === "accountant";
 }
 
 export function allowsMultipleGroups(role: Role): boolean {

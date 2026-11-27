@@ -53,7 +53,7 @@ export default function FacilityMarkers({ placedFacilities, navAppId }: {
                         <Icon name="navigation" size="sm" /> مسیریابی
                       </a>
                       <Link
-                        href={`/facilities?f=${f.id}`}
+                        href={`/operations/facilities?f=${f.id}`}
                         className="text-[length:var(--text-xs)] text-accent hover:underline"
                       >
                         <Icon name="edit" size="sm" /> ویرایش این مکان

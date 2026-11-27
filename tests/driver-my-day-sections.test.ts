@@ -6,7 +6,7 @@ import { ROLES, type Role } from "@/lib/roles";
  *
  *  The driver is either a delivery driver, a field rep, or somebody holding both hats.
  *  The page used to answer that with `isManager` — one question, one answer — so a
- *  dual-hat person saw deliveries on /driver and prospect visits on /leads, and had to
+ *  dual-hat person saw deliveries on /work/route and prospect visits on /crm/map-pins, and had to
  *  navigate between two pages for one working day.
  *
  *  The rule this file exists to hold: BOTH sections render for EVERY van role,
@@ -14,7 +14,7 @@ import { ROLES, type Role } from "@/lib/roles";
  *  delivery_driver". A section that DISAPPEARS is indistinguishable from a section that
  *  is EMPTY, and a driver must never conclude "I have no deliveries" when the
  *  deliveries section simply did not render. */
-describe("what a session sees on /driver", () => {
+describe("what a session sees on /work/route", () => {
   it("gives both sections to a delivery driver", () => {
     expect(driverDaySections("delivery_driver")).toEqual(["deliveries", "visits"]);
   });

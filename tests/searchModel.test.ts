@@ -13,8 +13,8 @@ describe("rankPages", () => {
   it("ranks a label that STARTS with the query above one that merely contains it", () => {
     const hrefs = rankPages(owner, "مسیر").map((h) => h.href);
     // «مسیریابی» starts with it; «برنامه‌ریز مسیر» only contains it.
-    expect(hrefs.indexOf("/sales/routing")).toBeGreaterThanOrEqual(0);
-    expect(hrefs.indexOf("/planner")).toBeGreaterThan(hrefs.indexOf("/sales/routing"));
+    expect(hrefs.indexOf("/operations/routing")).toBeGreaterThanOrEqual(0);
+    expect(hrefs.indexOf("/operations/route-planner")).toBeGreaterThan(hrefs.indexOf("/operations/routing"));
   });
 
   it("folds Arabic ي/ك into Persian ی/ک, so a keyboard layout cannot hide a page", () => {
@@ -23,7 +23,7 @@ describe("rankPages", () => {
 
   it("never offers a page the role cannot reach", () => {
     const hrefs = rankPages(appTabs({ role: "phone_sales" }), "کاربران").map((h) => h.href);
-    expect(hrefs).not.toContain("/sales/admin/users");
+    expect(hrefs).not.toContain("/people/users");
   });
 
   it("returns nothing for an empty or whitespace query", () => {

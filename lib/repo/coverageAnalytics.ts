@@ -1,6 +1,6 @@
 /** The field-and-coverage half of the old `/analytics` page.
  *
- *  `/analytics` and `/sales/dashboard` were two analytics pages, and the CRM one is the
+ *  `/analytics` and `/reports/sales` were two analytics pages, and the CRM one is the
  *  one people use — so the standalone page is gone and the panels only it had moved
  *  here. Its debt-ageing buckets and its top-ten-customers list did NOT come along: the
  *  dashboard already draws both (سن بدهی as a donut, مشتریان برتر as a bar chart), and

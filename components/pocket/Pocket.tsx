@@ -266,7 +266,7 @@ export default function Pocket({
             ثبت سفارش تازه
           </Link>
         )}
-        {canPlan && <Link className="btn ghost" href="/planner">
+        {canPlan && <Link className="btn ghost" href="/operations/route-planner">
           <Icon name="calendar-plus" size="md" />
           برنامه‌ریزی بازدید
         </Link>}

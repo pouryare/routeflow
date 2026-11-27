@@ -138,7 +138,7 @@ export async function readScopedLeadRuns(conn: Db, session: Session, fromIso?: s
 
 /** The run a driver should be looking at: today's, else the most recent not finished.
  *
- *  The fallback is the same reasoning as /driver: a driver opening this at 00:30 after a
+ *  The fallback is the same reasoning as /work/route: a driver opening this at 00:30 after a
  *  late round is finishing yesterday's work, not starting a day with no stops. */
 export async function readTodaysLeadRun(conn: Db, driverUserId: number, orgId: number, todayIso: string): Promise<LeadRun | null> {
   const runs = await readDriverLeadRuns(conn, driverUserId, orgId);

@@ -40,7 +40,7 @@ export interface LeadPin {
  *  rows with a null prototype, and React refuses those across the server→client boundary:
  *  "Only plain objects, and a few built-ins, can be passed to Client Components". The map
  *  page hands this array to a client component, so the raw rows threw on every load — a
- *  total outage of /map that no unit test could see, because the rows are perfectly valid
+ *  total outage of /crm/coverage-map that no unit test could see, because the rows are perfectly valid
  *  TypeScript. Caught only by tests/smoke/console.test.ts, which is exactly what it is for. */
 export async function readLeadPins(conn: Db, organizationId: number | null): Promise<LeadPin[]> {
   const org = orgClause("organization_id", organizationId);

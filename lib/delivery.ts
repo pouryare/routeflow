@@ -849,7 +849,7 @@ export async function recordDelivery(db: Db, stopId: number, input: DeliveryInpu
  *  and `started_at` by nothing either, so `capacityLearning`'s WHERE clause —
  *  `status = 'done' AND planned_duration_min IS NOT NULL AND actual_duration_min IS NOT NULL`
  *  — could never be satisfied. It has been returning zero rows on every refresh since it
- *  was written, which means `resolvedCapacityFactorsFor` (read by /sales/forecast and the
+ *  was written, which means `resolvedCapacityFactorsFor` (read by /reports/forecast and the
  *  weather system) has been reading FACTORY DEFAULTS forever. Its test passes because it
  *  inserts the value by hand.
  *

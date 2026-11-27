@@ -130,7 +130,7 @@ export default function CustomerDetailPanel({
       // way there. Without it, confirming the add means finding the planner by hand.
       toast("به برنامه امروز افزوده شد.", "success", {
         label: "نمایش برنامه",
-        onClick: () => router.push("/planner"),
+        onClick: () => router.push("/operations/route-planner"),
       });
     } catch {
       setPlanState("idle");
@@ -471,14 +471,14 @@ export default function CustomerDetailPanel({
       ) : null}
 
       <a
-        href={`/sales/payments?customer_id=${customer.id}`}
+        href={`/finance/payments?customer_id=${customer.id}`}
         className="mt-3 flex items-center justify-center gap-2 rounded-[var(--radius-md)] border border-border px-3 py-2 text-center text-[length:var(--text-sm)] text-text-muted transition-colors hover:border-accent hover:text-accent"
       >
         <Icon name="banknote" size="sm" />
         دریافت وجه
       </a>
       <a
-        href={`/sales/complaints?customer_id=${customer.id}`}
+        href={`/crm/complaints?customer_id=${customer.id}`}
         className="mt-1 block text-center text-[length:var(--text-xs)] text-text-faint hover:text-accent"
       >
         ثبت شکایت کیفی

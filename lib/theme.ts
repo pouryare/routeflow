@@ -10,7 +10,7 @@ import { playSound } from "./sound";
 export type Theme = "dark" | "light";
 
 export const THEME_KEY = "coverage-theme";
-/** The same stored preference, surfaced to /sales under its own attribute.
+/** The same stored preference, surfaced to /reports/sales-summary under its own attribute.
  *
  *  The map reads `data-theme`; the مریدین scope reads `data-skin`, because `.meridian`
  *  defaults to light and its dark block is selected by `:root[data-skin="dark"] .meridian`.

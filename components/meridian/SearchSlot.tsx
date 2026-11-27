@@ -11,14 +11,14 @@ const noSubscribe = () => () => {};
 /** The header's search button, and the owner of Ctrl-K / ⌘K.
  *
  *  Opens the one search overlay (spec D4). It lives in the shell header, so every shell
- *  page, /map included, gets the same search from the same key. Only Ctrl-K is bound: the
+ *  page, /crm/coverage-map included, gets the same search from the same key. Only Ctrl-K is bound: the
  *  map already uses "/" for its own box. Focus returns here on close, so a keyboard user
  *  is not dropped at the top of the document. */
 export default function SearchSlot({ tabs }: { tabs: AppTab[] }) {
   const btn = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   /* "1" only once hydrated, when the Ctrl-K listener exists. The smoke suite waits on it:
-     /map hydrates well after its load event, and a key pressed before then goes nowhere. */
+     /crm/coverage-map hydrates well after its load event, and a key pressed before then goes nowhere. */
   const ready = useSyncExternalStore(noSubscribe, () => "1", () => undefined);
 
   useEffect(() => {

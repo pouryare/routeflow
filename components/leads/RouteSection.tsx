@@ -12,7 +12,7 @@ import { routeLengthKm, formatDistanceKm } from "@/lib/geo";
 import { daysNeeded } from "@/lib/clusterDays";
 import { faJalaliDate } from "@/lib/jalali";
 import type { NavAppId } from "@/lib/navApps";
-import type { RoutableLocation, DayStop, LastAssigned } from "@/app/(shell)/leads/hooks/useLeads";
+import type { RoutableLocation, DayStop, LastAssigned } from "@/app/(shell)/crm/map-pins/hooks/useLeads";
 
 export interface DayGroup {
   title: string;

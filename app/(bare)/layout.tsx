@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { MyPositionProvider } from "@/components/MyPositionProvider";
 
 
-/** The bare group: /driver, /login, /offline, /start.
+/** The bare group: /work/route, /login, /offline, /start.
  *
  *  These wear the design system's PALETTE — the same cold tokens, type, radii and
  *  shadows as everywhere else, so they read as the same product — and nothing else. No
@@ -18,7 +18,7 @@ import { MyPositionProvider } from "@/components/MyPositionProvider";
  *
  *  MyPositionProvider is here for the same reason it is in the shell, and more strongly:
  *  (bare) is where the vehicle screens live, which is exactly where one shared
- *  geolocation watch matters. It was mounted only in the shell, so /driver -- a page in
+ *  geolocation watch matters. It was mounted only in the shell, so /work/route -- a page in
  *  THIS group -- had no position at all. useMyPosition() returned the context default, so
  *  nothing threw: VerifyVisits recorded every visit with pos = null and a next-stop
  *  banner showed no distance. A map with no blue dot, and every signal saying all was

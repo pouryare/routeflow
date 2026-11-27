@@ -829,7 +829,7 @@ export default function CoverageMap({
       /* "unknown" takes the themed neutral rather than the fixed one. It is 429 of the 439
          districts, so it is not really a status colour at all -- it is what the map looks
          like. visited/needs_coverage/not_allowed keep STATUS_COLOR untouched: those three
-         carry meaning shared with /report and /analytics. The legend follows the same rule. */
+         carry meaning shared with /reports/coverage and /analytics. The legend follows the same rule. */
       const fill =
         districtColorMode === "group"
           ? districtGroupColor(feature.properties.group_id ?? null, groupColors)

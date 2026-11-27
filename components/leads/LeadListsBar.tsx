@@ -94,7 +94,7 @@ export default function LeadListsBar({
   return (
     /* The title names the COMMIT, not just the storage. Since spec
        2026-09-29-one-lead-one-place, adding a pin to a list is what MAKES it a lead --
-       the fold promotes it to `customers` and it leaves /leads. So this box is not
+       the fold promotes it to `customers` and it leaves /crm/map-pins. So this box is not
        where pins are filed away; it is the decision.
        Copy only: the «تبدیل به مشتری» button keeps its place, because the page's
        structure is spec 1's business. */

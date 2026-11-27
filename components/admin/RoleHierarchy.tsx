@@ -47,6 +47,14 @@ export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: 
           <div className="px-2 py-2">
             <h3 className="break-words font-medium">{ROLE_LABEL[role]}</h3>
             <p className="text-xs text-text-muted">{faNum(members.length)} حساب · {summary}</p>
+            {companyWide && members.length > 0 && groups.length > 0 && <details className="mt-1 text-xs text-text-muted">
+              <summary className="min-h-11 cursor-pointer py-2">فهرست گروه‌ها ({faNum(groups.length)})</summary>
+              <ul className="flex flex-wrap gap-1">
+                {groups.map((group) => <li key={group.id} className="rounded border border-border px-1.5">
+                  {group.name}{group.active === 0 ? " · غیرفعال" : ""}
+                </li>)}
+              </ul>
+            </details>}
           </div>
           {members.length > 0 && <div className="border-t border-border px-2 pt-2">
             <ul className="space-y-2 text-sm">
@@ -55,26 +63,29 @@ export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: 
                   const group = groupsById.get(id);
                   return group ? [group] : [];
                 });
-                return <li key={user.id} className="flex min-w-0 items-center gap-2">
-                <div className="min-w-0 break-words">
-                  <Link className="flex min-h-11 items-center gap-2" href={`/sales/admin/users/${user.id}?back=${encodeURIComponent(returnQuery)}&source=chart`}>
-                    <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} />
-                    <span>{user.display_name}{user.active === 0 && <small className="block text-text-muted">حساب غیرفعال</small>}</span>
-                  </Link>
-                  {companyWide || memberships.length === 0 ? (
-                    <small className="block text-text-muted">{companyWide ? "همه گروه‌ها" : "بدون گروه"}</small>
-                  ) : (
-                    <ul className="mt-1 flex flex-wrap gap-1" aria-label={`گروه‌های ${user.display_name}`}>
-                      {memberships.map((group) => (
-                        <li key={group.id} className="rounded border border-border px-1.5 text-xs text-text-muted">
-                          {group.name}{memberships.length > 1 && group.id === user.group_id ? " · اصلی" : ""}
-                          {group.active === 0 ? " · غیرفعال" : ""}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </li>; })}
+                return (
+                  <li key={user.id} className="flex min-w-0 items-center gap-2">
+                  <div className="min-w-0 break-words">
+                    <Link className="flex min-h-11 items-center gap-2" href={`/people/users/${user.id}?back=${encodeURIComponent(returnQuery)}&source=chart`}>
+                      <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} />
+                      <span>{user.display_name}{user.active === 0 && <small className="block text-text-muted">حساب غیرفعال</small>}</span>
+                    </Link>
+                    {companyWide || memberships.length === 0 ? (
+                      <small className="block text-text-muted">{companyWide ? "همه گروه‌ها" : "بدون گروه"}</small>
+                    ) : (
+                      <ul className="mt-1 flex flex-wrap gap-1" aria-label={`گروه‌های ${user.display_name}`}>
+                        {memberships.map((group) => (
+                          <li key={group.id} className="rounded border border-border px-1.5 text-xs text-text-muted">
+                            {group.name}{memberships.length > 1 && group.id === user.group_id ? " · اصلی" : ""}
+                            {group.active === 0 ? " · غیرفعال" : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </li>
+                );
+              })}
             </ul>
             <Button variant="ghost" size="sm" className="touch mt-1 h-auto min-h-11 max-w-full whitespace-normal px-2 text-accent"
               aria-label={`نمایش حساب‌های ${ROLE_LABEL[role]}`} onPress={() => onFilter(role)}>

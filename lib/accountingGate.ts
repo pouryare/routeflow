@@ -30,8 +30,8 @@ export async function requireAccounting(route: string): Promise<number> {
   if (!session) redirect("/login");
   // A van role has no organisation-wide books to read; send them to their own day, same
   // as every other page that aggregates rather than lists.
-  if (isVanRole(session.role)) redirect("/driver");
-  if (!canReadAccounting(session.role, route)) redirect("/sales");
+  if (isVanRole(session.role)) redirect("/work/route");
+  if (!canReadAccounting(session.role, route)) redirect("/reports/sales-summary");
   return session.organizationId;
 }
 

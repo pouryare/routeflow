@@ -87,7 +87,7 @@ describe("where each destination lives", () => {
   const hrefsIn = (g: AppGroupId) => owner.filter((t) => t.group === g).map((t) => t.href).sort();
 
   it("customers: the CRM, the map, map pins, complaints, the photo gallery and data quality", () => {
-    expect(hrefsIn("customers")).toEqual(["/crm", "/gallery", "/leads", "/map", "/sales/admin/rating-tags", "/sales/complaints", "/sales/data-quality"]);
+    expect(hrefsIn("customers")).toEqual(["/crm", "/crm/gallery", "/crm/map-pins", "/crm/coverage-map", "/crm/rating-tags", "/crm/complaints", "/crm/data-quality"].sort());
   });
   it("the CRM is every role's but the driver's", () => {
     for (const role of ["owner", "group_manager", "rep_manager", "phone_sales"] as const) {
@@ -120,45 +120,45 @@ describe("where each destination lives", () => {
     /* The other half of the invariant above, stated so the reduction is a decision
        rather than an accident: whatever the counts, a group a role can reach exactly
        one destination in must render as a link. */
-    const m = pillModel(appTabs({ role: "rep_manager" }), APP_GROUPS, "/sales/academy");
-    expect(m.groups.find((g) => g.id === "learning")).toMatchObject({ solo: true, href: "/sales/academy" });
+    const m = pillModel(appTabs({ role: "rep_manager" }), APP_GROUPS, "/learning/academy");
+    expect(m.groups.find((g) => g.id === "learning")).toMatchObject({ solo: true, href: "/learning/academy" });
   });
 
   it("money tabs belong to receipts and payments", () => {
-    expect(groupOf("/sales/payments")).toBe("finance");
-    expect(groupOf("/sales/cheques")).toBe("finance");
-    expect(groupOf("/sales/commission")).toBe("finance");
+    expect(groupOf("/finance/payments")).toBe("finance");
+    expect(groupOf("/finance/cheques")).toBe("finance");
+    expect(groupOf("/finance/commission")).toBe("finance");
   });
 
   it("delivery and stock share one operations group", () => {
-    expect(hrefsIn("ops")).toEqual(["/facilities", "/planner", "/sales/batches", "/sales/hours", "/sales/routing", "/sales/schedule", "/sales/stock"].sort());
+    expect(hrefsIn("ops")).toEqual(["/operations/facilities", "/operations/route-planner", "/operations/batches", "/operations/hours", "/operations/routing", "/operations/schedule", "/operations/stock"].sort());
   });
 
   it("every read-only overview is a report, the forecast included", () => {
-    expect(hrefsIn("reports")).toEqual(["/report", "/sales", "/sales/dashboard", "/sales/forecast", "/sales/lead-sources", "/sales/reasons"].sort());
+    expect(hrefsIn("reports")).toEqual(["/reports/coverage", "/reports/sales-summary", "/reports/sales", "/reports/forecast", "/reports/lead-sources", "/reports/reasons"].sort());
   });
 
   it("splits the former team navigation by task", () => {
-    expect(groupOf("/sales/tasks")).toBe("day");
+    expect(groupOf("/work/tasks")).toBe("day");
     expect(groupOf("/sales/reps")).toBe("sales");
-    expect(groupOf("/sales/academy")).toBe("learning");
+    expect(groupOf("/learning/academy")).toBe("learning");
   });
 
   it("employee administration has its own group", () => {
-    expect(hrefsIn("people")).toEqual(["/sales/admin/groups", "/sales/admin/users"]);
-    expect(hrefsIn("org")).toEqual(["/sales/admin/companies", "/sales/admin/data", "/sales/admin/holidays", "/sales/admin/logins", "/sales/admin/rules", "/sales/admin/status", "/sales/admin/storage"]);
+    expect(hrefsIn("people")).toEqual(["/people/groups", "/people/users"]);
+    expect(hrefsIn("org")).toEqual(["/admin/companies", "/admin/data", "/admin/holidays", "/admin/logins", "/admin/rules", "/admin/status", "/admin/storage"]);
   });
 
   it("names say what is on the page: my tasks, the sales summary, production batches", () => {
     const label = (h: string) => owner.find((t) => t.href === h)?.label;
-    expect(label("/sales/pocket")).toBe("کارهای من");
-    expect(label("/sales")).toBe("خلاصهٔ فروش");
-    expect(label("/sales/batches")).toBe("سری‌های ساخت");
+    expect(label("/work/pocket")).toBe("کارهای من");
+    expect(label("/reports/sales-summary")).toBe("خلاصهٔ فروش");
+    expect(label("/operations/batches")).toBe("سری‌های ساخت");
   });
 
   it("the visit planner sits beside the visit schedule", () => {
-    expect(groupOf("/planner")).toBe("ops");
-    expect(groupOf("/sales/schedule")).toBe("ops");
+    expect(groupOf("/operations/route-planner")).toBe("ops");
+    expect(groupOf("/operations/schedule")).toBe("ops");
   });
 
   it("no two tabs open with «مسیر», the word four of them used to share", () => {
@@ -171,27 +171,27 @@ describe("where each destination lives", () => {
  *  is a click that goes nowhere new. The pill turns those into plain links, and these
  *  tests pin that every role's menu stays small and mostly real menus. */
 describe("each role's menu", () => {
-  const menu = (role: Role) => pillModel(appTabs({ role }), APP_GROUPS, "/sales/today");
+  const menu = (role: Role) => pillModel(appTabs({ role }), APP_GROUPS, "/work/today");
 
   it("a salesperson gets no organisation settings and no team tools beyond academy", () => {
     const m = menu("phone_sales");
     const ids = m.groups.map((g) => g.id);
     expect(ids).not.toContain("org");
     const offered = Object.values(m.tabsByGroup).flat().map((t) => t.href);
-    expect(offered).not.toContain("/sales/tasks");
+    expect(offered).not.toContain("/work/tasks");
     expect(offered).not.toContain("/sales/reps");
-    expect(offered).toContain("/sales/academy");
+    expect(offered).toContain("/learning/academy");
   });
 
   it("the salesperson gets a direct academy link", () => {
     const m = menu("phone_sales");
     const solo = m.groups.filter((g) => g.solo).map((g) => g.href).sort();
-    expect(solo).toContain("/sales/academy");
+    expect(solo).toContain("/learning/academy");
   });
 
   it("a rep manager gets the task board and reps in their respective groups", () => {
     const { tabsByGroup } = menu("rep_manager");
-    expect(tabsByGroup.day.map((t) => t.href)).toContain("/sales/tasks");
+    expect(tabsByGroup.day.map((t) => t.href)).toContain("/work/tasks");
     expect(tabsByGroup.sales.map((t) => t.href)).toContain("/sales/reps");
   });
 
@@ -208,20 +208,20 @@ describe("a driver's menu", () => {
   const driver = appTabs({ role: "delivery_driver" });
 
   it("is their whole day and the door library, and nothing else", () => {
-    // /leads is the office's pin pool now. The stops a driver drives are the second
-    // section of /driver, so a dual-hat person sees both jobs on one page.
-    expect(driver.map((t) => t.href)).toEqual(["/driver", "/sales/door-sale", "/sales/catalogue", "/my-expenses", "/sales/academy"]);
+    // /crm/map-pins is the office's pin pool now. The stops a driver drives are the second
+    // section of /work/route, so a dual-hat person sees both jobs on one page.
+    expect(driver.map((t) => t.href)).toEqual(["/work/route", "/sales/door-sale", "/sales/catalogue", "/finance/my-expenses", "/learning/academy"]);
   });
 
   it("keeps the customer and coverage surface off the vehicle", () => {
-    const off = ["/crm", "/map", "/gallery", "/sales/orders", "/sales/commission", "/report"];
+    const off = ["/crm", "/crm/coverage-map", "/crm/gallery", "/sales/orders", "/finance/commission", "/reports/coverage"];
     for (const href of off) expect(driver.some((t) => t.href === href), href).toBe(false);
   });
 
   it("uses work groups while retaining all five driver destinations", () => {
-    const m = pillModel(driver, APP_GROUPS, "/driver");
+    const m = pillModel(driver, APP_GROUPS, "/work/route");
     expect(m.groups.map((g) => g.id)).toEqual(["day", "sales", "finance", "learning"]);
-    expect(m.tabsByGroup.day.map((t) => t.href)).toEqual(["/driver"]);
+    expect(m.tabsByGroup.day.map((t) => t.href)).toEqual(["/work/route"]);
     expect(m.tabsByGroup.sales.map((t) => t.href)).toEqual(["/sales/door-sale", "/sales/catalogue"]);
   });
 });
@@ -230,9 +230,9 @@ describe("the surfaces that join the shell", () => {
   const tabs = appTabs({ role: "owner" });
 
   it("activeGroup resolves the spatial and report paths", () => {
-    expect(activeGroup("/planner", tabs)).toBe("ops");
-    expect(activeGroup("/map", tabs)).toBe("customers");
-    expect(activeGroup("/report", tabs)).toBe("reports");
+    expect(activeGroup("/operations/route-planner", tabs)).toBe("ops");
+    expect(activeGroup("/crm/coverage-map", tabs)).toBe("customers");
+    expect(activeGroup("/reports/coverage", tabs)).toBe("reports");
     expect(activeGroup("/sales/orders/12", tabs)).toBe("sales");
   });
 
@@ -249,11 +249,11 @@ describe("the surfaces that join the shell", () => {
     }
   });
 
-  it("ready mirrors proxy.ts: a salesperson gets neither /report nor /planner", () => {
+  it("ready mirrors proxy.ts: a salesperson gets neither /reports/coverage nor /operations/route-planner", () => {
     const sp = appTabs({ role: "phone_sales" });
-    expect(sp.find((t) => t.href === "/report")?.ready).toBe(false);
-    expect(sp.find((t) => t.href === "/planner")?.ready).toBe(false);
-    expect(sp.find((t) => t.href === "/map")?.ready).toBe(true);
+    expect(sp.find((t) => t.href === "/reports/coverage")?.ready).toBe(false);
+    expect(sp.find((t) => t.href === "/operations/route-planner")?.ready).toBe(false);
+    expect(sp.find((t) => t.href === "/crm/coverage-map")?.ready).toBe(true);
   });
 
   it("nothing points at the retired /analytics", () => {

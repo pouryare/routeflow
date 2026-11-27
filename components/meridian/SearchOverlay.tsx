@@ -149,7 +149,7 @@ function Panel({ onClose, tabs }: { onClose: () => void; tabs: AppTab[] }) {
       body: JSON.stringify({ user_id: Number(hit.id.split(":")[1]) }),
     }).then((r) => {
       if (!r.ok) return;
-      router.push("/sales");
+      router.push("/reports/sales-summary");
       router.refresh();
     });
   };
@@ -169,9 +169,9 @@ function Panel({ onClose, tabs }: { onClose: () => void; tabs: AppTab[] }) {
     }
     try { localStorage.setItem(RECENT_KEY, JSON.stringify(pushRecent(recent, hit))); } catch { /* per-viewer nicety only */ }
     onClose();
-    /* Already on the map: hand the customer to it. A push to /map?c= from /map changes
+    /* Already on the map: hand the customer to it. A push to /crm/coverage-map?c= from /crm/coverage-map changes
        the address bar and nothing else, because the map reads ?c= once, at mount. */
-    if (hit.kind === "customer" && pathname === "/map") {
+    if (hit.kind === "customer" && pathname === "/crm/coverage-map") {
       window.dispatchEvent(new CustomEvent(MAP_FOCUS_EVENT, { detail: Number(hit.id.split(":")[1]) }));
       return;
     }

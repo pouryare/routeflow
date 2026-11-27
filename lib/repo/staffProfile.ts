@@ -122,3 +122,33 @@ export async function staffOrdersForDay(organizationId: number, userId: number, 
       ORDER BY id DESC LIMIT 100`,
   ).all(organizationId, userId, day, new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10));
 }
+
+export const STAFF_ACTIVITY_KINDS = ["order", "delivery", "visit", "receipt"] as const;
+export type StaffActivityKind = typeof STAFF_ACTIVITY_KINDS[number];
+
+export async function staffActivityTimeline(organizationId: number, userId: number, period: StaffPeriod, kind?: StaffActivityKind) {
+  return getDb().prepare(
+    `WITH timeline AS (
+       SELECT 'order' AS kind, id, created_at AS at, order_no AS reference, NULL::bigint AS order_id, NULL::bigint AS amount
+         FROM orders WHERE organization_id = ? AND created_by = ? AND order_date >= ? AND order_date < ?
+       UNION ALL
+       SELECT 'delivery', s.id, COALESCE(s.delivered_at, r.run_date), s.status, s.order_id, NULL::bigint
+         FROM delivery_stops s JOIN delivery_runs r ON r.id = s.run_id
+         WHERE r.organization_id = ? AND COALESCE(s.delivered_by, r.driver_user_id) = ?
+           AND r.run_date >= ? AND r.run_date < ? AND s.status IN ('delivered', 'refused')
+       UNION ALL
+       SELECT 'visit', id, created_at, outcome_code, NULL::bigint, NULL::bigint
+         FROM lead_visit_activities WHERE organization_id = ? AND user_id = ? AND created_at >= ? AND created_at < ?
+       UNION ALL
+       SELECT 'receipt', id, received_at, receipt_photo_stem, NULL::bigint, amount_toman
+         FROM payments WHERE organization_id = ? AND received_by = ? AND received_at >= ? AND received_at < ?
+           AND voided_at IS NULL AND method NOT IN ('CREDIT_NOTE','LEFTOVER')
+     )
+     SELECT * FROM timeline WHERE (?::text IS NULL OR kind = ?) ORDER BY at DESC, id DESC LIMIT 100`
+  ).all(
+    organizationId, userId, period.from, period.until,
+    organizationId, userId, period.from, period.until,
+    organizationId, userId, period.from, period.until,
+    organizationId, userId, period.from, period.until, kind ?? null, kind ?? null,
+  ) as Promise<{ kind: StaffActivityKind; id: number; at: string; reference: string | null; order_id: number | null; amount: number | null }[]>;
+}

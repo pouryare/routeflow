@@ -25,7 +25,7 @@ export type PillModel = {
  *
  *  A group appears only if the role can reach something inside it, and its chip links to
  *  the first thing it can reach — so a chip is never a dead end. Longest-prefix match
- *  throughout: /sales/orders/12 belongs to سفارش‌ها, and /sales is a prefix of everything
+ *  throughout: /sales/orders/12 belongs to سفارش‌ها, and /reports/sales-summary is a prefix of everything
  *  so it only wins when nothing longer does.
  */
 export function pillModel(

@@ -13,7 +13,7 @@ function FollowPin({ picked }: { picked?: [number, number] | null }) {
   return null;
 }
 
-/** Saved pin on the same theme-aware basemap as /map. Read-only preview by default;
+/** Saved pin on the same theme-aware basemap as /crm/coverage-map. Read-only preview by default;
  *  `interactive` with `onPick` lets the editor drop the pin with a tap. */
 export default function CustomerLocationMap({ lat, lng, name, interactive = false, picked, onPick }: {
   lat: number; lng: number; name: string; interactive?: boolean;

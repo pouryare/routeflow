@@ -132,7 +132,7 @@ describe("the built demo is internally consistent", () => {
     ).toBe(0);
   });
 
-  it("materialised forecasts, so /sales/forecast is not empty", async () => {
+  it("materialised forecasts, so /reports/forecast is not empty", async () => {
     /* `refreshAll` does NOT touch forecasts — `refreshPredictions` is a separate entry point.
        Calling only one leaves this at zero with every underlying number present. */
     expect(await n(`SELECT COUNT(*) c FROM forecast_models`)).toBeGreaterThan(0);

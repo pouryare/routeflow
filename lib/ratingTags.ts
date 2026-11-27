@@ -1,5 +1,5 @@
 /** Rating tags: short reasons a driver taps after the stars of a lead visit («صاحب مغازه خوش‌برخورد»,
- *  «دسترسی سخت»). The company owner edits both lists (/sales/admin/rating-tags); good stars offer the good
+ *  «دسترسی سخت»). The company owner edits both lists (/crm/rating-tags); good stars offer the good
  *  tags, low stars the low ones, a middle score both. Pure, so it is tested without a browser. */
 
 export interface RatingTags {

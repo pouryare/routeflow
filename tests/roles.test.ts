@@ -67,12 +67,12 @@ describe("the bootstrap script", () => {
 describe("homePathFor", () => {
   test("sends a van role to their own app and everyone else to the day's briefing", () => {
     // platform_owner used to be sent to /platform, a page that was never built — every
-    // vendor login landed on a 404. /sales/today already scopes itself to "all" for them.
-    expect(homePathFor("field_rep")).toBe("/driver");
-    expect(homePathFor("delivery_driver")).toBe("/driver");
-    expect(homePathFor("shareholder")).toBe("/my-share");
+    // vendor login landed on a 404. /work/today already scopes itself to "all" for them.
+    expect(homePathFor("field_rep")).toBe("/work/route");
+    expect(homePathFor("delivery_driver")).toBe("/work/route");
+    expect(homePathFor("shareholder")).toBe("/reports/board");
     for (const role of ROLES.filter((r) => !isVanRole(r) && r !== "shareholder" && r !== "accountant")) {
-      expect(homePathFor(role), role).toBe("/sales/today");
+      expect(homePathFor(role), role).toBe("/work/today");
     }
   });
 });

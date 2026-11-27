@@ -33,7 +33,7 @@ interface MyPositionValue {
  *  `useContext` on an unprovided context does not throw — it returns this. So a default
  *  of `{ position: null, status: "idle" }` is indistinguishable from a real context that
  *  has not found a fix yet, and the two produce opposite conclusions: "there is no
- *  position" versus "nobody is watching". /driver is how this was found: it lives in
+ *  position" versus "nobody is watching". /work/route is how this was found: it lives in
  *  app/(bare), which mounted no provider, so VerifyVisits recorded every visit with
  *  pos = null and rendered perfectly while lying.
  *

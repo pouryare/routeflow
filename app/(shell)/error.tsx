@@ -31,7 +31,7 @@ export default function ShellError({
             <Icon name="refresh" size="md" />
             تلاش دوباره
           </button>
-          <Link className="btn ghost" href="/sales">
+          <Link className="btn ghost" href="/reports/sales-summary">
             <Icon name="chart" size="md" />
             رفتن به خلاصهٔ فروش
           </Link>

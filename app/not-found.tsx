@@ -16,11 +16,11 @@ export default function NotFound() {
         hint="ممکن است صفحه جابه‌جا شده باشد یا نشانی اشتباه تایپ شده باشد. از فهرست بالای برنامه یا جستجو (Ctrl K) صفحهٔ مورد نظر را پیدا کنید."
         actions={
           <>
-            <Link className="btn solid" href="/sales">
+            <Link className="btn solid" href="/reports/sales-summary">
               <Icon name="chart" size="md" />
               رفتن به خلاصهٔ فروش
             </Link>
-            <Link className="btn ghost" href="/map">
+            <Link className="btn ghost" href="/crm/coverage-map">
               <Icon name="map" size="md" />
               رفتن به نقشهٔ پوشش
             </Link>
