@@ -26,7 +26,8 @@ describe("pillModel", () => {
   /* A chip whose menu holds one item is a click that only shows you where you were going
      anyway. Such a group becomes a plain link, labelled with the tab it goes to. */
   it("a group with one reachable tab is a solo link carrying that tab's label", () => {
-    const m = pillModel(appTabs({ role: "phone_sales" }), APP_GROUPS, "/reports/sales-summary");
+    const onlyStock = appTabs({ role: "phone_sales" }).filter((tab) => tab.href === "/operations/stock");
+    const m = pillModel(onlyStock, APP_GROUPS, "/operations/stock");
     const stock = m.groups.find((g) => g.href === "/operations/stock");
     expect(stock?.solo).toBe(true);
     expect(stock?.label).toBe("انبار و خرید");

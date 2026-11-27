@@ -4,6 +4,17 @@
 import { getDb, type Role, type UserRow } from "@/lib/db";
 import { setRoles } from "@/lib/repo/userRoles";
 
+/** Group role and status changes under the same tenant lock as last-owner checks. */
+export async function adminUserTransaction<T>(organizationId: number, lockOwners: boolean, run: () => Promise<T>): Promise<T> {
+  const db = getDb();
+  return db.tx(async () => {
+    if (lockOwners) {
+      await db.prepare("SELECT pg_advisory_xact_lock(hashtext('admin_users_owner'), hashtext(?))").get(String(organizationId));
+    }
+    return run();
+  });
+}
+
 export async function listUsers(organizationId: number): Promise<(Record<string, unknown> & { id: number; role: Role; held_roles: Role[] })[]> {
   // Never password_hash: a scrypt digest is no password, but there is no reason for it to
   // cross the wire. telegram_chat_id is a live delivery address, hence the company filter.

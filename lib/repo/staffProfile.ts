@@ -23,6 +23,8 @@ export interface Daily {
   visits: number;
   received: number;
   netSales: number;
+  visitSales: number;
+  followUps: number;
 }
 
 export async function activityFor(organizationId: number, userId: number, period: StaffPeriod) {
@@ -32,33 +34,38 @@ export async function activityFor(organizationId: number, userId: number, period
          COUNT(*) FILTER (WHERE o.order_type = 'SALE' AND o.status <> 'CANCELLED') AS orders,
          COUNT(*) FILTER (WHERE o.order_type = 'SALE' AND o.status IN ('DELIVERED','CLOSED')) AS completed,
          COUNT(*) FILTER (WHERE o.status = 'RETURNED' OR (o.order_type = 'RETURN' AND o.status <> 'CANCELLED')) AS returns,
-         0 AS delivered, 0 AS refused, 0 AS visits, 0 AS received
+         0 AS delivered, 0 AS refused, 0 AS visits, 0 AS received, 0 AS follow_ups
        FROM orders o WHERE o.organization_id = ? AND o.created_by = ? AND o.order_date >= ? AND o.order_date < ? GROUP BY 1
        UNION ALL
        SELECT r.run_date, 0, 0, 0,
          COUNT(*) FILTER (WHERE s.status = 'delivered'),
-         COUNT(*) FILTER (WHERE s.status = 'refused'), 0, 0
+         COUNT(*) FILTER (WHERE s.status = 'refused'), 0, 0, 0
        FROM delivery_stops s JOIN delivery_runs r ON r.id = s.run_id
        WHERE r.organization_id = ? AND COALESCE(s.delivered_by, r.driver_user_id) = ? AND r.run_date >= ? AND r.run_date < ? GROUP BY 1
        UNION ALL
-       SELECT LEFT(created_at, 10), 0, 0, 0, 0, 0, COUNT(*), 0
+       SELECT LEFT(created_at, 10), 0, 0, 0, 0, 0, COUNT(*), 0, 0
        FROM lead_visit_activities WHERE organization_id = ? AND user_id = ? AND created_at >= ? AND created_at < ? GROUP BY 1
        UNION ALL
-       SELECT LEFT(received_at, 10), 0, 0, 0, 0, 0, 0, SUM(amount_toman)
+       SELECT LEFT(received_at, 10), 0, 0, 0, 0, 0, 0, SUM(amount_toman), 0
        FROM payments WHERE organization_id = ? AND received_by = ? AND voided_at IS NULL
          AND method NOT IN ('CREDIT_NOTE', 'LEFTOVER') AND received_at >= ? AND received_at < ? GROUP BY 1
+       UNION ALL
+       SELECT LEFT(occurred_at, 10), 0, 0, 0, 0, 0, 0, 0, COUNT(*)
+         FROM activities WHERE organization_id = ? AND user_id = ? AND completed_task_id IS NOT NULL
+          AND occurred_at >= ? AND occurred_at < ? GROUP BY 1
      )
      SELECT day, SUM(orders) AS orders, SUM(completed) AS completed, SUM(returns) AS returns,
-       SUM(delivered) AS delivered, SUM(refused) AS refused, SUM(visits) AS visits, SUM(received) AS received
+       SUM(delivered) AS delivered, SUM(refused) AS refused, SUM(visits) AS visits, SUM(received) AS received, SUM(follow_ups) AS follow_ups
      FROM activity GROUP BY day ORDER BY day`
   ).all(
     organizationId, userId, period.from, period.until,
     organizationId, userId, period.from, period.until,
     organizationId, userId, period.from, period.until,
     organizationId, userId, period.from, period.until,
+    organizationId, userId, period.from, period.until,
   );
   const netSales = await getDb().prepare(
-    `SELECT o.id, o.order_type, LEFT(o.order_date, 10) AS day, o.discount_toman, o.total_toman,
+    `SELECT o.id, o.order_type, o.channel, LEFT(o.order_date, 10) AS day, o.discount_toman, o.total_toman,
             l.id AS line_id, l.packs_ordered, l.packs_delivered, l.unit_price_toman, l.unit_cost_toman, l.qty_per_pack, l.kg_per_base_unit
        FROM orders o LEFT JOIN order_lines l ON l.order_id = o.id AND o.total_toman IS NULL
       WHERE o.organization_id = ? AND o.created_by = ? AND o.order_date >= ? AND o.order_date < ?
@@ -66,7 +73,7 @@ export async function activityFor(organizationId: number, userId: number, period
              (o.order_type = 'RETURN' AND o.status <> 'CANCELLED'))
       ORDER BY o.id, l.id`,
   ).all(organizationId, userId, period.from, period.until) as unknown as (LineSnapshot & {
-    id: number; line_id: number | null; day: string; order_type: string; discount_toman: number; total_toman: number | null;
+    id: number; line_id: number | null; day: string; order_type: string; channel: string | null; discount_toman: number; total_toman: number | null;
   })[];
   const byOrder = new Map<number, typeof netSales>();
   for (const line of netSales) {
@@ -74,16 +81,21 @@ export async function activityFor(organizationId: number, userId: number, period
     order.push(line);
     byOrder.set(line.id, order);
   }
-  const byDay = new Map<string, number>();
+  const byDay = new Map<string, { net: number; visit: number }>();
   for (const order of byOrder.values()) {
     const first = order[0];
     const amount = Number(first.total_toman ?? orderFiguresOf(order.filter((line) => line.line_id !== null), Number(first.discount_toman)).total_toman);
-    byDay.set(first.day, (byDay.get(first.day) ?? 0) + (first.order_type === "RETURN" ? -Math.abs(amount) : amount));
+    const total = byDay.get(first.day) ?? { net: 0, visit: 0 };
+    const signed = first.order_type === "RETURN" ? -Math.abs(amount) : amount;
+    total.net += signed;
+    if (first.channel === "visit") total.visit += signed;
+    byDay.set(first.day, total);
   }
   return report.map((row) => ({
     day: String(row.day), orders: Number(row.orders), completed: Number(row.completed),
     returns: Number(row.returns), delivered: Number(row.delivered), refused: Number(row.refused),
-    visits: Number(row.visits), received: Number(row.received), netSales: byDay.get(String(row.day)) ?? 0,
+    visits: Number(row.visits), received: Number(row.received), netSales: byDay.get(String(row.day))?.net ?? 0,
+    visitSales: byDay.get(String(row.day))?.visit ?? 0, followUps: Number(row.follow_ups),
   })) satisfies Daily[];
 }
 
@@ -123,7 +135,7 @@ export async function staffOrdersForDay(organizationId: number, userId: number, 
   ).all(organizationId, userId, day, new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10));
 }
 
-export const STAFF_ACTIVITY_KINDS = ["order", "delivery", "visit", "receipt"] as const;
+export const STAFF_ACTIVITY_KINDS = ["order", "delivery", "visit", "follow-up", "receipt"] as const;
 export type StaffActivityKind = typeof STAFF_ACTIVITY_KINDS[number];
 
 export async function staffActivityTimeline(organizationId: number, userId: number, period: StaffPeriod, kind?: StaffActivityKind) {
@@ -143,9 +155,14 @@ export async function staffActivityTimeline(organizationId: number, userId: numb
        SELECT 'receipt', id, received_at, receipt_photo_stem, NULL::bigint, amount_toman
          FROM payments WHERE organization_id = ? AND received_by = ? AND received_at >= ? AND received_at < ?
            AND voided_at IS NULL AND method NOT IN ('CREDIT_NOTE','LEFTOVER')
+       UNION ALL
+       SELECT 'follow-up', id, occurred_at, NULL, customer_id, NULL::bigint
+         FROM activities WHERE organization_id = ? AND user_id = ? AND completed_task_id IS NOT NULL
+           AND occurred_at >= ? AND occurred_at < ?
      )
      SELECT * FROM timeline WHERE (?::text IS NULL OR kind = ?) ORDER BY at DESC, id DESC LIMIT 100`
   ).all(
+    organizationId, userId, period.from, period.until,
     organizationId, userId, period.from, period.until,
     organizationId, userId, period.from, period.until,
     organizationId, userId, period.from, period.until,

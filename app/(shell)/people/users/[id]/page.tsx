@@ -29,6 +29,8 @@ function monthPeriod(offset: number, throughDay?: number) {
 
 const METRICS = {
   netSales: "فروش خالص تحویل‌شده",
+  visitSales: "فروش از کانال بازدید",
+  followUps: "پیگیری‌های انجام‌شده",
   orders: "سفارش‌های ثبت‌شده", completed: "سفارش‌های تکمیل‌شده", returns: "سفارش‌های برگشتی",
   delivered: "تحویل موفق", refused: "تحویل ناموفق", visits: "بازدید میدانی", received: "وصولی ثبت‌شده از مشتری",
 } as const;
@@ -92,27 +94,22 @@ export default async function StaffProfile({ params, searchParams }: {
   const accessColumns = ["role", "roles", "role_ends", "group_id", "group_ids", "additional_group_ids", "active"];
   const accessOnly = search.history === "access";
   if (!accessOnly) profileQuery.set("history", "access");
-  const audit = accessOnly ? history.filter((entry) => {
-    try { return Object.keys(JSON.parse(entry.changes_json)).some((key) => accessColumns.includes(key)); }
-    catch { return false; }
-  }) : history;
+  const audit = accessOnly ? history.filter((entry) => isAccessChange(entry.changes_json, accessColumns)) : history;
 
   const cashHandovers = await staffCashHandovers(session.organizationId, id, period);
   const roleMetrics: Partial<Record<Role, (keyof typeof METRICS)[]>> = {
     delivery_driver: ["delivered", "refused", "received"],
-    field_rep: ["visits", "orders", "completed", "returns", "received", "netSales"],
+    field_rep: ["visits", "followUps", "orders", "completed", "returns", "received", "netSales", "visitSales"],
     phone_sales: ["orders", "completed", "returns", "received", "netSales"],
   };
   const metrics = Object.entries(METRICS).filter(([key]) =>
     !selectedRole || !roleMetrics[selectedRole] || roleMetrics[selectedRole].includes(key as keyof typeof METRICS));
-  const activityKind = STAFF_ACTIVITY_KINDS.find((kind) => kind === search.activity);
-  const timeline = await staffActivityTimeline(session.organizationId, id, period, activityKind);
-  const activityNames = { order: "سفارش", delivery: "تحویل", visit: "بازدید", receipt: "دریافت" };
+  const storedKind = STAFF_ACTIVITY_KINDS.find((kind) => kind === search.activity);
+  const activityKind = search.activity === "commission" || search.activity === "access" ? search.activity : storedKind;
+  const timeline = !activityKind || storedKind ? await staffActivityTimeline(session.organizationId, id, period, storedKind) : [];
+  const changes = history.filter((entry) => isAccessChange(entry.changes_json, accessColumns));
   const day = typeof search.day === "string" && activity.some((row) => row.day === search.day) ? search.day : null;
   const orders = day ? await staffOrdersForDay(session.organizationId, id, day) : [];
-  const total = (rows: Daily[], metric: keyof typeof METRICS) => rows.reduce((sum, row) => sum + row[metric], 0);
-  const volume = (row: Daily) => row.orders + row.delivered + row.refused + row.visits;
-  const peak = Math.max(1, ...activity.map(volume));
   return (
     <div className="grid gap-4" dir="rtl">
       <header className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface p-4">
@@ -155,122 +152,9 @@ export default async function StaffProfile({ params, searchParams }: {
         </ul>}
       </section>
 
-      <section className="rounded-lg border border-border bg-surface p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="sechead__title">عملکرد و فعالیت</h2>
-          <Link className="flex min-h-11 items-center text-accent" href={`?${monthQuery}`}>{offset ? "ماه جاری" : "ماه گذشته"}</Link>
-        </div>
-        <p className="text-sm text-text-muted">{faJalaliDate(period.from)} تا {faJalaliDate(period.to)}</p>
-        {roles.length > 1 && <nav aria-label="شاخص‌های نقش" className="flex flex-wrap gap-2">
-          {[null, ...roles].map((role) => {
-            const query = new URLSearchParams(monthQuery);
-            if (offset) query.set("month", "previous");
-            else query.delete("month");
-            if (role) query.set("role", role);
-            else query.delete("role");
-            return <Link key={role ?? "all"} href={`?${query}`} aria-current={(selectedRole ?? null) === role ? "true" : undefined}
-              className="flex min-h-11 items-center rounded border border-border px-2 text-sm aria-current:bg-accent aria-current:text-accent-foreground">
-              {role ? roleLabel(role) : "همهٔ شاخص‌ها"}
-            </Link>;
-          })}
-        </nav>}
-        <dl className="my-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {metrics.map(([key, label]) => {
-            const metric = key as keyof typeof METRICS;
-            const format = metric === "received" || metric === "netSales" ? faToman : faNum;
-            return <div key={key} className="rounded border border-border p-2">
-              <dt className="text-sm text-text-muted">{label}</dt>
-              <dd className="font-semibold">{format(total(activity, metric))}</dd>
-              <dd className="text-xs text-text-muted">دورهٔ قبل {format(total(previous, metric))}</dd>
-            </div>;
-          })}
-        </dl>
-        <h3 className="font-medium">تعداد فعالیت‌های ثبت‌شده در هر روز</h3>
-        {activity.length ? <ul className="my-2 space-y-1">
-          {activity.map((row) => <li key={row.day}>
-            <details>
-              <summary className="min-h-11 cursor-pointer py-2 text-sm">
-                {faJalaliDate(row.day)} · {faNum(volume(row))}
-                <span aria-hidden="true" className="mt-1 block h-1 rounded bg-accent" style={{ width: `${volume(row) * 100 / peak}%` }} />
-              </summary>
-              <p className="pb-2 text-xs text-text-muted">{metrics.map(([key, label]) =>
-                `${label} ${key === "received" || key === "netSales" ? faToman(row[key]) : faNum(row[key as Exclude<keyof Daily, "day">])}`).join(" · ")}</p>
-              {!!row.orders && <Link className="flex min-h-11 items-center text-accent" href={`?${new URLSearchParams({ ...Object.fromEntries(profileQuery), day: row.day })}#day-orders`}>سفارش‌های این روز</Link>}
-            </details>
-          </li>)}
-        </ul> : <p className="py-2 text-sm text-text-muted">فعالیتی در این دوره ثبت نشده است.</p>}
-        {day && <div id="day-orders" className="my-2 border-t border-border pt-2">
-          <h3 className="font-medium">سفارش‌های {faJalaliDate(day)}</h3>
-          <ul>{orders.map((order) => <li key={Number(order.id)}>
-            <Link href={`/sales/orders/${Number(order.id)}`} className="flex min-h-11 items-center text-accent">{String(order.order_no)}</Link>
-          </li>)}</ul>
-        </div>}
-      </section>
-
-      <section className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="sechead__title">پورسانت و پرداخت به همکار</h2>
-        {statements.length ? statements.map(({ label, data, payments, opening, closing }) => <div key={label} className="border-b border-border py-2">
-          <h3 className="font-medium">{label}</h3>
-          <dl className="grid grid-cols-2 gap-2 text-sm">
-            <div><dt>ماندهٔ ابتدای دوره</dt><dd>{faToman(opening)}</dd></div>
-            <div><dt>کارکرد دوره</dt><dd>{faToman(data.accrued_toman)}</dd></div>
-            <div><dt>کسورات دوره</dt><dd>{faToman(data.deduction_toman)}</dd></div>
-            <div><dt>پرداخت‌های دوره</dt><dd>{faToman(data.paid_toman)}</dd></div>
-            <div><dt>ماندهٔ پایان دوره</dt><dd>{faToman(closing)}</dd></div>
-            <div><dt>ماندهٔ فعلی دفتر پورسانت</dt><dd>{faToman(data.owed_toman)}</dd></div>
-          </dl>
-          {payments.length > 0 && <details className="mt-2">
-            <summary className="min-h-11 cursor-pointer py-2 text-sm">ریز پرداخت‌های دوره</summary>
-            <ul className="space-y-2 text-sm">{payments.map((payment) => <li key={payment.id}>
-              {faJalaliDate(payment.paid_on)} · {faToman(payment.amount_toman)}
-              {payment.journal_id && <Link className="ms-2 inline-flex min-h-11 items-center text-accent"
-                href={`/accounting/journal?journal=${payment.journal_id}#journal-${payment.journal_id}`}>سند حسابداری</Link>}
-              {payment.notes && <p className="text-xs text-text-muted">{payment.notes}</p>}
-            </li>)}</ul>
-          </details>}
-        </div>) : <p className="py-2 text-sm text-text-muted">برای نقش‌های این حساب صورت‌حساب پورسانت تعریف نشده است.</p>}
-        <div className="border-b border-border py-2">
-          <h3 className="font-medium">وجه نقد تحویل‌شده به شرکت</h3>
-          <p>{faToman(cashHandovers.reduce((sum, row) => sum + Number(row.counted_toman), 0))}</p>
-          {cashHandovers.length > 0 && <details>
-            <summary className="min-h-11 cursor-pointer py-2 text-sm">ریز تحویل وجه</summary>
-            <ul className="text-sm">{cashHandovers.map((handover) => <li key={Number(handover.id)}>
-              {faJalaliDate(String(handover.through_at))} · {faToman(Number(handover.counted_toman))}
-              {handover.reason ? ` · ${String(handover.reason)}` : ""}
-            </li>)}</ul>
-          </details>}
-        </div>
-        <Link className="flex min-h-11 items-center text-accent" href="/finance/commission">باز کردن دفتر پورسانت</Link>
-      </section>
-
-      <section id="timeline" className="rounded-lg border border-border bg-surface p-4">
-        <h2 className="sechead__title">خط زمانی فعالیت‌ها</h2>
-        <nav aria-label="نوع فعالیت" className="my-2 flex flex-wrap gap-2">
-          {[null, ...STAFF_ACTIVITY_KINDS].map((kind) => {
-            const query = new URLSearchParams(profileQuery);
-            if (kind) query.set("activity", kind);
-            return <Link key={kind ?? "all"} href={`?${query}#timeline`}
-              aria-current={(activityKind ?? null) === kind ? "true" : undefined}
-              className="flex min-h-11 items-center rounded border border-border px-2 text-sm aria-current:bg-accent aria-current:text-accent-foreground">
-              {kind ? activityNames[kind] : "همهٔ فعالیت‌ها"}
-            </Link>;
-          })}
-        </nav>
-        {timeline.length ? <ul className="divide-y divide-border">
-          {timeline.map((event) => {
-            const href = event.kind === "order" ? `/sales/orders/${event.id}`
-              : event.kind === "delivery" && event.order_id ? `/sales/orders/${event.order_id}`
-              : event.kind === "receipt" && event.reference ? `/api/payments/${event.id}/receipt` : null;
-            const description = event.kind === "order" ? `سفارش ${event.reference ?? faNum(event.id)}`
-              : event.kind === "delivery" ? (event.reference === "delivered" ? "تحویل موفق" : "تحویل ناموفق")
-              : event.kind === "receipt" ? `دریافت ${faToman(Number(event.amount))}` : "بازدید میدانی";
-            return <li key={`${event.kind}:${event.id}`} className="flex min-h-11 items-center justify-between gap-2 py-2 text-sm">
-              {href ? <Link href={href} className="text-accent">{description}</Link> : <span>{description}</span>}
-              <span className="text-xs text-text-muted">{faJalaliDate(event.at)}</span>
-            </li>;
-          })}
-        </ul> : <p className="text-sm text-text-muted">فعالیتی در این بازه ثبت نشده است.</p>}
-      </section>
+      <ActivityPanel {...{ roles, selectedRole, offset, monthQuery, profileQuery, period, activity, previous, metrics, day, orders }} />
+      <FinancePanel {...{ statements, cashHandovers }} />
+      <TimelinePanel {...{ timeline, activityKind, profileQuery, statements, changes, period }} />
 
       <section className="rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -278,12 +162,196 @@ export default async function StaffProfile({ params, searchParams }: {
           <Link className="flex min-h-11 items-center text-accent" href={`?${profileQuery}#history`}>{accessOnly ? "همهٔ تغییرات" : "فقط تغییرات دسترسی"}</Link>
         </div>
         <div id="history">
-          {audit.length ? audit.map((entry) => <details key={entry.id} className="border-b border-border">
+          {audit.length ? audit.map((entry) => <details id={`account-change-${entry.id}`} key={entry.id} className="border-b border-border">
             <summary className="min-h-11 cursor-pointer py-2 text-sm">{entry.actor_name ?? "سامانه"} · {faJalaliDate(entry.created_at)} · {entry.lines[0] ?? "تغییر حساب"}</summary>
             <ul className="space-y-1 pb-2 text-sm text-text-muted">{entry.lines.map((line, index) => <li key={index}>{line}</li>)}</ul>
           </details>) : <p className="py-2 text-sm text-text-muted">تغییری ثبت نشده است.</p>}
         </div>
       </section>
     </div>
+  );
+}
+
+
+function ActivityPanel({ roles, selectedRole, offset, monthQuery, profileQuery, period, activity, previous, metrics, day, orders }: {
+  roles: Role[]; selectedRole?: Role; offset: number; monthQuery: URLSearchParams; profileQuery: URLSearchParams;
+  period: ReturnType<typeof monthPeriod>; activity: Daily[]; previous: Daily[]; metrics: [string, string][];
+  day: string | null; orders: Awaited<ReturnType<typeof staffOrdersForDay>>;
+}) {
+  const total = (rows: Daily[], metric: keyof typeof METRICS) => rows.reduce((sum, row) => sum + row[metric], 0);
+  const volume = (row: Daily) => row.orders + row.delivered + row.refused + row.visits + row.followUps;
+  const peak = Math.max(1, ...activity.map(volume));
+  return (
+    <section className="rounded-lg border border-border bg-surface p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="sechead__title">عملکرد و فعالیت</h2>
+        <Link className="flex min-h-11 items-center text-accent" href={`?${monthQuery}`}>{offset ? "ماه جاری" : "ماه گذشته"}</Link>
+      </div>
+      <p className="text-sm text-text-muted">{faJalaliDate(period.from)} تا {faJalaliDate(period.to)}</p>
+      {roles.length > 1 && <nav aria-label="شاخص‌های نقش" className="flex flex-wrap gap-2">
+        {[null, ...roles].map((role) => {
+          const query = new URLSearchParams(monthQuery);
+          if (offset) query.set("month", "previous");
+          else query.delete("month");
+          if (role) query.set("role", role);
+          else query.delete("role");
+          return <Link key={role ?? "all"} href={`?${query}`} aria-current={(selectedRole ?? null) === role ? "true" : undefined}
+            className="flex min-h-11 items-center rounded border border-border px-2 text-sm aria-current:bg-accent aria-current:text-accent-foreground">
+            {role ? roleLabel(role) : "همهٔ شاخص‌ها"}
+          </Link>;
+        })}
+      </nav>}
+      <dl className="my-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {metrics.map(([key, label]) => {
+          const metric = key as keyof typeof METRICS;
+          const format = metric === "received" || metric === "netSales" || metric === "visitSales" ? faToman : faNum;
+          return <div key={key} className="rounded border border-border p-2">
+            <dt className="text-sm text-text-muted">{label}</dt>
+            <dd className="font-semibold">{format(total(activity, metric))}</dd>
+            <dd className="text-xs text-text-muted">دورهٔ قبل {format(total(previous, metric))}</dd>
+          </div>;
+        })}
+      </dl>
+      <h3 className="font-medium">تعداد فعالیت‌های ثبت‌شده در هر روز</h3>
+      {activity.length ? <ul className="my-2 space-y-1">
+        {activity.map((row) => <li key={row.day}>
+          <details>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm">
+              {faJalaliDate(row.day)} · {faNum(volume(row))}
+              <span aria-hidden="true" className="mt-1 block h-1 rounded bg-accent" style={{ width: `${volume(row) * 100 / peak}%` }} />
+            </summary>
+            <p className="pb-2 text-xs text-text-muted">{metrics.map(([key, label]) =>
+              `${label} ${key === "received" || key === "netSales" || key === "visitSales" ? faToman(row[key]) : faNum(row[key as Exclude<keyof Daily, "day">])}`).join(" · ")}</p>
+            {!!row.orders && <Link className="flex min-h-11 items-center text-accent" href={`?${new URLSearchParams({ ...Object.fromEntries(profileQuery), day: row.day })}#day-orders`}>سفارش‌های این روز</Link>}
+          </details>
+        </li>)}
+      </ul> : <p className="py-2 text-sm text-text-muted">فعالیتی در این دوره ثبت نشده است.</p>}
+      {day && <div id="day-orders" className="my-2 border-t border-border pt-2">
+        <h3 className="font-medium">سفارش‌های {faJalaliDate(day)}</h3>
+        <ul>{orders.map((order) => <li key={Number(order.id)}>
+          <Link href={`/sales/orders/${Number(order.id)}`} className="flex min-h-11 items-center text-accent">{String(order.order_no)}</Link>
+        </li>)}</ul>
+      </div>}
+    </section>
+  );
+}
+
+function FinancePanel({ statements, cashHandovers }: {
+  statements: Awaited<ReturnType<typeof settlementsFor>>;
+  cashHandovers: Awaited<ReturnType<typeof staffCashHandovers>>;
+}) {
+  return (
+    <section className="rounded-lg border border-border bg-surface p-4">
+      <h2 className="sechead__title">پورسانت و پرداخت به همکار</h2>
+      {statements.length ? statements.map(({ label, data, payments, opening, closing }) => <div key={label} className="border-b border-border py-2">
+        <h3 className="font-medium">{label}</h3>
+        <dl className="grid grid-cols-2 gap-2 text-sm">
+          <div><dt>ماندهٔ ابتدای دوره</dt><dd>{faToman(opening)}</dd></div>
+          <div><dt>کارکرد دوره</dt><dd>{faToman(data.accrued_toman)}</dd></div>
+          <div><dt>کسورات دوره</dt><dd>{faToman(data.deduction_toman)}</dd></div>
+          <div><dt>پرداخت‌های دوره</dt><dd>{faToman(data.paid_toman)}</dd></div>
+          <div><dt>ماندهٔ پایان دوره</dt><dd>{faToman(closing)}</dd></div>
+          <div><dt>ماندهٔ فعلی دفتر پورسانت</dt><dd>{faToman(data.owed_toman)}</dd></div>
+        </dl>
+        {payments.length > 0 && <details className="mt-2">
+          <summary className="min-h-11 cursor-pointer py-2 text-sm">ریز پرداخت‌های دوره</summary>
+          <ul className="space-y-2 text-sm">{payments.map((payment) => <li key={payment.id}>
+            {faJalaliDate(payment.paid_on)} · {faToman(payment.amount_toman)}
+            {payment.journal_id && <Link className="ms-2 inline-flex min-h-11 items-center text-accent"
+              href={`/accounting/journal?journal=${payment.journal_id}#journal-${payment.journal_id}`}>سند حسابداری</Link>}
+            {payment.notes && <p className="text-xs text-text-muted">{payment.notes}</p>}
+          </li>)}</ul>
+        </details>}
+      </div>) : <p className="py-2 text-sm text-text-muted">برای نقش‌های این حساب صورت‌حساب پورسانت تعریف نشده است.</p>}
+      <div className="border-b border-border py-2">
+        <h3 className="font-medium">وجه نقد تحویل‌شده به شرکت</h3>
+        <p>{faToman(cashHandovers.reduce((sum, row) => sum + Number(row.counted_toman), 0))}</p>
+        {cashHandovers.length > 0 && <details>
+          <summary className="min-h-11 cursor-pointer py-2 text-sm">ریز تحویل وجه</summary>
+          <ul className="text-sm">{cashHandovers.map((handover) => <li key={Number(handover.id)}>
+            {faJalaliDate(String(handover.through_at))} · {faToman(Number(handover.counted_toman))}
+            {handover.reason ? ` · ${String(handover.reason)}` : ""}
+          </li>)}</ul>
+        </details>}
+      </div>
+      <Link className="flex min-h-11 items-center text-accent" href="/finance/commission">باز کردن دفتر پورسانت</Link>
+    </section>
+  );
+}
+
+
+function isAccessChange(json: string, columns: string[]) {
+  try { return Object.keys(JSON.parse(json)).some((key) => columns.includes(key)); }
+  catch { return false; }
+}
+
+const TIMELINE_NAMES = {
+  order: "سفارش", delivery: "تحویل", visit: "بازدید", "follow-up": "پیگیری",
+  receipt: "دریافت", commission: "پرداخت پورسانت", access: "تغییر دسترسی",
+} as const;
+
+function workEvent(event: Awaited<ReturnType<typeof staffActivityTimeline>>[number]) {
+  const href = event.kind === "order" ? `/sales/orders/${event.id}`
+    : event.kind === "delivery" && event.order_id ? `/sales/orders/${event.order_id}`
+    : event.kind === "follow-up" && event.order_id ? `/crm/${event.order_id}`
+    : event.kind === "receipt" && event.reference ? `/api/payments/${event.id}/receipt` : null;
+  const description = event.kind === "order" ? `سفارش ${event.reference ?? faNum(event.id)}`
+    : event.kind === "delivery" ? (event.reference === "delivered" ? "تحویل موفق" : "تحویل ناموفق")
+    : event.kind === "receipt" ? `دریافت ${faToman(Number(event.amount))}`
+    : event.kind === "follow-up" ? "پیگیری انجام‌شده" : "بازدید میدانی";
+  return { key: `${event.kind}:${event.id}`, at: event.at, description, href };
+}
+
+function TimelinePanel({ timeline, activityKind, profileQuery, statements, changes, period }: {
+  timeline: Awaited<ReturnType<typeof staffActivityTimeline>>;
+  activityKind?: keyof typeof TIMELINE_NAMES;
+  profileQuery: URLSearchParams;
+  statements: Awaited<ReturnType<typeof settlementsFor>>;
+  changes: Awaited<ReturnType<typeof auditHistory>>;
+  period: ReturnType<typeof monthPeriod>;
+}) {
+  const events = timeline.map(workEvent);
+  if (!activityKind || activityKind === "commission") {
+    for (const { label, payments } of statements) {
+      events.push(...payments.map((payment) => ({
+        key: `commission:${label}:${payment.id}`, at: payment.paid_on,
+        description: `پرداخت ${label} · ${faToman(payment.amount_toman)}`,
+        href: payment.journal_id ? `/accounting/journal?journal=${payment.journal_id}#journal-${payment.journal_id}` : null,
+      })));
+    }
+  }
+  if (!activityKind || activityKind === "access") {
+    events.push(...changes.filter(({ created_at }) => {
+      const day = tehranTodayIso(new Date(created_at));
+      return day >= period.from && day < period.until;
+    }).map((entry) => ({
+      key: `access:${entry.id}`, at: entry.created_at, description: `تغییر دسترسی · ${entry.actor_name ?? "سامانه"}`,
+      href: `#account-change-${entry.id}`,
+    })));
+  }
+  events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return (
+    <section id="timeline" className="rounded-lg border border-border bg-surface p-4">
+      <h2 className="sechead__title">خط زمانی فعالیت‌ها</h2>
+      <nav aria-label="نوع فعالیت" className="my-2 flex flex-wrap gap-2">
+        {[null, ...STAFF_ACTIVITY_KINDS, "commission", "access"].map((kind) => {
+          const query = new URLSearchParams(profileQuery);
+          if (kind) query.set("activity", kind);
+          return <Link key={kind ?? "all"} href={`?${query}#timeline`}
+            aria-current={(activityKind ?? null) === kind ? "true" : undefined}
+            className="flex min-h-11 items-center rounded border border-border px-2 text-sm aria-current:bg-accent aria-current:text-accent-foreground">
+            {kind ? TIMELINE_NAMES[kind as keyof typeof TIMELINE_NAMES] : "همهٔ فعالیت‌ها"}
+          </Link>;
+        })}
+      </nav>
+      {events.length ? <ul className="divide-y divide-border">
+        {events.slice(0, 100).map(({ key, at, href, description }) => (
+          <li key={key} className="flex min-h-11 items-center justify-between gap-2 py-2 text-sm">
+            {href ? <Link href={href} className="text-accent">{description}</Link> : <span>{description}</span>}
+            <span className="text-xs text-text-muted">{faJalaliDate(at)}</span>
+          </li>
+        ))}
+      </ul> : <p className="text-sm text-text-muted">فعالیتی در این بازه ثبت نشده است.</p>}
+    </section>
   );
 }

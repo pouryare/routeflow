@@ -351,6 +351,92 @@ export default function AdminUsersPage() {
     }
   }
 
+  function renderAccountActions(u: UserRow) {
+    return (
+      <>
+      {/* Unused until Phase 2, but showing it now costs nothing and makes
+          the consent state visible before anything depends on it. */}
+      <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">اجازه موقعیت</p>
+        {u.location_consent_at ? faJalaliDate(u.location_consent_at) : "—"}
+      </div>
+      <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">آخرین ورود</p>
+        {u.last_sign_in_at ? faJalaliDate(u.last_sign_in_at) : "—"}
+      </div>
+      <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">وضعیت</p>
+        <span className={u.active ? "text-good" : "text-neutral"}>
+          {u.active ? "فعال" : "غیرفعال"}
+        </span>
+      </div>
+      <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">کارها</p>
+        <div className="flex gap-2 text-xs">
+          {resetting?.id === u.id ? (
+            <span className="flex flex-wrap items-center gap-2">
+              <FieldPassword
+                label="رمز تازه"
+                autoComplete="new-password"
+                autoFocus
+                value={resetting.pw}
+                onChange={(e) => setResetting({ ...resetting, pw: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void resetPassword(resetting, resetting.pw);
+                  if (e.key === "Escape") setResetting(null);
+                }}
+                placeholder="رمز تازه (حداقل ۸ نویسه)" aria-label={`رمز تازه برای ${u.display_name}`}
+
+              />
+              <button
+                type="button"
+                onClick={() => void resetPassword(resetting, resetting.pw)}
+                className="cursor-pointer text-accent transition-colors hover:underline"
+              >
+                <Icon name="save" size="md" />
+                ذخیرهٔ رمز تازه
+              </button>
+              <button
+                type="button"
+                onClick={() => setResetting(null)}
+                className="cursor-pointer text-text-muted transition-colors hover:text-text"
+              >
+                <Icon name="x" size="md" />
+                انصراف از تغییر رمز
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => { setNotice(null); setResetting({ id: u.id, name: u.display_name, pw: "" }); }}
+              className="cursor-pointer text-text-muted transition-colors hover:text-accent"
+            >
+              <Icon name="key" size="md" />
+              تعیین رمز تازه
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (!u.active) {
+                void send(`/api/admin/users/${u.id}`, "PATCH", { active: true });
+                return;
+              }
+              /* Deactivating signs them out at once, so it says so and is held 5 s with
+                 «بازگردانی ثبت» instead of a dialog. */
+              undoable.run({
+                message: `حساب «${u.display_name}» غیرفعال شد؛ نشست‌های باز او بسته می‌شود`,
+                send: async () => ((await send(`/api/admin/users/${u.id}`, "PATCH", { active: false })) ? { ok: true } : { ok: false }),
+                failure: "حساب غیرفعال نشد؛ دوباره تلاش کنید",
+              });
+            }}
+            className="cursor-pointer text-text-muted transition-colors hover:text-crit"
+          >
+            <Icon name="ban" size="md" />
+            {u.active ? "غیرفعال کردن" : "فعال کردن"}
+          </button>
+        </div>
+      </div>
+      </>
+    );
+  }
+
   return (
     <>
     <div className="flex flex-col gap-[var(--space-4)]">
@@ -626,85 +712,7 @@ export default function AdminUsersPage() {
                 onSave={(v) => send(`/api/admin/users/${u.id}`, "PATCH", { telegram_chat_id: v })}
               />
             </div>
-            {/* Unused until Phase 2, but showing it now costs nothing and makes
-                the consent state visible before anything depends on it. */}
-            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">اجازه موقعیت</p>
-              {u.location_consent_at ? faJalaliDate(u.location_consent_at) : "—"}
-            </div>
-            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">آخرین ورود</p>
-              {u.last_sign_in_at ? faJalaliDate(u.last_sign_in_at) : "—"}
-            </div>
-            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">وضعیت</p>
-              <span className={u.active ? "text-good" : "text-neutral"}>
-                {u.active ? "فعال" : "غیرفعال"}
-              </span>
-            </div>
-            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">کارها</p>
-              <div className="flex gap-2 text-xs">
-                {resetting?.id === u.id ? (
-                  <span className="flex flex-wrap items-center gap-2">
-                    <FieldPassword
-                      label="رمز تازه"
-                      autoComplete="new-password"
-                      autoFocus
-                      value={resetting.pw}
-                      onChange={(e) => setResetting({ ...resetting, pw: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void resetPassword(resetting, resetting.pw);
-                        if (e.key === "Escape") setResetting(null);
-                      }}
-                      placeholder="رمز تازه (حداقل ۸ نویسه)" aria-label={`رمز تازه برای ${u.display_name}`}
-
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void resetPassword(resetting, resetting.pw)}
-                      className="cursor-pointer text-accent transition-colors hover:underline"
-                    >
-                      <Icon name="save" size="md" />
-                      ذخیرهٔ رمز تازه
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setResetting(null)}
-                      className="cursor-pointer text-text-muted transition-colors hover:text-text"
-                    >
-                      <Icon name="x" size="md" />
-                      انصراف از تغییر رمز
-                    </button>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => { setNotice(null); setResetting({ id: u.id, name: u.display_name, pw: "" }); }}
-                    className="cursor-pointer text-text-muted transition-colors hover:text-accent"
-                  >
-                    <Icon name="key" size="md" />
-                    تعیین رمز تازه
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!u.active) {
-                      void send(`/api/admin/users/${u.id}`, "PATCH", { active: true });
-                      return;
-                    }
-                    /* Deactivating signs them out at once, so it says so and is held 5 s with
-                       «بازگردانی ثبت» instead of a dialog. */
-                    undoable.run({
-                      message: `حساب «${u.display_name}» غیرفعال شد؛ نشست‌های باز او بسته می‌شود`,
-                      send: async () => ((await send(`/api/admin/users/${u.id}`, "PATCH", { active: false })) ? { ok: true } : { ok: false }),
-                      failure: "حساب غیرفعال نشد؛ دوباره تلاش کنید",
-                    });
-                  }}
-                  className="cursor-pointer text-text-muted transition-colors hover:text-crit"
-                >
-                  <Icon name="ban" size="md" />
-                  {u.active ? "غیرفعال کردن" : "فعال کردن"}
-                </button>
-              </div>
-            </div>
+            {renderAccountActions(u)}
           </div>
           );
         })(editingUser)}

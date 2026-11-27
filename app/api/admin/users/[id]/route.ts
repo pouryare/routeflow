@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, type UserRow } from "@/lib/db";
-import { deactivateUser, findUserInOrg, otherActiveOwners, updateUser } from "@/lib/repo/usersAdmin";
+import type { UserRow } from "@/lib/database/types";
+import { recordUserAccessChange } from "@/lib/repo/auditLog";
+import { adminUserTransaction, deactivateUser, findUserInOrg, otherActiveOwners, updateUser } from "@/lib/repo/usersAdmin";
 import { roleEndsFor, rolesFor, setRoles } from "@/lib/repo/userRoles";
 import { planUserPatch } from "@/lib/userPatchPlan";
 import { requireRole } from "@/lib/session";
@@ -8,11 +9,6 @@ import { userGroupIds } from "@/lib/userGroups";
 import { OWNER_ROLES } from "@/lib/roles";
 import { guardStepUp } from "@/lib/repo/stepUp";
 import { loanBalanceOf } from "@/lib/repo/staffLoans";
-
-/** Two concurrent edits to different owners must agree on who is still active. */
-async function lockOwnerChanges(organizationId: number) {
-  await getDb().prepare("SELECT pg_advisory_xact_lock(hashtext('admin_users_owner'), hashtext(?))").get(String(organizationId));
-}
 
 /** Would this change leave this organisation with no active owner? (Another company's owners do not count.)
  *
@@ -37,10 +33,8 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/admin/user
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   try {
-    return await getDb().tx(async () => {
-      if (body?.roles !== undefined || body?.role !== undefined || body?.active !== undefined) {
-        await lockOwnerChanges(guard.session.organizationId);
-      }
+    const lockOwners = body?.roles !== undefined || body?.role !== undefined || body?.active !== undefined;
+    return await adminUserTransaction(guard.session.organizationId, lockOwners, async () => {
       // Serialize edits to the user row and its role assignments together.
       const target = await findUserInOrg(userId, guard.session.organizationId, true);
       if (!target) return NextResponse.json({ ok: false, error: "کاربر پیدا نشد" }, { status: 404 });
@@ -68,11 +62,8 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/admin/user
         }
         if (Object.keys(changes).length) {
           if (typeof body?.reason === "string" && body.reason.trim()) changes.access_reason = { new: body.reason.trim().slice(0, 300) };
-          await getDb().prepare(
-            `INSERT INTO audit_log (organization_id, table_name, row_id, op, changes_json, actor_user_id, impersonated_by, created_at)
-             VALUES (?, 'users', ?, 'update', ?, ?, ?, ?)`,
-          ).run(guard.session.organizationId, userId, JSON.stringify(changes), guard.session.user.id,
-            guard.session.actorId ?? null, new Date().toISOString());
+          await recordUserAccessChange({ organizationId: guard.session.organizationId, userId,
+            actorId: guard.session.user.id, impersonatorId: guard.session.actorId, changes });
         }
       }
       return NextResponse.json({ ok: true });
@@ -95,8 +86,7 @@ export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/admin/use
     return NextResponse.json({ ok: false, error: "شناسه نامعتبر است" }, { status: 400 });
   }
 
-  return getDb().tx(async () => {
-    await lockOwnerChanges(guard.session.organizationId);
+  return adminUserTransaction(guard.session.organizationId, true, async () => {
     const target = await findUserInOrg(userId, guard.session.organizationId, true);
     if (!target) return NextResponse.json({ ok: false, error: "کاربر پیدا نشد" }, { status: 404 });
 

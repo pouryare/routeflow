@@ -8,7 +8,6 @@ import { join } from "node:path";
 const ALLOWED: Record<string, string> = {
   "components/CardTable.tsx": "the component itself",
   "components/accounting/AcctTable.tsx": "the accounting table, which does the same through labelCells",
-  "app/(shell)/people/users/page.tsx": "uses the acct-cards class and labelCells directly",
   "components/sales/BatchesPanel.tsx": "uses the acct-cards class and labelCells directly (its rows carry buttons and extra rows)",
   "app/(bare)/sales/catalogue/print/page.tsx": "a paper page: the table is what is printed",
   "app/(bare)/operations/runs/[id]/print/page.tsx": "a paper page: the table is what is printed",
