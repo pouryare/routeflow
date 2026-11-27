@@ -5070,6 +5070,7 @@ html[data-fx="off"] .tourhand { display: none; }
   padding: 0 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface);
   color: var(--foreground); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
 }
+.meridian div.picker-trigger { cursor: default; }
 .meridian .picker-trigger__empty { color: var(--muted); }
 .meridian .picker-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .meridian .smartpicker, .meridian .keypadfield__sheet { display: grid; gap: 10px; padding: 0 16px 20px; }
