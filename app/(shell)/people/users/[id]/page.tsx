@@ -36,9 +36,14 @@ const METRICS = {
   delivered: "تحویل موفق", refused: "تحویل ناموفق", visits: "بازدید میدانی", received: "وصولی ثبت‌شده از مشتری",
 } as const;
 
+const METRIC_ACTIVITY: Record<keyof typeof METRICS, typeof STAFF_ACTIVITY_KINDS[number]> = {
+  netSales: "order", visitSales: "order", orders: "order", completed: "order", returns: "order",
+  delivered: "delivery", refused: "delivery", visits: "visit", followUps: "follow-up", received: "receipt",
+};
+
 export default async function StaffProfile({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ month?: string; back?: string; source?: string; history?: string; role?: string; day?: string; activity?: string }>;
+  searchParams: Promise<{ month?: string; back?: string; source?: string; history?: string; role?: string; day?: string; activity?: string; metric?: string }>;
 }) {
   const session = await getSessionFromCookies((await cookies()).get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
@@ -67,10 +72,14 @@ export default async function StaffProfile({ params, searchParams }: {
     const group = groups.find((item) => Number(item.id) === groupId);
     return group ? [String(group.name)] : [];
   });
+  const sharesGroup = (candidate: typeof colleagues[number], groupId: number) =>
+    [candidate.group_id, ...(Array.isArray(candidate.additional_group_ids) ? candidate.additional_group_ids : [])]
+      .some((id) => Number(id) === groupId);
   const managers = colleagues.filter((candidate) => candidate.id !== id && candidate.active &&
     (candidate.held_roles.includes("group_manager") || candidate.role === "group_manager") &&
-    (Array.isArray(candidate.additional_group_ids) ? [candidate.group_id, ...candidate.additional_group_ids] : [candidate.group_id])
-      .some((groupId) => groupIds.includes(Number(groupId))));
+    groupIds.some((groupId) => sharesGroup(candidate, groupId)));
+  const directManager = colleagues.find((candidate) => candidate.id === user.direct_manager_id);
+  const directReports = colleagues.filter((candidate) => candidate.direct_manager_id === id);
   const names = memberships.join("، ") || "بدون گروه";
 
   const statements = await settlementsFor(session.organizationId, id, roles, period);
@@ -105,9 +114,10 @@ export default async function StaffProfile({ params, searchParams }: {
   };
   const metrics = Object.entries(METRICS).filter(([key]) =>
     !selectedRole || !roleMetrics[selectedRole] || roleMetrics[selectedRole].includes(key as keyof typeof METRICS));
-  const storedKind = STAFF_ACTIVITY_KINDS.find((kind) => kind === search.activity);
+  const metric = (Object.keys(METRICS) as (keyof typeof METRICS)[]).find((key) => key === search.metric);
+  const storedKind = metric ? METRIC_ACTIVITY[metric] : STAFF_ACTIVITY_KINDS.find((kind) => kind === search.activity);
   const activityKind = search.activity === "commission" || search.activity === "access" ? search.activity : storedKind;
-  const timeline = !activityKind || storedKind ? await staffActivityTimeline(session.organizationId, id, period, storedKind) : [];
+  const timeline = !activityKind || storedKind ? await staffActivityTimeline(session.organizationId, id, period, storedKind, metric) : [];
   const changes = history.filter((entry) => isAccessChange(entry.changes_json, accessColumns));
   const day = typeof search.day === "string" && activity.some((row) => row.day === search.day) ? search.day : null;
   const orders = day ? await staffOrdersForDay(session.organizationId, id, day) : [];
@@ -143,6 +153,7 @@ export default async function StaffProfile({ params, searchParams }: {
       <section className="rounded-lg border border-border bg-surface p-4">
         <h2 className="sechead__title">جایگاه در سازمان</h2>
         <p className="text-sm text-text-muted">{names}</p>
+        <ReportingLinks {...{ directManager, directReports }} />
         {managers.length > 0 && <ul className="mt-2 border-r border-border pr-3">
           {managers.map((manager) => <li key={manager.id}>
             <Link className="flex min-h-11 items-center gap-2 text-accent" href={`/people/users/${manager.id}`}>
@@ -150,7 +161,7 @@ export default async function StaffProfile({ params, searchParams }: {
               {String(manager.display_name)}
               <span className="text-xs text-text-muted">
                 {groups.filter((group) => groupIds.includes(Number(group.id)) &&
-                  userGroupIds(manager).includes(Number(group.id))).map((group) => group.name).join("، ")}
+                  sharesGroup(manager, Number(group.id))).map((group) => group.name).join("، ")}
               </span>
             </Link>
           </li>)}
@@ -159,7 +170,7 @@ export default async function StaffProfile({ params, searchParams }: {
 
       <ActivityPanel {...{ roles, selectedRole, offset, monthQuery, profileQuery, period, activity, previous, metrics, day, orders }} />
       <FinancePanel {...{ statements, cashHandovers }} />
-      <TimelinePanel {...{ timeline, activityKind, profileQuery, statements, changes, period }} />
+      <TimelinePanel {...{ timeline, activityKind, profileQuery, statements, changes, period, metric }} />
 
       <section className="rounded-lg border border-border bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -177,6 +188,27 @@ export default async function StaffProfile({ params, searchParams }: {
   );
 }
 
+
+function ReportingLinks({ directManager, directReports }: {
+  directManager?: Awaited<ReturnType<typeof listUsers>>[number];
+  directReports: Awaited<ReturnType<typeof listUsers>>;
+}) {
+  return (
+    <div className="my-2 space-y-1 text-sm">
+      {directManager
+        ? <Link className="inline-flex min-h-11 items-center text-accent" href={`/people/users/${directManager.id}`}>
+          مدیر مستقیم: {String(directManager.display_name)}{directManager.active ? "" : " · غیرفعال"}
+        </Link>
+        : <p className="text-text-muted">مدیر مستقیم تعیین نشده است.</p>}
+      {directReports.length > 0 && <ul className="flex flex-wrap items-center gap-x-3" aria-label="همکاران زیر نظر">
+        <li className="font-medium">همکاران زیر نظر</li>
+        {directReports.map((report) => <li key={report.id}>
+          <Link className="inline-flex min-h-11 items-center text-accent" href={`/people/users/${report.id}`}>{String(report.display_name)}</Link>
+        </li>)}
+      </ul>}
+    </div>
+  );
+}
 
 function RolePages({ role }: { role: Role }) {
   const tabs = appTabs({ role }).filter((tab) => tab.ready);
@@ -229,7 +261,11 @@ function ActivityPanel({ roles, selectedRole, offset, monthQuery, profileQuery, 
           const format = metric === "received" || metric === "netSales" || metric === "visitSales" ? faToman : faNum;
           return <div key={key} className="rounded border border-border p-2">
             <dt className="text-sm text-text-muted">{label}</dt>
-            <dd className="font-semibold">{format(total(activity, metric))}</dd>
+            <dd className="font-semibold">
+              <Link href={`?${new URLSearchParams({ ...Object.fromEntries(profileQuery), metric })}#timeline`}
+                className="inline-flex min-h-11 items-center text-accent"
+                aria-label={`ریز ${label}، ${format(total(activity, metric))}`}>{format(total(activity, metric))}</Link>
+            </dd>
             <dd className="text-xs text-text-muted">دورهٔ قبل {format(total(previous, metric))}</dd>
           </div>;
         })}
@@ -316,21 +352,23 @@ function workEvent(event: Awaited<ReturnType<typeof staffActivityTimeline>>[numb
   const href = event.kind === "order" ? `/sales/orders/${event.id}`
     : event.kind === "delivery" && event.order_id ? `/sales/orders/${event.order_id}`
     : event.kind === "follow-up" && event.order_id ? `/crm/${event.order_id}`
-    : event.kind === "receipt" && event.reference ? `/api/payments/${event.id}/receipt` : null;
+    : event.kind === "receipt" && event.reference ? `/api/payments/${event.id}/receipt`
+    : event.kind === "receipt" && event.order_id ? `/crm/${event.order_id}` : null;
   const description = event.kind === "order" ? `سفارش ${event.reference ?? faNum(event.id)}`
     : event.kind === "delivery" ? (event.reference === "delivered" ? "تحویل موفق" : "تحویل ناموفق")
     : event.kind === "receipt" ? `دریافت ${faToman(Number(event.amount))}`
-    : event.kind === "follow-up" ? "پیگیری انجام‌شده" : "بازدید میدانی";
+    : event.kind === "follow-up" ? "پیگیری انجام‌شده" : event.reference ? `بازدید · ${event.reference}` : "بازدید میدانی";
   return { key: `${event.kind}:${event.id}`, at: event.at, description, href };
 }
 
-function TimelinePanel({ timeline, activityKind, profileQuery, statements, changes, period }: {
+function TimelinePanel({ timeline, activityKind, profileQuery, statements, changes, period, metric }: {
   timeline: Awaited<ReturnType<typeof staffActivityTimeline>>;
   activityKind?: keyof typeof TIMELINE_NAMES;
   profileQuery: URLSearchParams;
   statements: Awaited<ReturnType<typeof settlementsFor>>;
   changes: Awaited<ReturnType<typeof auditHistory>>;
   period: ReturnType<typeof monthPeriod>;
+  metric?: keyof typeof METRICS;
 }) {
   const events = timeline.map(workEvent);
   if (!activityKind || activityKind === "commission") {
@@ -354,18 +392,19 @@ function TimelinePanel({ timeline, activityKind, profileQuery, statements, chang
   events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   return (
     <section id="timeline" className="rounded-lg border border-border bg-surface p-4">
-      <h2 className="sechead__title">خط زمانی فعالیت‌ها</h2>
+      <h2 className="sechead__title">{metric ? `ریز ${METRICS[metric]}` : "خط زمانی فعالیت‌ها"}</h2>
       <nav aria-label="نوع فعالیت" className="my-2 flex flex-wrap gap-2">
         {[null, ...STAFF_ACTIVITY_KINDS, "commission", "access"].map((kind) => {
           const query = new URLSearchParams(profileQuery);
           if (kind) query.set("activity", kind);
           return <Link key={kind ?? "all"} href={`?${query}#timeline`}
-            aria-current={(activityKind ?? null) === kind ? "true" : undefined}
+            aria-current={!metric && (activityKind ?? null) === kind ? "true" : undefined}
             className="flex min-h-11 items-center rounded border border-border px-2 text-sm aria-current:bg-accent aria-current:text-accent-foreground">
             {kind ? TIMELINE_NAMES[kind as keyof typeof TIMELINE_NAMES] : "همهٔ فعالیت‌ها"}
           </Link>;
         })}
       </nav>
+      {events.length > 100 && <p className="my-2 text-xs text-text-muted">۱۰۰ رویداد اخیر این بازه</p>}
       {events.length ? <ul className="divide-y divide-border">
         {events.slice(0, 100).map(({ key, at, href, description }) => (
           <li key={key} className="flex min-h-11 items-center justify-between gap-2 py-2 text-sm">

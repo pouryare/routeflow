@@ -22,7 +22,7 @@ export async function listUsers(organizationId: number): Promise<(Record<string,
     .prepare(
       `SELECT u.id, u.username, u.display_name, u.role, u.group_id, u.staff_code, u.phone,
               u.telegram_chat_id, u.active, u.location_consent_at, u.created_at,
-              u.avatar_url, g.name AS group_name,
+              u.avatar_url, u.direct_manager_id, g.name AS group_name,
               COALESCE((SELECT json_object_agg(r.role, r.ends_on::text)
                 FROM user_roles r WHERE r.user_id = u.id AND r.ends_on IS NOT NULL), '{}'::json) AS role_ends,
               to_json(ARRAY(SELECT r.role FROM active_user_roles r WHERE r.user_id = u.id ORDER BY r.role)) AS held_roles,
@@ -39,6 +39,21 @@ export async function listUsers(organizationId: number): Promise<(Record<string,
 
 export async function findUserInOrg(id: number, organizationId: number, lock = false): Promise<UserRow | undefined> {
   return await getDb().prepare(`SELECT * FROM users WHERE id = ? AND organization_id = ?${lock ? " FOR UPDATE" : ""}`).get(id, organizationId) as UserRow | undefined;
+}
+
+/** The caller holds the company edit lock so two updates cannot create a reporting cycle. */
+export async function canAssignDirectManager(organizationId: number, staffId: number, managerId: number): Promise<boolean> {
+  const row = await getDb().prepare(
+    `WITH RECURSIVE management_chain AS (
+       SELECT id, direct_manager_id FROM users WHERE id = ? AND organization_id = ? AND active = 1
+       UNION
+       SELECT u.id, u.direct_manager_id FROM users u
+         JOIN management_chain c ON c.direct_manager_id = u.id
+         WHERE u.organization_id = ?
+     )
+     SELECT COUNT(*) > 0 AND COUNT(*) FILTER (WHERE id = ?) = 0 AS allowed FROM management_chain`,
+  ).get(managerId, organizationId, organizationId, staffId);
+  return row?.allowed === 1;
 }
 
 /** Would losing this owner leave the company without an active one? Other companies' owners do not count. */

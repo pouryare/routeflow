@@ -8,7 +8,7 @@ import { type Role, type UserRow } from "@/lib/db";
 import { roleEndsFor, rolesFor, type RoleEnds } from "@/lib/repo/userRoles";
 import { hashPassword } from "@/lib/auth";
 import { groupExists } from "@/lib/repo/groupsAdmin";
-import { otherActiveOwners, usernameTakenInOrg } from "@/lib/repo/usersAdmin";
+import { canAssignDirectManager, otherActiveOwners, usernameTakenInOrg } from "@/lib/repo/usersAdmin";
 import { loanBalanceOf } from "@/lib/repo/staffLoans";
 import { tehranTodayIso } from "@/lib/jalali";
 import { faToman } from "@/lib/format";
@@ -203,6 +203,16 @@ export async function planUserPatch(
     sets.push("active = ?");
     values.push(active);
     bumpVersion = true;
+  }
+
+  if (body?.direct_manager_id !== undefined) {
+    const manager = body.direct_manager_id;
+    if (manager !== null && (typeof manager !== "number" || !Number.isSafeInteger(manager) || manager < 1 ||
+        !await canAssignDirectManager(organizationId, target.id, manager))) {
+      return fail("مدیر مستقیم باید همکار فعال همین سازمان باشد و انتخاب او نباید چرخه بسازد", 400);
+    }
+    sets.push("direct_manager_id = ?");
+    values.push(manager);
   }
 
   if (sets.length === 0) {

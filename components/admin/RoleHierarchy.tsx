@@ -6,7 +6,7 @@ import Avatar from "@/components/meridian/Avatar";
 import { Icon } from "@/components/meridian/Icon";
 import { faNum } from "@/lib/format";
 import { ROLE_LABEL, type Role } from "@/lib/roles";
-import { hasAllGroups, userGroupIds } from "@/lib/userGroups";
+import { allowsMultipleGroups, hasAllGroups, userGroupIds } from "@/lib/userGroups";
 
 interface RoleNode {
   role: Role;
@@ -29,17 +29,22 @@ const hierarchy: RoleNode = {
 };
 
 export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: {
-  users: { id: number; roles: Role[]; display_name: string; avatar_url: string | null; active?: number; group_id: number | null; additional_group_ids: number[] }[];
+  users: { id: number; roles: Role[]; display_name: string; avatar_url: string | null; active?: number; direct_manager_id?: number | null; group_id: number | null; additional_group_ids: number[] }[];
   groups: { id: number; name: string; active?: number }[];
   returnQuery: string;
   onFilter: (role: Role) => void;
 }) {
+  const usersById = new Map(users.map((user) => [user.id, user]));
   const groupsById = new Map(groups.map((group) => [group.id, group]));
 
   function renderNode({ role, children }: RoleNode) {
     const members = users.filter((user) => user.roles.includes(role));
     const companyWide = hasAllGroups(role);
-    const groupCount = new Set(members.flatMap(userGroupIds).filter((id) => groupsById.has(id))).size;
+    const groupsFor = (user: typeof members[number]) => {
+      const ids = userGroupIds(user);
+      return allowsMultipleGroups(role) ? ids : ids.slice(0, 1);
+    };
+    const groupCount = new Set(members.flatMap(groupsFor).filter((id) => groupsById.has(id))).size;
     const summary = companyWide ? "همه گروه‌ها" : groupCount ? `${faNum(groupCount)} گروه` : "بدون گروه";
     return (
       <li key={role} className="role-chart__node">
@@ -59,7 +64,8 @@ export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: 
           {members.length > 0 && <div className="border-t border-border px-2 pt-2">
             <ul className="space-y-2 text-sm">
               {members.map((user) => {
-                const memberships = userGroupIds(user).flatMap((id) => {
+                const manager = user.direct_manager_id ? usersById.get(user.direct_manager_id) : undefined;
+                const memberships = groupsFor(user).flatMap((id) => {
                   const group = groupsById.get(id);
                   return group ? [group] : [];
                 });
@@ -70,6 +76,7 @@ export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: 
                       <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} />
                       <span>{user.display_name}{user.active === 0 && <small className="block text-text-muted">حساب غیرفعال</small>}</span>
                     </Link>
+                    {manager && <small className="block text-text-muted">مدیر مستقیم: {manager.display_name}</small>}
                     {companyWide || memberships.length === 0 ? (
                       <small className="block text-text-muted">{companyWide ? "همه گروه‌ها" : "بدون گروه"}</small>
                     ) : (

@@ -33,7 +33,8 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/admin/user
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   try {
-    const lockOwners = body?.roles !== undefined || body?.role !== undefined || body?.active !== undefined;
+    const changeManager = body?.direct_manager_id !== undefined;
+    const lockOwners = changeManager || body?.roles !== undefined || body?.role !== undefined || body?.active !== undefined;
     return await adminUserTransaction(guard.session.organizationId, lockOwners, async () => {
       // Serialize edits to the user row and its role assignments together.
       const target = await findUserInOrg(userId, guard.session.organizationId, true);
@@ -47,7 +48,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/admin/user
       await updateUser(userId, guard.session.organizationId, plan.sets, plan.values);
       if (plan.roles) await setRoles(userId, plan.roles, plan.roleEnds);
 
-      if (changesAccess) {
+      if (changesAccess || changeManager) {
         const updated = await findUserInOrg(userId, guard.session.organizationId);
         if (!updated) throw new Error("Edited user no longer exists");
         const oldRoles = (previousRoles.length ? previousRoles : [target.role]).sort();
@@ -55,7 +56,10 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/admin/user
         const oldGroups = userGroupIds(target);
         const newGroups = userGroupIds(updated);
         const changes: Record<string, { old?: unknown; new: unknown }> = {};
-        if (JSON.stringify(oldRoles) !== JSON.stringify(newRoles)) changes.roles = { old: oldRoles, new: newRoles };
+        if (changeManager && target.direct_manager_id !== updated.direct_manager_id) {
+          changes.direct_manager_id = { old: target.direct_manager_id, new: updated.direct_manager_id };
+        }
+        if (changesAccess && JSON.stringify(oldRoles) !== JSON.stringify(newRoles)) changes.roles = { old: oldRoles, new: newRoles };
         if (JSON.stringify(oldGroups) !== JSON.stringify(newGroups)) changes.group_ids = { old: oldGroups, new: newGroups };
         if (plan.roles && JSON.stringify(Object.entries(previousEnds).sort()) !== JSON.stringify(Object.entries(plan.roleEnds ?? {}).sort())) {
           changes.role_ends = { old: previousEnds, new: plan.roleEnds ?? {} };

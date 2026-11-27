@@ -38,6 +38,7 @@ interface UserRow {
   display_name: string;
   role: Role;
   roles: Role[];
+  direct_manager_id: number | null;
   role_ends?: Partial<Record<Role, string>>;
   group_id: number | null;
   additional_group_ids: number[];
@@ -711,6 +712,13 @@ export default function AdminUsersPage() {
                 user={u}
                 onSave={(v) => send(`/api/admin/users/${u.id}`, "PATCH", { telegram_chat_id: v })}
               />
+            </div>
+            <div className="min-w-0 border-b border-border py-2" data-tour="admin-direct-manager">
+              <SmartPicker scope="admin-direct-manager" label="مدیر مستقیم" value={String(u.direct_manager_id ?? "")}
+                items={(users ?? []).filter((candidate) => candidate.id !== u.id && (candidate.active || candidate.id === u.direct_manager_id))
+                  .map((candidate) => ({ id: String(candidate.id), label: candidate.display_name }))}
+                onChange={(value) => { void send(`/api/admin/users/${u.id}`, "PATCH", { direct_manager_id: value ? Number(value) : null }); }}
+                clearLabel="بدون مدیر مستقیم" placeholder="بدون مدیر مستقیم" />
             </div>
             {renderAccountActions(u)}
           </div>
