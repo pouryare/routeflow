@@ -89,21 +89,30 @@ function GroupView({ users, groups, renderMember }: { users: ChartUser[]; groups
   }
 
   return (
-    <div className="grid gap-3">
-      {global.length > 0 && <section className="rounded-lg border border-border p-3">
-        <h3 className="font-medium">همهٔ گروه‌ها</h3>
-        <ul className="chart-group-branches mt-2 grid gap-x-6 gap-y-1 md:grid-cols-2 xl:grid-cols-3">
+    <div>
+      {global.length > 0 && <details className="mx-auto w-full max-w-md rounded-lg border border-border p-3">
+        <summary className="min-h-11 cursor-pointer break-words font-medium">
+          همهٔ گروه‌ها <span className="ms-2 text-xs font-normal text-text-muted">{faNum(global.length)} همکار</span>
+        </summary>
+        <ul className="mt-2 space-y-1">
           {global.map((user) => <li key={user.id}>
             {renderMember(user, `global:${user.id}`, user.roles.filter(hasAllGroups).map((role) => ROLE_LABEL[role]).join("، "))}
           </li>)}
         </ul>
-      </section>}
-      <div className="grid items-start gap-3 md:grid-cols-2">
-        {groups.map((group) => <GroupBranch key={group.id} title={group.name} roles={byGroup.get(group.id)!}
-          renderMember={renderMember} branch={`group:${group.id}`} group={group} />)}
-        {unassigned.size > 0 && <GroupBranch title="بدون گروه" roles={unassigned} renderMember={renderMember} branch="unassigned" />}
-        {!groups.length && <p className="text-sm text-text-muted">هنوز گروهی تعریف نشده است.</p>}
-      </div>
+      </details>}
+      {(groups.length > 0 || unassigned.size > 0) && (
+        <div className="chart-group-viewport">
+          <ul aria-label="گروه‌های سازمان" className="chart-group-row">
+            {groups.map((group) => <li key={group.id}>
+              <GroupBranch title={group.name} roles={byGroup.get(group.id)!} renderMember={renderMember} branch={`group:${group.id}`} group={group} />
+            </li>)}
+            {unassigned.size > 0 && <li>
+              <GroupBranch title="بدون گروه" roles={unassigned} renderMember={renderMember} branch="unassigned" />
+            </li>}
+          </ul>
+        </div>
+      )}
+      {!groups.length && <p className="mt-2 text-sm text-text-muted">هنوز گروهی تعریف نشده است.</p>}
     </div>
   );
 }
@@ -118,7 +127,7 @@ function GroupBranch({ title, roles, renderMember, branch, group }: {
   const members = new Set([...roles.values()].flatMap((members) => members.map(({ id }) => id)));
   const managers = (roles.get("group_manager") ?? []).filter((user) => user.active !== 0);
   return (
-    <details className="min-w-0 rounded-lg border border-border p-3">
+    <details className="min-w-0 rounded-lg border border-border bg-surface p-3">
       <summary className="min-h-11 cursor-pointer break-words">
         <span className="font-medium">{title}</span>
         <span className="ms-2 text-xs text-text-muted">{faNum(members.size)} همکار{group?.active === 0 ? " · غیرفعال" : ""}</span>

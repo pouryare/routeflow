@@ -5918,3 +5918,48 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   top: 1.3rem;
   border-block-start: 2px solid var(--accent);
 }
+
+.chart-group-row {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 0 0;
+  list-style: none;
+}
+.chart-group-row > li { min-width: 0; }
+@media (min-width: 1024px) {
+  .chart-group-viewport { overflow-x: auto; padding-block-end: 0.5rem; }
+  .chart-group-row {
+    position: relative;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(16rem, 1fr);
+    align-items: start;
+    min-inline-size: min-content;
+    padding-block-start: 1.5rem;
+  }
+  .chart-group-row > li {
+    position: relative;
+    padding-block-start: 0.75rem;
+  }
+  .chart-group-row::before, .chart-group-row > li::before, .chart-group-row > li::after {
+    content: "";
+    position: absolute;
+    border-color: var(--border);
+    border-style: solid;
+    border-width: 0;
+  }
+  .chart-group-row::before, .chart-group-row > li::after {
+    inset-inline-start: 50%;
+    block-size: 0.75rem;
+    border-inline-start-width: 1px;
+  }
+  .chart-group-row::before { inset-block-start: 0.75rem; }
+  .chart-group-row > li::after { inset-block-start: 0; }
+  .chart-group-row > li::before {
+    inset-block-start: 0;
+    inset-inline: -0.375rem;
+    border-block-start-width: 1px;
+  }
+  .chart-group-row > li:first-child::before { inset-inline-start: 50%; }
+  .chart-group-row > li:last-child::before { inset-inline-end: 50%; }
+}
