@@ -53,7 +53,7 @@ const eslintConfig = defineConfig([
      * was told to look away.
      * The storage trash shows private, owner-only previews that must not enter the optimiser's
      * shared cache. */
-    files: ["components/meridian/Avatar.tsx", "app/(shell)/sales/admin/users/page.tsx", "components/storage/StorageTrash.tsx"],
+    files: ["components/meridian/Avatar.tsx", "app/(shell)/people/users/page.tsx", "components/storage/StorageTrash.tsx"],
     rules: { "@next/next/no-img-element": "off" },
   },
   {
