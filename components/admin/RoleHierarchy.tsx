@@ -58,9 +58,9 @@ function ProfileLink({ user, returnQuery }: { user: ChartUser; returnQuery: stri
 
 function ReportingLine({ user, manager, returnQuery }: { user: ChartUser; manager: ChartUser; returnQuery: string }) {
   return (
-    <figure className="my-1 rounded border border-accent p-2" aria-label={`گزارش‌دهی ${user.display_name} به ${manager.display_name}`}>
+    <figure className="chart-row rounded border border-accent px-2" aria-label={`گزارش‌دهی ${user.display_name} به ${manager.display_name}`}>
       <figcaption className="text-xs font-medium text-accent">مدیر مستقیم</figcaption>
-      <div className="chart-report-pair">
+      <div className="chart-row chart-report-pair">
         <ProfileLink user={manager} returnQuery={returnQuery} />
         <div className="chart-report-line">
           <ProfileLink user={user} returnQuery={returnQuery} />
@@ -91,31 +91,27 @@ function GroupView({ users, groups, renderMember }: { users: ChartUser[]; groups
   }
 
   return (
-    <div>
-      {global.length > 0 && <details className="mx-auto w-full max-w-md rounded-lg border border-border p-3">
-        <summary className="min-h-11 cursor-pointer break-words font-medium">
-          همهٔ گروه‌ها <span className="ms-2 text-xs font-normal text-text-muted">{faNum(global.length)} همکار</span>
-        </summary>
-        <ul className="mt-2 space-y-1">
-          {global.map((user) => <li key={user.id}>
-            {renderMember(user, `global:${user.id}`, user.roles.filter(hasAllGroups).map((role) => ROLE_LABEL[role]).join("، "))}
-          </li>)}
-        </ul>
-      </details>}
-      {(groups.length > 0 || unassigned.size > 0) && (
-        <div className="chart-group-viewport">
-          <ul aria-label="گروه‌های سازمان" className="chart-group-row">
-            {groups.map((group) => <li key={group.id}>
-              <GroupBranch title={group.name} roles={byGroup.get(group.id)!} renderMember={renderMember} branch={`group:${group.id}`} group={group} />
+    <ul aria-label="گروه‌های سازمان" className="chart-row chart-lane">
+      {global.length > 0 && <li>
+        <details className="chart-disclosure">
+          <summary className="chart-heading">
+            همهٔ گروه‌ها <span className="text-xs font-normal text-text-muted">{faNum(global.length)} همکار</span>
+          </summary>
+          <ul className="chart-row">
+            {global.map((user) => <li key={user.id} className="chart-person">
+              {renderMember(user, `global:${user.id}`, user.roles.filter(hasAllGroups).map((role) => ROLE_LABEL[role]).join("، "))}
             </li>)}
-            {unassigned.size > 0 && <li>
-              <GroupBranch title="بدون گروه" roles={unassigned} renderMember={renderMember} branch="unassigned" />
-            </li>}
           </ul>
-        </div>
-      )}
-      {!groups.length && <p className="mt-2 text-sm text-text-muted">هنوز گروهی تعریف نشده است.</p>}
-    </div>
+        </details>
+      </li>}
+      {groups.map((group) => <li key={group.id}>
+        <GroupBranch title={group.name} roles={byGroup.get(group.id)!} renderMember={renderMember} branch={`group:${group.id}`} group={group} />
+      </li>)}
+      {unassigned.size > 0 && <li>
+        <GroupBranch title="بدون گروه" roles={unassigned} renderMember={renderMember} branch="unassigned" />
+      </li>}
+      {!groups.length && <li className="text-sm text-text-muted">هنوز گروهی تعریف نشده است.</li>}
+    </ul>
   );
 }
 
@@ -129,24 +125,24 @@ function GroupBranch({ title, roles, renderMember, branch, group }: {
   const members = new Set([...roles.values()].flatMap((members) => members.map(({ id }) => id)));
   const managers = (roles.get("group_manager") ?? []).filter((user) => user.active !== 0);
   return (
-    <details className="min-w-0 rounded-lg border border-border bg-surface p-3">
-      <summary className="min-h-11 cursor-pointer break-words">
+    <details className="chart-disclosure">
+      <summary className="chart-heading">
         <span className="font-medium">{title}</span>
         <span className="ms-2 text-xs text-text-muted">{faNum(members.size)} همکار{group?.active === 0 ? " · غیرفعال" : ""}</span>
-        {group && <span className="block pt-1 text-xs text-text-muted">
+        {group && <span className="text-xs text-text-muted">
           {managers.length ? `مدیران: ${managers.map(({ display_name }) => display_name).join("، ")}` : "مدیر فعال تعیین نشده است"}
         </span>}
       </summary>
-      {roles.size ? <ul className="chart-group-branches chart-group-roles">
+      {roles.size ? <ul className="chart-row chart-connected">
         {ROLES.map((role) => {
           const people = roles.get(role);
           if (!people) return null;
           return (
-            <li key={role} className="chart-group-role">
-              <h4 className="text-sm font-medium">{ROLE_LABEL[role]}</h4>
-              <ul className="chart-group-branches chart-group-members">
+            <li key={role} className="chart-row chart-group-role">
+              <h4 className="chart-label">{ROLE_LABEL[role]}</h4>
+              <ul className="chart-row chart-group-members chart-connected">
                 {people.map((user) => (
-                  <li key={user.id}>
+                  <li key={user.id} className="chart-person">
                     {renderMember(user, `${branch}:${role}:${user.id}`, group ? (user.group_id === group.id ? "گروه اصلی" : "گروه اضافی") : undefined)}
                   </li>
                 ))}
@@ -154,7 +150,7 @@ function GroupBranch({ title, roles, renderMember, branch, group }: {
             </li>
           );
         })}
-      </ul> : <p className="mt-2 text-sm text-text-muted">هنوز همکار ثبت‌شده‌ای در این گروه نیست.</p>}
+      </ul> : <p className="text-sm text-text-muted">هنوز همکار ثبت‌شده‌ای در این گروه نیست.</p>}
     </details>
   );
 }
@@ -174,18 +170,18 @@ export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: 
   function renderMember(user: ChartUser, context: string, caption?: string) {
     const manager = user.direct_manager_id == null ? undefined : usersById.get(user.direct_manager_id);
     const expanded = selected === context;
-    return <>
-      <div className="flex flex-wrap items-center gap-x-3">
+    return (
+      <div className="chart-row chart-member">
         <ProfileLink user={user} returnQuery={returnQuery} />
         {manager && <Button variant="ghost" size="sm" className="touch min-h-11 whitespace-normal text-accent"
           aria-expanded={expanded} aria-label={`رابطهٔ مدیر مستقیم ${user.display_name}`}
           onPress={() => setSelected(expanded ? undefined : context)}>
           مدیر مستقیم
         </Button>}
+        {caption && <span className="text-xs text-text-muted">{caption}</span>}
+        {manager && expanded && <ReportingLine {...{ user, manager, returnQuery }} />}
       </div>
-      {caption && <p className="text-xs text-text-muted">{caption}</p>}
-      {manager && expanded && <ReportingLine {...{ user, manager, returnQuery }} />}
-    </>;
+    );
   }
 
   function renderNode({ role, children }: RoleNode) {
@@ -195,12 +191,12 @@ export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: 
     const groupCount = new Set(members.flatMap(groupsFor).filter((id) => groupsById.has(id))).size;
     const summary = companyWide ? "همه گروه‌ها" : groupCount ? `${faNum(groupCount)} گروه` : "بدون گروه";
     return (
-      <li key={role} className="role-chart__node">
-        <div className="role-chart__card min-w-0 rounded-lg border border-border bg-surface p-2">
-          <div className="px-2 py-2">
+      <li key={role} className="chart-row role-chart__node">
+        <div className="chart-row role-chart__card rounded-lg border border-border bg-surface px-2">
+          <div className="chart-row px-2">
             <h3 className="break-words font-medium">{ROLE_LABEL[role]}</h3>
             <p className="text-xs text-text-muted">{faNum(members.length)} حساب · {summary}</p>
-            {companyWide && members.length > 0 && groups.length > 0 && <details className="mt-1 text-xs text-text-muted">
+            {companyWide && members.length > 0 && groups.length > 0 && <details className="chart-disclosure chart-inline-details text-xs text-text-muted">
               <summary className="min-h-11 cursor-pointer py-2">فهرست گروه‌ها ({faNum(groups.length)})</summary>
               <ul className="flex flex-wrap gap-1">
                 {groups.map((group) => <li key={group.id} className="rounded border border-border px-1.5">
@@ -209,16 +205,16 @@ export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: 
               </ul>
             </details>}
           </div>
-          {members.length > 0 && <div className="border-t border-border px-2 pt-2">
-            <ul className="space-y-2 text-sm">
+          {members.length > 0 && <div className="chart-row border-s border-border ps-2">
+            <ul className="chart-row text-sm">
               {members.map((user) => {
                 const memberships = groupsFor(user).flatMap((id) => {
                   const group = groupsById.get(id);
                   return group ? [group] : [];
                 });
                 return (
-                  <li key={user.id} className="min-w-0">
-                  <div className="min-w-0 break-words">
+                  <li key={user.id} className="chart-person">
+                  <div className="chart-row">
                     {renderMember(user, `role:${role}:${user.id}`)}
                     {companyWide || memberships.length === 0 ? (
                       <small className="block text-text-muted">{companyWide ? "همه گروه‌ها" : "بدون گروه"}</small>
@@ -244,7 +240,7 @@ export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: 
             </Button>
           </div>}
         </div>
-        {children && <ul className="role-chart__branches">{children.map(renderNode)}</ul>}
+        {children && <ul className="chart-row chart-connected">{children.map(renderNode)}</ul>}
       </li>
     );
   }
@@ -262,9 +258,9 @@ export default function RoleHierarchy({ users, groups, returnQuery, onFilter }: 
           بر اساس نقش
         </Button>
       </div>
-      <div id={controlId}>
+      <div id={controlId} className="chart-scroll" tabIndex={0} role="region" aria-label="پیمایش افقی چارت سازمانی" dir="rtl">
         {view === "groups" ? <GroupView {...{ users, groups, renderMember }} /> : (
-          <ul className="role-chart" dir="rtl">
+          <ul className="chart-row chart-lane">
             {users.some((user) => user.roles.includes("platform_owner")) && renderNode({ role: "platform_owner" })}
             {renderNode(hierarchy)}
           </ul>
