@@ -5897,3 +5897,24 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
     grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 1fr));
   }
 }
+
+.chart-group-branches, .chart-report-line {
+  margin-inline-start: 0.5rem;
+  padding-inline-start: 0.9rem;
+  border-inline-start: 1px solid var(--border);
+}
+.chart-group-branches > li, .chart-report-line { position: relative; min-width: 0; }
+.chart-group-branches > li::before, .chart-report-line::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: 100%;
+  top: 0.7rem;
+  inline-size: 0.9rem;
+  border-block-start: 1px solid var(--border);
+}
+.chart-report-line { border-inline-start: 2px solid var(--accent); }
+.chart-report-line::before {
+  inset-inline: 0 auto;
+  top: 1.3rem;
+  border-block-start: 2px solid var(--accent);
+}
