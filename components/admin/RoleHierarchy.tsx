@@ -60,9 +60,11 @@ function ReportingLine({ user, manager, returnQuery }: { user: ChartUser; manage
   return (
     <figure className="my-1 rounded border border-accent p-2" aria-label={`گزارش‌دهی ${user.display_name} به ${manager.display_name}`}>
       <figcaption className="text-xs font-medium text-accent">مدیر مستقیم</figcaption>
-      <ProfileLink user={manager} returnQuery={returnQuery} />
-      <div className="chart-report-line">
-        <ProfileLink user={user} returnQuery={returnQuery} />
+      <div className="chart-report-pair">
+        <ProfileLink user={manager} returnQuery={returnQuery} />
+        <div className="chart-report-line">
+          <ProfileLink user={user} returnQuery={returnQuery} />
+        </div>
       </div>
     </figure>
   );
@@ -135,14 +137,14 @@ function GroupBranch({ title, roles, renderMember, branch, group }: {
           {managers.length ? `مدیران: ${managers.map(({ display_name }) => display_name).join("، ")}` : "مدیر فعال تعیین نشده است"}
         </span>}
       </summary>
-      {roles.size ? <ul className="chart-group-branches mt-2 space-y-3">
+      {roles.size ? <ul className="chart-group-branches chart-group-roles">
         {ROLES.map((role) => {
           const people = roles.get(role);
           if (!people) return null;
           return (
-            <li key={role}>
+            <li key={role} className="chart-group-role">
               <h4 className="text-sm font-medium">{ROLE_LABEL[role]}</h4>
-              <ul className="chart-group-branches mt-1 space-y-1">
+              <ul className="chart-group-branches chart-group-members">
                 {people.map((user) => (
                   <li key={user.id}>
                     {renderMember(user, `${branch}:${role}:${user.id}`, group ? (user.group_id === group.id ? "گروه اصلی" : "گروه اضافی") : undefined)}

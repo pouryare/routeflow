@@ -5898,6 +5898,9 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   }
 }
 
+.chart-group-roles { margin-block-start: 0.5rem; }
+.chart-group-members { margin-block-start: 0.25rem; }
+.chart-group-branches { display: grid; gap: 0.5rem; }
 .chart-group-branches, .chart-report-line {
   margin-inline-start: 0.5rem;
   padding-inline-start: 0.9rem;
@@ -5931,15 +5934,67 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   .chart-group-viewport { overflow-x: auto; padding-block-end: 0.5rem; }
   .chart-group-row {
     position: relative;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(16rem, 1fr);
-    align-items: start;
-    min-inline-size: min-content;
+    display: flex;
+    align-items: flex-start;
+    inline-size: max-content;
+    min-inline-size: 100%;
     padding-block-start: 1.5rem;
   }
   .chart-group-row > li {
     position: relative;
+    flex: 1 0 auto;
+    min-inline-size: 12rem;
     padding-block-start: 0.75rem;
+  }
+  .chart-group-branches {
+    display: flex;
+    align-items: flex-start;
+    margin-inline-start: 0;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+  .chart-group-roles {
+    position: relative;
+    padding-block-start: 0.75rem;
+  }
+  .chart-group-role {
+    flex: 1 0 auto;
+    min-inline-size: 8.5rem;
+    padding: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+  }
+  .chart-group-roles::before {
+    content: "";
+    position: absolute;
+    inset: 0.25rem 0.5rem auto;
+    border-block-start: 1px solid var(--border);
+  }
+  .chart-group-branches > li::before { display: none; }
+  .chart-group-roles > li::before {
+    display: block;
+    inset: -0.55rem auto auto 50%;
+    inline-size: 0;
+    block-size: 0.5rem;
+    border-inline-start: 1px solid var(--border);
+  }
+  .chart-group-members > li { min-inline-size: 7.5rem; }
+  .chart-report-pair {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.5rem;
+  }
+  .chart-group-members .chart-report-pair { flex-wrap: nowrap; }
+  .chart-report-line {
+    margin-inline-start: 0;
+    padding-inline-start: 1rem;
+    border-inline-start: 0;
+  }
+  .chart-report-line::before {
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    inline-size: 0.75rem;
   }
   .chart-group-row::before, .chart-group-row > li::before, .chart-group-row > li::after {
     content: "";
