@@ -1,5 +1,6 @@
 "use client";
 
+import { sendUpload } from "@/lib/uploads/send";
 import { useRef, useState } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
@@ -15,7 +16,7 @@ async function send(file: File, confirm: boolean, groupId: string): Promise<Repl
   const body = new FormData();
   body.set("file", file);
   if (groupId) body.set("group_id", groupId);
-  const res = await fetch(confirm ? "/api/admin/data/import" : "/api/admin/data/preview", { method: "POST", body }).catch(() => null);
+  const res = await sendUpload(confirm ? "/api/admin/data/import" : "/api/admin/data/preview", body).catch(() => null);
   if (!res) return { error: "ارتباط برقرار نشد" };
   return ((await res.json().catch(() => null)) as Reply | null) ?? { error: "پاسخ نامعتبر" };
 }

@@ -5,6 +5,7 @@ import RoleHierarchy from "@/components/admin/RoleHierarchy";
 import UserGroupField from "@/components/admin/UserGroupField";
 import UserRoleField from "@/components/admin/UserRoleField";
 import { groupAssignmentRole, hasAllGroups } from "@/lib/userGroups";
+import { sendUpload } from "@/lib/uploads/send";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import { FieldInput } from "@/components/FieldInput";
 import { PasswordInput } from "@/components/TextInput";
@@ -87,25 +88,34 @@ function TelegramCell({ user, onSave }: { user: UserRow; onSave: (v: string | nu
 function AvatarCell({
   user,
   onSave,
+  onUploaded,
 }: {
   user: UserRow;
+  onUploaded: (avatarUrl: string) => void;
   onSave: (v: string | null) => Promise<boolean>;
 }) {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   async function upload(file: File) {
     setBusy(true);
+    setUploadError(null);
     try {
       const form = new FormData();
       form.append("file", await shrinkPhoto(file, { maxEdge: 512 }));
       form.append("user_id", String(user.id));
-      const res = await fetch("/api/photos/avatar", { method: "POST", body: form });
-      // The upload route already wrote the row, so on failure there is nothing to undo
-      // here; on success the value is already correct and this is belt-and-braces for the
-      // case where the row was edited between the two requests.
-      if (res.ok) await onSave(`/api/users/${user.id}/avatar`);
+      const res = await sendUpload("/api/photos/avatar", form);
+      const reply = await res.json().catch(() => null);
+      if (!res.ok) {
+        setUploadError(friendlyError(reply?.error, "عکس بارگذاری نشد؛ دوباره تلاش کنید"));
+        return;
+      }
+      setOpen(false);
+      if (typeof reply?.avatar_url === "string") onUploaded(reply.avatar_url);
+    } catch {
+      setUploadError("عکس بارگذاری نشد؛ دوباره تلاش کنید");
     } finally {
       setBusy(false);
     }
@@ -116,7 +126,7 @@ function AvatarCell({
       <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} size={34} />
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => { setUploadError(null); setOpen((v) => !v); }}
         aria-expanded={open}
         aria-label={`انتخاب عکس برای ${user.display_name}`}
         className="flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-border px-2 py-1 text-xs text-text transition-colors hover:border-accent"
@@ -131,6 +141,7 @@ function AvatarCell({
               <button
                 key={p.key}
                 type="button"
+                disabled={busy}
                 onClick={() => onSave(`/api/users/${user.id}/avatar?key=${p.key}`)}
                 className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-border transition-colors hover:border-accent"
                 title={p.label_fa}
@@ -180,6 +191,7 @@ function AvatarCell({
             {user.avatar_url ? (
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => onSave("")}
                 className="cursor-pointer rounded-md border border-border px-2 py-1 text-xs text-text-muted transition-colors hover:border-crit"
               >
@@ -187,6 +199,7 @@ function AvatarCell({
                 حذف عکس
               </button>
             ) : null}
+      {uploadError && <p role="alert" className="w-full text-xs text-crit">{uploadError}</p>}
           </div>
         </div>
       ) : null}
@@ -238,7 +251,7 @@ export default function AdminUsersPage() {
     setGroups(gData.groups ?? []);
     /* A company with no accounts yet (made before «مدیر اول» was part of the form) needs an owner first:
        offer the role and a strong password, so only the username is left to type. */
-    if ((uData.users ?? []).length === 0) setForm((f) => (f.password || f.username ? f : { ...f, role: "owner", group_ids: [], password: generatePassword(undefined, 14) }));
+    if ((uData.users ?? []).length === 0) setForm((f) => (f.password || f.username ? f : { ...f, roles: ["owner"], group_ids: [], password: generatePassword(undefined, 14) }));
   }, []);
 
   useRunAfterMount(load);
@@ -441,6 +454,8 @@ export default function AdminUsersPage() {
                     <td className="p-2">
                       <AvatarCell
                         user={u}
+                        onUploaded={(avatar_url) => setUsers((current) =>
+                          current?.map((person) => person.id === u.id ? { ...person, avatar_url } : person) ?? null)}
                         onSave={(v) => send(`/api/admin/users/${u.id}`, "PATCH", { avatar_url: v ?? "" })}
                       />
                     </td>

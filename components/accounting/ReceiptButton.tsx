@@ -1,5 +1,6 @@
 "use client";
 
+import { sendUpload } from "@/lib/uploads/send";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
@@ -16,7 +17,7 @@ export default function ReceiptButton({ journalId, has }: { journalId: number; h
     setState("sending");
     const form = new FormData();
     form.append("file", await shrinkPhoto(file));
-    const res = await fetch(`/api/accounting/expenses/${journalId}/receipt`, { method: "POST", body: form }).catch(() => null);
+    const res = await sendUpload(`/api/accounting/expenses/${journalId}/receipt`, form).catch(() => null);
     if (res?.ok) {
       setState("idle");
       router.refresh();

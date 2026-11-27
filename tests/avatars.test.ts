@@ -170,9 +170,9 @@ describe("avatar upload and serve", () => {
     const res = await upload(tokenFor(owner, "owner"), driver, await solidPng());
     expect(res.status).toBe(200);
     const json = (await res.json()) as { avatar_url: string };
-    expect(json.avatar_url).toBe(`/api/users/${driver}/avatar`);
+    expect(json.avatar_url).toMatch(new RegExp(`^/api/users/${driver}/avatar\\?v=[a-f0-9-]{36}$`));
     // and the row points at it in the same request — no window with bytes but no pointer
-    expect(await avatarOf(driver)).toBe(`/api/users/${driver}/avatar`);
+    expect(await avatarOf(driver)).toBe(json.avatar_url);
   });
 
   it("the uploaded avatar is servable, and re-encoded down to the avatar cap", async () => {

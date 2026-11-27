@@ -1,5 +1,6 @@
 "use client";
 
+import { sendUpload } from "@/lib/uploads/send";
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -44,7 +45,7 @@ export default function ProductInfoEditor({ products }: { products: InfoProduct[
     setBusy(true); setMsg("");
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch("/api/content-images", { method: "POST", body: form }).catch(() => null);
+    const res = await sendUpload("/api/content-images", form).catch(() => null);
     const j = (await res?.json().catch(() => null)) as { id?: number; error?: string } | null;
     setBusy(false);
     if (fileRef.current) fileRef.current.value = "";
