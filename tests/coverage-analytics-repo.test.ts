@@ -37,7 +37,7 @@ let manager = 0;
 
 /** The panels this repo feeds used to live on `/analytics`, which proxy.ts kept away
  *  from a فروشنده because every figure on it is a whole-group aggregate. Folding them
- *  into `/sales/dashboard` — a page a فروشنده CAN reach — moved that boundary from the
+ *  into `/reports/sales` — a page a فروشنده CAN reach — moved that boundary from the
  *  edge of the app into this function's scoping, so these tests are what now holds it. */
 beforeEach(async () => {
   const db = getDb();

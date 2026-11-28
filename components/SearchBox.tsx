@@ -78,7 +78,7 @@ export default function SearchBox({
   hideResults?: boolean;
   /** Force the box open on mount — for pages where the search box must always be visible. */
   defaultExpanded?: boolean;
-  /** Render in document flow instead of absolute overlay — for non-map pages like /leads. */
+  /** Render in document flow instead of absolute overlay — for non-map pages like /crm/map-pins. */
   inline?: boolean;
 }) {
   const [query, setQuery] = useState("");
@@ -311,7 +311,7 @@ export default function SearchBox({
       // so opening the search never buries the locate button. The sidebar toggle is
       // hidden by the parent for the duration, which is what frees the right end.
       //
-      // Inline: document flow, centered in the page container — for non-map pages like /leads.
+      // Inline: document flow, centered in the page container — for non-map pages like /crm/map-pins.
       className={
         inline
           ? "relative mx-auto w-72 max-w-full"

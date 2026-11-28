@@ -1,5 +1,6 @@
 "use client";
 
+import { sendUpload } from "@/lib/uploads/send";
 import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@heroui/react";
 import BottomSheet from "@/components/mobile/BottomSheet";
@@ -66,10 +67,8 @@ export default function CompanySheet({ editing, onClose, onSaved, onAddAddress }
       const body = editing
         ? { name: name.trim(), ...(logo !== undefined ? { logo } : {}) }
         : { name: name.trim(), hostname: hostname.trim(), logo: logo ?? undefined, username: username.trim(), display_name: displayName.trim(), password };
-      const res = await fetch(editing ? `/api/admin/companies/${editing.id}` : "/api/admin/companies", {
+      const res = await sendUpload(editing ? `/api/admin/companies/${editing.id}` : "/api/admin/companies", { fields: body, attachment: "logo" }, {
         method: editing ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
@@ -77,6 +76,8 @@ export default function CompanySheet({ editing, onClose, onSaved, onAddAddress }
         return;
       }
       onSaved();
+    } catch {
+      setError("ذخیره نشد؛ دوباره تلاش کنید");
     } finally {
       setBusy(false);
     }

@@ -44,6 +44,6 @@ describe("who is offered a new order", () => {
   });
 
   it("the pocket offers the planner only to roles that can open it", () => {
-    expect(fs.readFileSync("components/pocket/Pocket.tsx", "utf8")).toMatch(/\{canPlan && <Link className="btn ghost" href="\/planner">/);
+    expect(fs.readFileSync("components/pocket/Pocket.tsx", "utf8")).toMatch(/\{canPlan && <Link className="btn ghost" href="\/operations\/route-planner">/);
   });
 });

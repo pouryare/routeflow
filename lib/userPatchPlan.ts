@@ -3,12 +3,14 @@
  *  the lookups it names (group, username and last-owner checks), so each rule can be read and tested on
  *  its own. */
 
-import { hasAllGroups, validGroupIds } from "@/lib/userGroups";
-import { ROLES, type Role, type UserRow } from "@/lib/db";
+import { allowsMultipleGroups, groupAssignmentRole, hasAllGroups, primaryUserRole, validGroupIds, validUserRoles } from "@/lib/userGroups";
+import { type Role, type UserRow } from "@/lib/db";
+import { roleEndsFor, rolesFor, type RoleEnds } from "@/lib/repo/userRoles";
 import { hashPassword } from "@/lib/auth";
 import { groupExists } from "@/lib/repo/groupsAdmin";
-import { otherActiveOwners, usernameTakenInOrg } from "@/lib/repo/usersAdmin";
+import { canAssignDirectManager, otherActiveOwners, usernameTakenInOrg } from "@/lib/repo/usersAdmin";
 import { loanBalanceOf } from "@/lib/repo/staffLoans";
+import { tehranTodayIso } from "@/lib/jalali";
 import { faToman } from "@/lib/format";
 
 export const MIN_PASSWORD = 8;
@@ -22,7 +24,7 @@ async function deactivationRefusal(target: UserRow, organizationId: number): Pro
 }
 
 export type UserPatchPlan =
-  | { ok: true; sets: string[]; values: (string | number | null)[] }
+  | { ok: true; sets: string[]; values: (string | number | null)[]; roles?: Role[]; roleEnds?: RoleEnds }
   | { ok: false; error: string; status: number };
 
 const fail = (error: string, status: number): UserPatchPlan => ({ ok: false, error, status });
@@ -79,33 +81,60 @@ export async function planUserPatch(
     values.push(username);
   }
 
-  const nextRole = body?.role as Role | undefined;
-  if (nextRole !== undefined) {
-    if (!ROLES.includes(nextRole)) {
-      return fail("نقش نامعتبر است", 400);
-    }
-    /* Same rule as the create route, and for the same reason: there is exactly one
-       platform_owner and UNTOUCHABLE is gone from lib/impersonation.ts. Promoting a
-       colleague here would hand them the ability to act as anyone in any tenant. */
-    if (nextRole === "platform_owner") {
+  let roles: Role[] | undefined;
+  let roleEnds: RoleEnds | undefined;
+  if (body?.role_ends !== undefined && body.roles === undefined && body.role === undefined) {
+    return fail("برای تعیین پایان دسترسی، نقش‌ها را هم انتخاب کنید", 400);
+  }
+  if (body?.roles !== undefined || body?.role !== undefined) {
+    const requested = validUserRoles(body.roles === undefined ? [body.role] : body.roles);
+    if (!requested) return fail("نقش نامعتبر است", 400);
+    if (target.role === "platform_owner" || requested.includes("platform_owner")) {
       return fail("این نقش فقط برای بنیان‌گذار سامانه است", 400);
     }
+    // Single-role clients replace the primary role and retain other assignments.
+    roles = body.roles === undefined
+      ? [...new Set([...requested, ...(await rolesFor(target.id)).filter((role) => role !== target.role)])]
+      : requested;
+    const nextRole = primaryUserRole(roles, body.roles === undefined ? undefined : target.role);
     if (await wouldStrandTheApp(target, nextRole !== "owner")) {
       return fail("این تنها مالک فعال است. اول یک مالک دیگر بسازید.", 409);
+    }
+    const currentEnds = await roleEndsFor(target.id);
+    const requestedEnds = body.role_ends;
+    if (requestedEnds !== undefined && (!requestedEnds || typeof requestedEnds !== "object" || Array.isArray(requestedEnds))) {
+      return fail("تاریخ پایان نقش نامعتبر است", 400);
+    }
+    roleEnds = {};
+    for (const role of roles) {
+      const supplied = (requestedEnds as Record<string, unknown> | undefined)?.[role];
+      const old = currentEnds[role];
+      const value = supplied === undefined ? old : supplied;
+      if (value === null || value === undefined || value === "") continue;
+      if (role === nextRole || role === "owner" || role === "platform_owner") {
+        return fail("نقش اصلی حساب باید دائمی باشد", 400);
+      }
+      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return fail("تاریخ پایان نقش نامعتبر است", 400);
+      const day = new Date(value);
+      if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value || value < tehranTodayIso()) {
+        return fail("تاریخ پایان نقش باید امروز یا بعد از آن باشد", 400);
+      }
+      roleEnds[role] = value;
     }
     sets.push("role = ?");
     values.push(nextRole);
     bumpVersion = true;
   }
 
-  const finalRole = nextRole ?? target.role;
-  if (body?.group_ids !== undefined || body?.group_id !== undefined || nextRole !== undefined) {
+  if (body?.group_ids !== undefined || body?.group_id !== undefined || roles !== undefined) {
+    const held = roles ?? await rolesFor(target.id);
+    const finalRole = groupAssignmentRole(held.length ? held : [target.role]);
     const rawGroups = body?.group_ids !== undefined ? body.group_ids
       : body?.group_id !== undefined ? (body.group_id === null ? [] : [body.group_id])
-      : target.group_id === null ? [] : [target.group_id, ...(finalRole === "group_manager" ? (target.additional_group_ids ?? []).map(Number) : [])];
+      : target.group_id === null ? [] : [target.group_id, ...(allowsMultipleGroups(finalRole) ? (target.additional_group_ids ?? []).map(Number) : [])];
     const ids = hasAllGroups(finalRole) ? [] : validGroupIds(rawGroups);
     if (!ids?.length && !hasAllGroups(finalRole)) return fail("برای این نقش، انتخاب گروه الزامی است", 400);
-    if (!ids || (finalRole !== "group_manager" && ids.length > 1)) return fail("تعداد گروه‌ها برای این نقش نامعتبر است", 400);
+    if (!ids || (!allowsMultipleGroups(finalRole) && ids.length > 1)) return fail("تعداد گروه‌ها برای این نقش نامعتبر است", 400);
     for (const id of ids) {
       if (!await groupExists(id, organizationId)) return fail("گروه پیدا نشد", 400);
     }
@@ -176,9 +205,19 @@ export async function planUserPatch(
     bumpVersion = true;
   }
 
+  if (body?.direct_manager_id !== undefined) {
+    const manager = body.direct_manager_id;
+    if (manager !== null && (typeof manager !== "number" || !Number.isSafeInteger(manager) || manager < 1 ||
+        !await canAssignDirectManager(organizationId, target.id, manager))) {
+      return fail("مدیر مستقیم باید همکار فعال همین سازمان باشد و انتخاب او نباید چرخه بسازد", 400);
+    }
+    sets.push("direct_manager_id = ?");
+    values.push(manager);
+  }
+
   if (sets.length === 0) {
     return fail("چیزی برای ذخیره نیست", 400);
   }
   if (bumpVersion) sets.push("token_version = token_version + 1");
-  return { ok: true, sets, values };
+  return { ok: true, sets, values, roles, roleEnds };
 }

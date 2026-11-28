@@ -1,6 +1,6 @@
 // What re-ordering a day would save, for the "optimise" button's label.
 //
-// The planner (orders) and /leads (runs) both offer an explicit "put these stops in a better
+// The planner (orders) and /crm/map-pins (runs) both offer an explicit "put these stops in a better
 // order" action and both want to say how much it buys before the click. They each worked that
 // out by hand -- one with 2-opt, one with nearest-neighbour -- so the same day could advertise
 // two different savings. This is the single answer, measured with the same 2-opt that

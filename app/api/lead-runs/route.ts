@@ -11,7 +11,7 @@ import { tehranTodayIso } from "@/lib/jalali";
  *
  *  The split is the whole point of the table. A driver is not shown the pool: they get
  *  `today` -- their run for today, else the most recent unfinished one, for the same reason
- *  /driver falls back rather than showing an empty screen at 00:30 after a late round.
+ *  /work/route falls back rather than showing an empty screen at 00:30 after a late round.
  *
  *  No `plain()` on a single run: readLeadRun already spreads the row into an ordinary object
  *  and builds its stops the same way, so there is no null-prototype value left to trip React

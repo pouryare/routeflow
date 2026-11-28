@@ -15,23 +15,23 @@ import { useEffect } from "react";
  *  Longest-prefix match, so /sales/orders/12 uses the orders list.
  */
 const REVEAL: Record<string, string[]> = {
-  "/sales": [".gcard", ".kblock", ".cradlewrap"],
+  "/reports/sales-summary": [".gcard", ".kblock", ".cradlewrap"],
   /* One key per HOST now, not per view. The reveal reads the pathname, which does not
      carry `?view=` -- so the board and the journey would animate as the orders list
      unless their selectors join it here. That means a page can animate a list it is not
      showing, which is a lesser evil than a page animating the wrong thing outright. */
   "/sales/orders": [".bhead", ".pocket", ".hint", ".col", ".spine__step", ".funnel__row"],
   "/sales/orders/new": [".card", ".kblock"],
-  "/sales/schedule": [".notice", ".sched > .kblock", ".card", ".kblock", ".run-column"],
-  "/sales/dashboard": [".gcard", ".dash-top > .card", ".sect"],
+  "/operations/schedule": [".notice", ".sched > .kblock", ".card", ".kblock", ".run-column"],
+  "/reports/sales": [".gcard", ".dash-top > .card", ".sect"],
   "/sales/products": [".card", ".kblock"],
-  "/sales/commission": [".card", ".kblock"],
-  "/sales/stock": [".gcard", ".stalert", ".stcard", ".card"],
-  "/sales/admin/users": [".card", ".kblock"],
-  "/sales/admin/groups": [".card", ".kblock"],
+  "/finance/commission": [".card", ".kblock"],
+  "/operations/stock": [".gcard", ".stalert", ".stcard", ".card"],
+  "/people/users": [".card", ".kblock"],
+  "/people/groups": [".card", ".kblock"],
 };
 
-/** Every shell page outside /sales: the cards its screens already use. A page with none of
+/** Every shell page outside /reports/sales-summary: the cards its screens already use. A page with none of
  *  them simply has nothing to stagger. */
 const DEFAULT_SELECTORS = [".card", ".kblock", ".gcard", ".sect", ".tile", ".pocket"];
 

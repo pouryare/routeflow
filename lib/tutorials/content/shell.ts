@@ -13,7 +13,7 @@ const OWNERS: readonly Role[] = OWNER_ROLES;
 const MANAGERS: readonly Role[] = MANAGE_ROLES;
 const LEADS: readonly Role[] = [...MANAGE_ROLES, "rep_manager"];
 const SHELL: readonly Role[] = [...LEADS, "phone_sales"];
-/** Shell roles that may record an order (canSell without the vans, who sell from /driver). */
+/** Shell roles that may record an order (canSell without the vans, who sell from /work/route). */
 const SELLERS: readonly Role[] = [...MANAGE_ROLES, "phone_sales"];
 /** Shell roles that reach «دریافت‌ها» and «شکایات» (everyone but the rep manager). */
 const MONEY: readonly Role[] = SELLERS;
@@ -23,7 +23,7 @@ const barTour = (id: string, roles: readonly Role[], tabs: [string, string][]): 
   id,
   title: "آشنایی با برنامه",
   roles,
-  screen: "/sales/today",
+  screen: "/work/today",
   autoStart: true,
   keywords: ["شروع", "منو", "پایین", "راهنما"],
   steps: [
@@ -34,20 +34,20 @@ const barTour = (id: string, roles: readonly Role[], tabs: [string, string][]): 
   ],
 });
 
-const TODAY: [string, string] = ["/sales/today", "«امروز»: کارهای امروز، عددهای مهم و کارهایی که منتظر شماست."];
+const TODAY: [string, string] = ["/work/today", "«امروز»: کارهای امروز، عددهای مهم و کارهایی که منتظر شماست."];
 const CRM: [string, string] = ["/crm", "«مشتریان و سرنخ‌ها»: پیدا کردن هر مشتری، تماس و ثبت نتیجه."];
 const ORDERS: [string, string] = ["/sales/orders", "«سفارش‌ها»: همهٔ سفارش‌ها و اینکه هر کدام در چه مرحله‌ای است."];
-const MAP: [string, string] = ["/map", "«نقشهٔ پوشش»: مشتری‌ها روی نقشه، تا ببینید کجا کار شده و کجا نه."];
+const MAP: [string, string] = ["/crm/coverage-map", "«نقشهٔ پوشش»: مشتری‌ها روی نقشه، تا ببینید کجا کار شده و کجا نه."];
 
 export const SHELL_TUTORIALS: Tutorial[] = [
   barTour("bar-manage", MANAGERS, [TODAY, CRM, ORDERS, MAP]),
-  barTour("bar-rep-manager", ["rep_manager"], [TODAY, CRM, ["/sales/tasks", "«کارتابل»: کارهای تیم، چه کسی چه کاری دارد و کدام عقب افتاده."], MAP]),
-  barTour("bar-phone", ["phone_sales"], [TODAY, CRM, ["/sales/pocket", "«کارهای من»: تماس‌ها و کارهای امروز شما به ترتیب."], ORDERS]),
+  barTour("bar-rep-manager", ["rep_manager"], [TODAY, CRM, ["/work/tasks", "«کارتابل»: کارهای تیم، چه کسی چه کاری دارد و کدام عقب افتاده."], MAP]),
+  barTour("bar-phone", ["phone_sales"], [TODAY, CRM, ["/work/pocket", "«کارهای من»: تماس‌ها و کارهای امروز شما به ترتیب."], ORDERS]),
   {
     id: "share-tour",
     title: "آشنایی با «سهم من»",
     roles: ["shareholder"],
-    screen: "/my-share",
+    screen: "/reports/board",
     autoStart: true,
     keywords: ["سهم", "سود", "شریک"],
     steps: [
@@ -62,7 +62,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "quick-reminder",
     title: "گذاشتن یادآوری",
     roles: SHELL,
-    screen: "/sales/today",
+    screen: "/work/today",
     keywords: ["یادآوری", "یادم بنداز", "زنگ", "ساعت"],
     ghost: false,
     steps: [
@@ -77,7 +77,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "quick-note",
     title: "نوشتن یادداشت",
     roles: SHELL,
-    screen: "/sales/today",
+    screen: "/work/today",
     keywords: ["یادداشت", "نوشتن", "نکته"],
     ghost: false,
     steps: [
@@ -123,7 +123,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "payment-new",
     title: "ثبت پولی که گرفتید",
     roles: MONEY,
-    screen: "/sales/payments",
+    screen: "/finance/payments",
     firstSteps: true,
     ghost: false,
     keywords: ["دریافت", "پول", "واریز", "کارت به کارت", "نقد"],
@@ -138,7 +138,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "cheque-new",
     title: "ثبت چک مشتری",
     roles: MANAGERS,
-    screen: "/sales/cheques",
+    screen: "/finance/cheques",
     ghost: false,
     keywords: ["چک", "سررسید", "صیادی", "بانک"],
     steps: [
@@ -152,7 +152,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "complaint-new",
     title: "ثبت شکایت مشتری",
     roles: MONEY,
-    screen: "/sales/complaints",
+    screen: "/crm/complaints",
     ghost: false,
     keywords: ["شکایت", "مشکل", "خراب", "اعتراض"],
     steps: [
@@ -224,7 +224,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "task-result",
     title: "تمام کردن یک کار",
     roles: SHELL,
-    screen: "/sales/today",
+    screen: "/work/today",
     firstSteps: true,
     ghost: false,
     keywords: ["کار", "نتیجه", "انجام شد", "تمام"],
@@ -239,7 +239,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "pocket-plan",
     title: "کارهای امروز من",
     roles: ["phone_sales"],
-    screen: "/sales/pocket",
+    screen: "/work/pocket",
     keywords: ["کارهای من", "امروز", "برنامه", "فهرست"],
     steps: [
       { text: "اینجا کارهای امروز شما به ترتیب ساعت است. بالایی‌ها را اول انجام دهید." },
@@ -253,7 +253,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "manage-board",
     title: "دیدن کارهای تیم",
     roles: LEADS,
-    screen: "/sales/tasks",
+    screen: "/work/tasks",
     firstSteps: true,
     keywords: ["تیم", "کارتابل", "کارها", "عقب افتاده"],
     steps: [
@@ -266,7 +266,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "manage-plan",
     title: "گذاشتن مشتری در برنامهٔ بازدید",
     roles: MANAGERS,
-    screen: "/planner",
+    screen: "/operations/route-planner",
     ghost: false,
     keywords: ["برنامه", "بازدید", "مسیر", "فردا"],
     steps: [
@@ -291,7 +291,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "manage-academy",
     title: "درس‌های لازم تیم",
     roles: LEADS,
-    screen: "/sales/academy",
+    screen: "/learning/academy",
     firstSteps: true,
     keywords: ["آموزش", "درس", "آکادمی", "یادگیری"],
     steps: [
@@ -304,7 +304,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "manage-lessons",
     title: "نوشتن درس برای شرکت",
     roles: LEADS,
-    screen: "/sales/academy/manage",
+    screen: "/learning/academy/manage",
     keywords: ["درس", "آموزش", "مربی", "درس شرکت"],
     steps: [
       { text: "«درس تازه» را بزنید، عنوان و متن را بنویسید. «## » سرتیتر می‌سازد.", say: "«دَرسِ تازِه» را بِزَنید، عُنوان و مَتن را بِنویسید. «## » سَرتیتِر می‌سازَد." },
@@ -317,7 +317,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "data-import",
     title: "گرفتن و بارگذاری داده‌ها با اکسل",
     roles: OWNERS,
-    screen: "/sales/admin/data",
+    screen: "/admin/data",
     keywords: ["اکسل", "داده", "خروجی", "بارگذاری", "ورود مشتری", "قیمت"],
     steps: [
       { text: "«دریافت فایل اکسل» همهٔ داده‌های شرکت را در یک فایل می‌دهد. برگه‌های مشتریان، کالاها و قیمت‌ها را می‌شود ویرایش کرد.", say: "«دِریافتِ فایلِ اِکسِل» هَمهٔ دادِه‌هایِ شِرکَت را دَر یِک فایل می‌دَهَد. بَرگِه‌هایِ مُشتَریان، کالاها و قیمَت‌ها را می‌شَوَد وِیرایِش کَرد.", target: "data-export", advance: "next" },
@@ -330,7 +330,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "staff-leave",
     title: "ثبت مرخصی یک همکار",
     roles: OWNERS,
-    screen: "/sales/admin/users",
+    screen: "/people/users",
     keywords: ["مرخصی", "همکار", "بیمار", "ماموریت", "واگذاری"],
     steps: [
       { text: "نام همکار را بزنید، مدت و دلیل را انتخاب کنید و «ثبت مرخصی» را بزنید. تا آن روز مشتری تازه‌ای به او پیشنهاد نمی‌شود.", say: "نامِ هَمکار را بِزَنید، مُدَّت و دَلیل را اِنتخاب کُنید و «ثَبتِ مُرَخَّصی» را بِزَنید. تا آن روز مُشتَریِ تازِه‌ای بِه او پیشنِهاد نِمی‌شَوَد.", target: "leave", advance: "next" },
@@ -342,7 +342,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "lend-customers",
     title: "قرض دادن مشتری‌های یک همکار",
     roles: OWNERS,
-    screen: "/sales/admin/users",
+    screen: "/people/users",
     keywords: ["قرض", "واگذاری", "جانشین", "مشتری", "موقت"],
     steps: [
       { text: "همکاری که مشتری‌هایش را می‌دهید و همکاری که می‌گیرد را انتخاب کنید. اگر «تا کی؟» را روی چند روز بگذارید، مشتری‌ها فقط قرض داده می‌شوند.", say: "هَمکاری که مُشتَری‌هایَش را می‌دِهید و هَمکاری که می‌گیرَد را اِنتخاب کُنید. اگَر «تا کی؟» را رویِ چَند روز بِگذارید، مُشتَری‌ها فَقَط قَرض دادِه می‌شوند.", target: "handover", advance: "next" },
@@ -354,7 +354,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "assets",
     title: "ثبت دارایی‌های شرکت",
     roles: OWNERS,
-    screen: "/sales/admin/users",
+    screen: "/people/users",
     keywords: ["دارایی", "موبایل", "ون", "تبلت", "سریال", "تحویل"],
     steps: [
       { text: "هر چیزی که شرکت دارد را اینجا ثبت کنید: نوع، نام و شماره سریال. «افزودن دارایی» را بزنید.", say: "هَر چیزی که شِرکَت دارَد را اینجا ثَبت کُنید: نوع، نام و شُمارِه سِریال. «اَفزودَن دارایی» را بِزَنید.", target: "assets", advance: "next" },
@@ -367,7 +367,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "stock-count",
     title: "شمردن موجودی انبار",
     roles: MANAGERS,
-    screen: "/sales/stock",
+    screen: "/operations/stock",
     ghost: false,
     keywords: ["انبار", "موجودی", "شمارش", "انبارگردانی"],
     steps: [
@@ -380,7 +380,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "stock-receive",
     title: "ثبت باری که رسید",
     roles: OWNERS,
-    screen: "/sales/stock",
+    screen: "/operations/stock",
     ghost: false,
     keywords: ["خرید", "بار", "رسید", "ورود کالا", "انبار"],
     steps: [
@@ -396,15 +396,15 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "owner-staff",
     title: "افزودن همکار",
     roles: OWNERS,
-    screen: "/sales/admin/users",
+    screen: "/people/users",
     firstSteps: true,
     real: true,
     ghost: false,
     keywords: ["کاربر", "همکار", "راننده", "فروشنده", "حساب"],
     steps: [
       { text: "«کاربر جدید» را بزنید.", target: "open:user_add" },
-      { text: "نقش او را بزنید، مثلاً «راننده» یا «فروش تلفنی»." },
-      { text: "گروه و نامش را بنویسید و اگر خواستید شماره‌اش را." },
+      { text: "یک یا چند نقش را انتخاب کنید و «ادامه» را بزنید.", say: "یِک یا چَند نَقش را اِنتِخاب کُنید وَ «اِدامه» را بِزَنید." },
+      { text: "اگر نقش‌ها به گروه نیاز دارند، گروه را انتخاب کنید. نام همکار و در صورت نیاز شماره‌اش را وارد کنید.", say: "اَگَر نَقش‌ها بِه گُروه نیاز دارَند، گُروه را اِنتِخاب کُنید. نامِ هَمکار وَ دَر صورَتِ نیاز شُماره‌اَش را وارِد کُنید." },
       { text: "تمام! نام کاربری و رمز موقت را به او بدهید. بار اول خودش رمز تازه می‌گذارد." },
     ],
   },
@@ -426,7 +426,7 @@ export const SHELL_TUTORIALS: Tutorial[] = [
     id: "owner-print",
     title: "تنظیم برگه‌های چاپی",
     roles: OWNERS,
-    screen: "/sales/admin/status",
+    screen: "/admin/status",
     firstSteps: true,
     real: true,
     keywords: ["رسید", "فاکتور", "چاپ", "شرکت", "پایین برگه"],

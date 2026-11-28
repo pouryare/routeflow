@@ -66,7 +66,7 @@ export async function readImpersonatable(db: Db, organizationId: number | null):
   // One grouped pass rather than a query per row: N+1 here is N queries per switcher open.
   const byUser = new Map<number, string[]>();
   for (const r of await db
-    .prepare("SELECT user_id, role FROM user_roles ORDER BY role")
+    .prepare("SELECT user_id, role FROM active_user_roles ORDER BY role")
     .all() as Array<{ user_id: number; role: string }>) {
     (byUser.get(r.user_id) ?? byUser.set(r.user_id, []).get(r.user_id)!).push(r.role);
   }

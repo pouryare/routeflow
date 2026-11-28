@@ -81,7 +81,7 @@ export async function run(ctx: SeedContext): Promise<void> {
         p.cost,
         now,
         now,
-        /* Reorder policy, so /sales/stock shows a real reorder suggestion rather than
+        /* Reorder policy, so /operations/stock shows a real reorder suggestion rather than
            blank cells. Roughly three weeks of cover at the reorder point, twelve at target. */
         Math.round(p.per * 3),
         Math.round(p.per * 12),

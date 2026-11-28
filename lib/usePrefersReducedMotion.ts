@@ -19,7 +19,7 @@ function getSnapshot(): boolean {
  *
  *  SSR-safe: `false` on the server and the hydrating render, so the two agree, then the
  *  browser's answer, kept current by the media query's change event. Every animation in
- *  /sales checks this (or the CSS `@media (prefers-reduced-motion: no-preference)`
+ *  /reports/sales-summary checks this (or the CSS `@media (prefers-reduced-motion: no-preference)`
  *  equivalent) and falls back to the finished state with no transition.
  */
 export function usePrefersReducedMotion(): boolean {

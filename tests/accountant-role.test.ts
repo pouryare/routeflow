@@ -25,9 +25,9 @@ describe("H3 accountant role (gates)", () => {
   it("is confined to the books", () => {
     expect(isAccountantPath("/accounting/journal")).toBe(true);
     expect(isAccountantPath("/api/accounting/periods")).toBe(true);
-    expect(isAccountantPath("/sales/admin/users")).toBe(false);
+    expect(isAccountantPath("/people/users")).toBe(false);
     expect(asAccountant("/accounting/trial-balance").status).toBe(200);
-    expect(asAccountant("/sales/admin/users").status).toBe(307);
+    expect(asAccountant("/people/users").status).toBe(307);
     expect(asAccountant("/api/admin/users").status).toBe(403);
     expect(asAccountant("/api/accounting/periods").status).toBe(200);
     expect(asAccountant("/api/accounting/shareholders").status).toBe(403);

@@ -36,7 +36,7 @@ export default async function NewOrderPage({
   const jar = await cookies();
   const session = await getSessionFromCookies(jar.get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
-  if (isVanRole(session.role)) redirect("/driver");
+  if (isVanRole(session.role)) redirect("/work/route");
   /* A rep manager reaches the orders list but cannot sell (the order API refuses them). Say
      so here, with the way back, instead of a form whose save fails at the last tap. */
   if (!canSell(session.role)) {

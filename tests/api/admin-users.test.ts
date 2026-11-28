@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import type { Role } from "@/lib/roles";
 
 const testDbPath = path.join(os.tmpdir(), `coverage-test-adminusers-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
 process.env.ROUTEFLOW_DB_PATH = testDbPath;
@@ -19,8 +20,7 @@ afterAll(() => {
 // the ids in tests/api/scoping.test.ts do not exist here.
 type ReqInit = NonNullable<ConstructorParameters<typeof NextRequest>[1]>;
 
-// `west` exists so the fixture has more than one group, but no assertion names it.
-let east = 0, ownerId = 0, eastMgrId = 0, foreignGroup = 0;
+let west = 0, east = 0, ownerId = 0, eastMgrId = 0, foreignGroup = 0;
 
 beforeAll(async () => {
   const db = getDb();
@@ -29,7 +29,7 @@ beforeAll(async () => {
   // Stamped with their company: group lookups are tenant-scoped, so an unstamped row would be unreachable.
   const g = db.prepare("INSERT INTO groups (name, slug, active, created_at, organization_id) VALUES (?, ?, 1, ?, ?)");
   east = Number((await g.run("شرق", "east", now, 1)).lastInsertRowid);
-  await g.run("غرب", "west", now, 1);
+  west = Number((await g.run("غرب", "west", now, 1)).lastInsertRowid);
   foreignGroup = Number((await g.run("بیگانه", "foreign", now, 2)).lastInsertRowid);
 
   // organization_id matters: the admin routes are tenant-scoped, and the session `as()`
@@ -42,12 +42,12 @@ beforeAll(async () => {
   eastMgrId = Number((await u.run("east-mgr", "x:y", "شرقی", "group_manager", east, now)).lastInsertRowid);
 });
 
-function as(userId: number, role: "owner" | "group_manager" | "delivery_driver", gid: number | null, url: string, init: ReqInit = {}) {
+function as(userId: number, role: Role, gid: number | null, url: string, init: ReqInit = {}) {
   const token = createSessionToken({ uid: userId, role, gid, oid: 1, tv: 0, name: "t" });
   return new NextRequest(url, { ...init, headers: { ...(init.headers ?? {}), cookie: `${COOKIE_NAME}=${token}` } });
 }
 
-const { POST: createUser } = await import("@/app/api/admin/users/route");
+const { GET: listUsers, POST: createUser } = await import("@/app/api/admin/users/route");
 const { PATCH: patchUser } = await import("@/app/api/admin/users/[id]/route");
 
 const URL_NEW = "http://localhost/api/admin/users";
@@ -69,6 +69,52 @@ describe("POST /api/admin/users", () => {
     const row = await getDb().prepare("SELECT role, group_id, staff_code FROM users WHERE username = 'newdrv'")
       .get() as { role: string; group_id: number; staff_code: string };
     expect(row).toEqual({ role: "delivery_driver", group_id: east, staff_code: "DRV2" });
+  });
+
+  it("keeps all assigned groups for a driver and exposes them in the account list", async () => {
+    const response = await createUser(as(ownerId, "owner", null, URL_NEW, json("POST", {
+      username: "multi-driver", password: "pw-123456", display_name: "رانندهٔ دو گروه",
+      roles: ["delivery_driver"], group_ids: [west, east],
+    })));
+    expect(response.status).toBe(200);
+    const { id } = await response.json();
+    const list = await listUsers(as(ownerId, "owner", null, URL_NEW));
+    expect((await list.json()).users).toContainEqual(expect.objectContaining({
+      id, group_id: west, additional_group_ids: [east],
+    }));
+    const { getSession, assignedGroupIds } = await import("@/lib/session");
+    const session = await getSession(as(id, "delivery_driver", west, URL_NEW));
+    expect(session?.groupId).toBe(west);
+    expect(session && assignedGroupIds(session)).toEqual(expect.arrayContaining([west, east]));
+  });
+
+  it("audits a temporary secondary role and stops granting it after its Tehran end date", async () => {
+    const { tehranTodayIso } = await import("@/lib/jalali");
+    const { getSession } = await import("@/lib/session");
+    const { auditHistory } = await import("@/lib/repo/auditLog");
+    const response = await createUser(as(ownerId, "owner", null, URL_NEW, json("POST", {
+      username: "temp-role", password: "pw-123456", display_name: "همکار موقت",
+      roles: ["phone_sales"], group_ids: [east],
+    })));
+    expect(response.status).toBe(200);
+    const { id } = await response.json();
+    const url = `${URL_NEW}/${id}`;
+    const ctx = { params: Promise.resolve({ id: String(id) }) };
+    const end = tehranTodayIso();
+    const payload = { roles: ["phone_sales", "shareholder"], role_ends: { shareholder: end }, reason: "جانشینی" };
+    const primary = await patchUser(as(ownerId, "owner", null, url, json("PATCH", {
+      ...payload, role_ends: { phone_sales: end },
+    })), ctx);
+    expect(primary.status).toBe(400);
+    const saved = await patchUser(as(ownerId, "owner", null, url, json("PATCH", payload)), ctx);
+    expect(saved.status).toBe(200);
+    expect((await auditHistory(1, { table: "users", rowId: id })).flatMap((row) => row.lines)).toContain("دلیل تغییر دسترسی: جانشینی");
+
+    const signed = createSessionToken({ uid: id, role: "shareholder", gid: east, oid: 1, tv: 1, name: "t" });
+    const request = new NextRequest(url, { headers: { cookie: `${COOKIE_NAME}=${signed}` } });
+    expect((await getSession(request))?.role).toBe("shareholder");
+    await getDb().prepare("UPDATE user_roles SET ends_on = '2000-01-01'::date WHERE user_id = ? AND role = 'shareholder'").run(id);
+    expect((await getSession(request))?.role).toBe("phone_sales");
   });
 
   it("stores a scrypt hash, never the password itself", async () => {
@@ -115,6 +161,49 @@ describe("PATCH /api/admin/users/[id]", () => {
   async function versionOf(username: string): Promise<number> {
     return (await getDb().prepare("SELECT token_version FROM users WHERE username = ?").get(username) as { token_version: number }).token_version;
   }
+
+  it("creates, lists, switches and replaces multiple roles for the same account", async () => {
+    const res = await createUser(as(ownerId, "owner", null, URL_NEW, json("POST", {
+      username: "board-sales", password: "pw-123456", display_name: "عضو و فروشنده",
+      roles: ["phone_sales", "shareholder", "phone_sales"], group_ids: [east],
+    })));
+    expect(res.status).toBe(200);
+    const { id } = await res.json();
+    const listed = await listUsers(as(ownerId, "owner", null, URL_NEW));
+    expect((await listed.json()).users).toContainEqual(expect.objectContaining({
+      id, role: "phone_sales", roles: ["phone_sales", "shareholder"], group_id: east,
+    }));
+
+    const { getSession } = await import("@/lib/session");
+    const req = as(id, "phone_sales", east, "http://localhost/api/me/role",
+      json("POST", { role: "shareholder" }));
+    expect((await getSession(req))?.groupId).toBe(east);
+    const { POST: switchRole } = await import("@/app/api/me/role/route");
+    const switched = await switchRole(req);
+    expect(switched.status).toBe(200);
+    const cookie = switched.cookies.get(COOKIE_NAME)?.value;
+    const boardRequest = new NextRequest("http://localhost/my-share", { headers: { cookie: `${COOKIE_NAME}=${cookie}` } });
+    expect(await getSession(boardRequest)).toMatchObject({ role: "shareholder", groupId: null, organizationId: 1 });
+
+    const updated = await patchUser(as(ownerId, "owner", null, `${URL_NEW}/${id}`,
+      json("PATCH", { roles: ["shareholder"], group_ids: [] })), { params: Promise.resolve({ id: String(id) }) });
+    expect(updated.status).toBe(200);
+    const after = await listUsers(as(ownerId, "owner", null, URL_NEW));
+    expect((await after.json()).users).toContainEqual(expect.objectContaining({
+      id, role: "shareholder", roles: ["shareholder"], group_id: null,
+    }));
+    expect(await getSession(boardRequest)).toBeNull();
+  });
+
+  it("creates a board-only account without a group and refuses protected role assignments", async () => {
+    const account = { username: "board-only", password: "pw-123456", display_name: "عضو هیئت‌مدیره" };
+    for (const roles of [[], ["shareholder", "platform_owner"], ["shareholder", "no-such-role"]]) {
+      expect((await createUser(as(ownerId, "owner", null, URL_NEW, json("POST", { ...account, roles })))).status).toBe(400);
+    }
+    expect((await createUser(as(ownerId, "owner", null, URL_NEW, json("POST", {
+      ...account, roles: ["shareholder"],
+    })))).status).toBe(200);
+  });
 
   it("resets a password and bumps token_version", async () => {
     const id = (await getDb().prepare("SELECT id FROM users WHERE username = 'newdrv'").get() as { id: number }).id;

@@ -33,6 +33,59 @@ const csp = (dev: boolean) => [
   "object-src 'none'",
 ].join("; ");
 
+// The moved pages in docs/navigation-route-map.md. Keep old bookmarks and saved URLs
+// working while every destination continues through its own role and tenant checks.
+const legacyPagePaths: [string, string][] = [
+  ["/driver", "/work/route"],
+  ["/sales/pocket", "/work/pocket"],
+  ["/sales/tasks", "/work/tasks"],
+  ["/sales/today", "/work/today"],
+  ["/gallery", "/crm/gallery"],
+  ["/leads", "/crm/map-pins"],
+  ["/map", "/crm/coverage-map"],
+  ["/sales/admin/rating-tags", "/crm/rating-tags"],
+  ["/sales/complaints", "/crm/complaints"],
+  ["/sales/data-quality", "/crm/data-quality"],
+  ["/print/price-list", "/sales/catalogue/print"],
+  ["/sales/admin/discounts", "/sales/discounts"],
+  ["/facilities", "/operations/facilities"],
+  ["/planner", "/operations/route-planner"],
+  ["/print/run/:id", "/operations/runs/:id/print"],
+  ["/sales/batches", "/operations/batches"],
+  ["/sales/hours", "/operations/hours"],
+  ["/sales/routing", "/operations/routing"],
+  ["/sales/schedule", "/operations/schedule"],
+  ["/sales/stock", "/operations/stock"],
+  ["/sales/stock/buy-list", "/operations/stock/buy-list"],
+  ["/sales/stock/on-date", "/operations/stock/on-date"],
+  ["/sales/stock/orders", "/operations/stock/orders"],
+  ["/my-expenses", "/finance/my-expenses"],
+  ["/sales/cheques", "/finance/cheques"],
+  ["/sales/cheques/slips/:id", "/finance/cheques/slips/:id"],
+  ["/sales/commission", "/finance/commission"],
+  ["/sales/commission/month", "/finance/commission/month"],
+  ["/sales/payments", "/finance/payments"],
+  ["/my-share", "/reports/board"],
+  ["/report", "/reports/coverage"],
+  ["/sales", "/reports/sales-summary"],
+  ["/sales/dashboard", "/reports/sales"],
+  ["/sales/forecast", "/reports/forecast"],
+  ["/sales/lead-sources", "/reports/lead-sources"],
+  ["/sales/reasons", "/reports/reasons"],
+  ["/sales/admin/groups", "/people/groups"],
+  ["/sales/admin/users", "/people/users"],
+  ["/sales/admin/companies", "/admin/companies"],
+  ["/sales/admin/data", "/admin/data"],
+  ["/sales/admin/holidays", "/admin/holidays"],
+  ["/sales/admin/logins", "/admin/logins"],
+  ["/sales/admin/rules", "/admin/rules"],
+  ["/sales/admin/status", "/admin/status"],
+  ["/sales/admin/storage", "/admin/storage"],
+  ["/sales/academy", "/learning/academy"],
+  ["/sales/academy/lesson/:slug", "/learning/academy/lesson/:slug"],
+  ["/sales/academy/manage", "/learning/academy/manage"],
+];
+
 const nextConfig = (phase: string): NextConfig => ({
   /* The release tarball ships .next/standalone (server.js plus only the traced node_modules), so the
      server needs no npm install and no SWC to read this file. `next start` still works for CI and dev. */
@@ -43,6 +96,9 @@ const nextConfig = (phase: string): NextConfig => ({
   },
   /* The background worker's queue library is loaded by Node at run time, not bundled (lib/worker.ts). */
   serverExternalPackages: ["pg-boss"],
+  async redirects() {
+    return legacyPagePaths.map(([source, destination]) => ({ source, destination, permanent: true }));
+  },
   async headers() {
     const CSP = csp(phase === PHASE_DEVELOPMENT_SERVER);
     return [

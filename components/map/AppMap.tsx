@@ -29,7 +29,7 @@ const readPreferences = () => {
 
 /** Every map in the app: MapLibre over the self-hosted Protomaps basemap.
  *
- *  The ground is the basemap chosen on /map for the current skin, or `basemap` when the
+ *  The ground is the basemap chosen on /crm/coverage-map for the current skin, or `basemap` when the
  *  map keeps its own choice (the coverage map). Rotation and tilt are off: a sales map
  *  read north-up is easier to match against the street, and a stray two-finger twist
  *  should not turn it.

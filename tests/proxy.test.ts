@@ -30,7 +30,7 @@ describe("public paths", () => {
 
 describe("authentication", () => {
   it("redirects an anonymous page request to login", () => {
-    const res = proxy(req("/planner"));
+    const res = proxy(req("/operations/route-planner"));
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toContain("/login");
   });
@@ -48,7 +48,7 @@ describe("the retired shared-password session", () => {
     const legacy = (pathname: string) =>
       new NextRequest(`http://localhost${pathname}`, { headers: { cookie: `${COOKIE_NAME}=${token}` } });
 
-    const page = proxy(legacy("/planner"));
+    const page = proxy(legacy("/operations/route-planner"));
     expect(page.status).toBe(307);
     expect(page.headers.get("location")).toContain("/login");
     expect(proxy(legacy("/api/customers")).status).toBe(401);
@@ -82,15 +82,15 @@ describe("the retired shared-password session", () => {
 
 describe("role prefixes", () => {
   it("lets an owner into /sales/admin", () => {
-    expect(proxy(req("/sales/admin/users", "owner")).status).toBe(200);
+    expect(proxy(req("/people/users", "owner")).status).toBe(200);
   });
   it("keeps a group manager out of /sales/admin", () => {
-    const res = proxy(req("/sales/admin/users", "group_manager"));
+    const res = proxy(req("/people/users", "group_manager"));
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toContain("/");
   });
   it("keeps a driver out of /sales/admin", () => {
-    expect(proxy(req("/sales/admin/users", "delivery_driver")).status).toBe(307);
+    expect(proxy(req("/people/users", "delivery_driver")).status).toBe(307);
   });
   it("403s a non-driver hitting a driver API route", () => {
     expect(proxy(req("/api/driver/run", "group_manager")).status).toBe(403);
@@ -103,7 +103,7 @@ describe("role prefixes", () => {
     }
   });
   it("hands every signed-in role the map's sprites and fonts rather than a redirect to its own page", () => {
-    // A driver's map got /driver back for /map/sprites/light.json: no icons, and two extra renders.
+    // A driver's map got /work/route back for /map/sprites/light.json: no icons, and two extra renders.
     for (const role of ["delivery_driver", "field_rep", "shareholder"] as Role[]) {
       expect(proxy(req("/map/sprites/light.json", role)).status).toBe(200);
       expect(proxy(req("/fonts/PeydaFaNumWeb-Regular.woff2", role)).status).toBe(200);
@@ -116,21 +116,21 @@ describe("role prefixes", () => {
     expect(proxy(req("/api/live", "delivery_driver")).status).toBe(200);
     expect(proxy(req("/api/live", "field_rep")).status).toBe(200);
   });
-  it("lets a driver into /driver", () => {
-    expect(proxy(req("/driver", "delivery_driver")).status).toBe(200);
+  it("lets a driver into /work/route", () => {
+    expect(proxy(req("/work/route", "delivery_driver")).status).toBe(200);
   });
   it("sends a driver hitting a normal page back to their own", () => {
-    const res = proxy(req("/planner", "delivery_driver"));
+    const res = proxy(req("/operations/route-planner", "delivery_driver"));
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toContain("/driver");
+    expect(res.headers.get("location")).toContain("/work/route");
   });
   it("sends a driver hitting the lead pool back to their own day", () => {
-    // /leads is the office now. The pool is the pin board, /driver is My Day, and both
+    // /crm/map-pins is the office now. The pool is the pin board, /work/route is My Day, and both
     // kinds of work a driver holds are on the second one -- so a driver asking for the
     // pool is asking for a page that holds none of their work.
-    const res = proxy(req("/leads", "delivery_driver"));
+    const res = proxy(req("/crm/map-pins", "delivery_driver"));
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toContain("/driver");
+    expect(res.headers.get("location")).toContain("/work/route");
   });
   it("lets a driver record the visit at the door", () => {
     // The route has admitted a driver in requireRole since it was written, but it sits
@@ -141,7 +141,7 @@ describe("role prefixes", () => {
   it("still sends a driver back from the rest of the shell", () => {
     const res = proxy(req("/sales/orders", "delivery_driver"));
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toContain("/driver");
+    expect(res.headers.get("location")).toContain("/work/route");
   });
 });
 
@@ -153,7 +153,7 @@ describe("role prefixes", () => {
  *
  * which is correct for every role except ONE. `OWNER_ROLES` is
  * ["platform_owner", "owner"] — platform_owner is a documented strict superset of
- * owner (lib/roles.ts:68) — so the platform's own god key was sent from /leads to
+ * owner (lib/roles.ts:68) — so the platform's own god key was sent from /crm/map-pins to
  * /crm by a gate that read exactly like the three around it. Written in 07b3f45,
  * and the accounting section came to the same trap and avoided it, which is how
  * this was noticed at all.
@@ -163,7 +163,7 @@ describe("role prefixes", () => {
  * would pass the first assertion alone. */
 describe("the pin pool admits platform_owner", () => {
   const reachable = (role: Role) => {
-    const res = proxy(req("/leads", role));
+    const res = proxy(req("/crm/map-pins", role));
     return res.status === 200;
   };
 
@@ -179,7 +179,7 @@ describe("the pin pool admits platform_owner", () => {
 
   it("still refuses everyone it was written to refuse", () => {
     for (const role of ["phone_sales", "field_rep", "delivery_driver"] as Role[]) {
-      expect(reachable(role), `${role} must not reach /leads`).toBe(false);
+      expect(reachable(role), `${role} must not reach /crm/map-pins`).toBe(false);
     }
   });
 
@@ -231,23 +231,23 @@ describe("a driver's menu and this gate agree", () => {
  *  Asserting BOTH directions is what turns that from an invisible security hole into a red
  *  test. */
 describe("the menu and the gate agree, in BOTH directions", () => {
-  /* /leads is now in PATHS. It used to be EXEMPT from this list, and the reason is worth
+  /* /crm/map-pins is now in PATHS. It used to be EXEMPT from this list, and the reason is worth
    * keeping, because the exemption was an admission.
    *
    * The page had no server-side role gate at all — it branched on `isManager` from
    * /api/me and simply did not fetch for a non-manager — and `isManager` is
    * `!isVanRole`, so a phone seller satisfied it. The proxy therefore COULD NOT refuse
-   * /leads without breaking a driver's day, and the menu's `isRepLead` was the only thing
+   * /crm/map-pins without breaking a driver's day, and the menu's `isRepLead` was the only thing
    * hiding it from a rep. Reachable but empty is a weaker promise than "refused".
    *
    * That is fixed (spec 2026-09-29-leads-manager-only-driver-my-day section 3.2): the
-   * allowlist entry is gone, so a van role is sent to /driver, and a role that is not a
+   * allowlist entry is gone, so a van role is sent to /work/route, and a role that is not a
    * rep-lead is sent to /crm. The page is one audience now, so it can be on PATHS and the
    * both-directions assertion below is real for it. */
   /* Extended past the original six. Those six covered the paths the ORIGINAL gates
-     governed; the OWNER_ROLES sweep also touched /sales/reps, /sales/tasks, /sales/cheques
-     and /sales/forecast, and M53 proved none of them were watched -- breaking the cheques
-     gate so that it denied EVERYONE still passed, because /sales/cheques was not on this
+     governed; the OWNER_ROLES sweep also touched /sales/reps, /work/tasks, /finance/cheques
+     and /reports/forecast, and M53 proved none of them were watched -- breaking the cheques
+     gate so that it denied EVERYONE still passed, because /finance/cheques was not on this
      list. A drift test that only watches the paths someone remembered is a list, not an
      invariant.
 
@@ -256,20 +256,20 @@ describe("the menu and the gate agree, in BOTH directions", () => {
      person to add it here inherits the trap; the failure mode is visible either way. */
   const PATHS = [
     "/crm",
-    "/report",
+    "/reports/coverage",
     "/sales/orders",
-    "/driver",
-    "/sales/pocket",
-    "/leads",
+    "/work/route",
+    "/work/pocket",
+    "/crm/map-pins",
     "/sales/reps",
-    "/sales/tasks",
-    "/sales/cheques",
-    "/sales/forecast",
+    "/work/tasks",
+    "/finance/cheques",
+    "/reports/forecast",
   ];
 
   /* The ONE admitted-without-a-tab case, and it is deliberate (spec §4.3 / P9).
    *
-   * /driver is admitted for a platform_owner so the NotAVanNotice can render and offer the
+   * /work/route is admitted for a platform_owner so the NotAVanNotice can render and offer the
    * switcher — without the exemption the request is bounced here and the notice never
    * appears. The notice is deliberately NOT a nav tab: it is a dead end by design, and a
    * tab advertising it would invite people to click something that only ever says "no".
@@ -277,7 +277,7 @@ describe("the menu and the gate agree, in BOTH directions", () => {
    * So the bidirectional invariant below is stated for every role EXCEPT this one pair,
    * rather than weakened globally. An exception named here is a decision; an exception
    * smuggled in by relaxing the loop is a hole. */
-  const ADMITTED_WITHOUT_A_TAB = new Set(["platform_owner→/driver"]);
+  const ADMITTED_WITHOUT_A_TAB = new Set(["platform_owner→/work/route"]);
 
   for (const role of ROLES) {
     it(`keeps ${role}'s menu and the gate telling the same story`, () => {
@@ -290,26 +290,26 @@ describe("the menu and the gate agree, in BOTH directions", () => {
     });
   }
 
-  it("admits a platform_owner to /driver precisely so the notice can offer the switcher", () => {
-    expect(proxy(req("/driver", "platform_owner")).status).toBe(200);
+  it("admits a platform_owner to /work/route precisely so the notice can offer the switcher", () => {
+    expect(proxy(req("/work/route", "platform_owner")).status).toBe(200);
     /* Everyone who is genuinely not a van role still bounces. `field_rep` is DELIBERATELY
        absent from this list: it is a van role, so being admitted here is the pre-existing
        design and has nothing to do with the notice. Listing it was my mistake — it would
        have "passed" for the wrong reason if the exemption had been opened up. */
     for (const role of ["owner", "group_manager", "phone_sales", "rep_manager"]) {
-      expect(proxy(req("/driver", role as never)).status, role).not.toBe(200);
+      expect(proxy(req("/work/route", role as never)).status, role).not.toBe(200);
     }
   });
 
   it("keeps a field rep out of the surfaces a driver must not reach", () => {
     // Stated as intent, so nobody "fixes" a failure by loosening it.
-    for (const href of ["/report", "/crm", "/sales/orders"]) {
+    for (const href of ["/reports/coverage", "/crm", "/sales/orders"]) {
       expect(proxy(req(href, "field_rep")).status, href).not.toBe(200);
     }
   });
 
   it("does not hand driver-only surfaces to a phone sales rep", () => {
-    expect(proxy(req("/driver", "phone_sales")).status).not.toBe(200);
+    expect(proxy(req("/work/route", "phone_sales")).status).not.toBe(200);
     expect(proxy(req("/api/crm/driver-visits", "phone_sales")).status).not.toBe(200);
   });
 
@@ -325,21 +325,21 @@ describe("the menu and the gate agree, in BOTH directions", () => {
   });
 
   it("refuses a phone sales rep the pin pool, and sends them where their leads actually live", () => {
-    // This is the hole the both-directions note below used to EXEMPT and document: /leads
+    // This is the hole the both-directions note below used to EXEMPT and document: /crm/map-pins
     // had no server-side role gate at all, and `isManager` is `!isVanRole`, so a rep
     // satisfied it and reached the pool AND the «سپردن مسیر» hand-off on a URL nobody
     // checked. The nav hid it (isRepLead); the gate did not. Now both agree.
-    const res = proxy(req("/leads", "phone_sales"));
+    const res = proxy(req("/crm/map-pins", "phone_sales"));
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toContain("/crm");
     const shown = new Set(appTabs({ role: "phone_sales" } as never).filter((t) => t.ready).map((t) => t.href));
-    expect(shown.has("/leads")).toBe(false);
+    expect(shown.has("/crm/map-pins")).toBe(false);
   });
 });
 
 describe("a salesperson", () => {
   it("may open the sales section", () => {
-    expect(proxy(req("/sales", "phone_sales")).status).toBe(200);
+    expect(proxy(req("/reports/sales-summary", "phone_sales")).status).toBe(200);
     expect(proxy(req("/sales/orders/new", "phone_sales")).status).toBe(200);
   });
 
@@ -350,26 +350,26 @@ describe("a salesperson", () => {
   });
 
   it("is kept out of /sales/admin", () => {
-    const res = proxy(req("/sales/admin/users", "phone_sales"));
+    const res = proxy(req("/people/users", "phone_sales"));
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toContain("/");
   });
 
   it("is kept out of the driver app", () => {
-    expect(proxy(req("/driver", "phone_sales")).status).toBe(307);
+    expect(proxy(req("/work/route", "phone_sales")).status).toBe(307);
   });
 
   it("is kept out of the group-wide report page", () => {
     // Whole-group coverage tables, and a CSV export button that hands the reader every row
     // behind them. A salesperson sees only their own orders, so the aggregate is a leak.
-    const res = proxy(req("/report", "phone_sales"));
+    const res = proxy(req("/reports/coverage", "phone_sales"));
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toContain("/sales");
+    expect(res.headers.get("location")).toContain("/reports/sales-summary");
   });
 
   it("does not lock out the roles that page is for", () => {
-    expect(proxy(req("/report", "owner")).status).toBe(200);
-    expect(proxy(req("/report", "group_manager")).status).toBe(200);
+    expect(proxy(req("/reports/coverage", "owner")).status).toBe(200);
+    expect(proxy(req("/reports/coverage", "group_manager")).status).toBe(200);
   });
 });
 
@@ -388,17 +388,17 @@ describe("CRM", () => {
 describe("pages whose data routes are manager-only", () => {
   it("keeps the route planner and places list from a salesperson and a rep manager", () => {
     for (const role of ["phone_sales", "rep_manager"] as const) {
-      for (const p of ["/planner", "/facilities"]) {
+      for (const p of ["/operations/route-planner", "/operations/facilities"]) {
         expect(proxy(req(p, role)).status, `${role} ${p}`).toBe(307);
       }
     }
-    expect(proxy(req("/planner", "group_manager")).status).toBe(200);
-    expect(proxy(req("/facilities", "owner")).status).toBe(200);
+    expect(proxy(req("/operations/route-planner", "group_manager")).status).toBe(200);
+    expect(proxy(req("/operations/facilities", "owner")).status).toBe(200);
   });
   it("keeps receipts and complaints from a rep manager but not from a salesperson", () => {
-    expect(proxy(req("/sales/payments", "rep_manager")).status).toBe(307);
-    expect(proxy(req("/sales/complaints", "rep_manager")).status).toBe(307);
-    expect(proxy(req("/sales/payments", "phone_sales")).status).toBe(200);
+    expect(proxy(req("/finance/payments", "rep_manager")).status).toBe(307);
+    expect(proxy(req("/crm/complaints", "rep_manager")).status).toBe(307);
+    expect(proxy(req("/finance/payments", "phone_sales")).status).toBe(200);
   });
 });
 

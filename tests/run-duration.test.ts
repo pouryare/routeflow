@@ -151,7 +151,7 @@ describe("a run closes itself when its last stop is answered", () => {
     await deliverNext();
     const r = await readRun(ctx.run);
     // THE POINT. Nothing wrote status='done' or actual_duration_min before this, so
-    // capacityLearning's WHERE clause could never be satisfied and /sales/forecast has been
+    // capacityLearning's WHERE clause could never be satisfied and /reports/forecast has been
     // reading factory defaults. Its own test passes because it inserts the value by hand.
     expect(r.status).toBe("done");
     expect(r.finished_at).not.toBeNull();

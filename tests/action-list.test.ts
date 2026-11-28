@@ -32,6 +32,6 @@ describe("T14 one action list", () => {
   });
   it("builds the map link from the picked ids", () => {
     const a = ACTIONS.find((x) => x.id === "customers-on-map")!;
-    expect(a.href!([3, 5])).toMatch(/^\/map\?/);
+    expect(a.href!([3, 5])).toMatch(/^\/crm\/coverage-map\?/);
   });
 });

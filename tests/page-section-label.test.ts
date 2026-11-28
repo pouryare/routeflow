@@ -9,7 +9,7 @@ describe("the page card's section label", () => {
     expect(src).toMatch(/section=\{section\}/);
   });
   it("no page keeps an English label above its Persian title", () => {
-    for (const f of ["planner", "leads", "report", "gallery", "facilities"]) {
+    for (const f of ["operations/route-planner", "crm/map-pins", "reports/coverage", "crm/gallery", "operations/facilities"]) {
       const src = readFileSync(`app/(shell)/${f}/page.tsx`, "utf8");
       expect(src).not.toMatch(/uppercase tracking-\[0\.12em\]/);
       expect(src).not.toMatch(/Route Planner|Prospect Locations|Coverage Report|>\s*Gallery\s*<|Our Sites/);

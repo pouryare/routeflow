@@ -20,7 +20,7 @@ export default function ImpersonationBanner({ asName, asRole }: { asName: string
     await fetch("/api/admin/impersonate", { method: "DELETE" }).catch(() => null);
     /* refresh() re-runs every server component against the restored cookie, so the
        header, the tabs and the data are the owner's again, not just the URL. */
-    router.push("/sales");
+    router.push("/reports/sales-summary");
     router.refresh();
   }
 

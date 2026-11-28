@@ -92,7 +92,7 @@ async function rolesForOffline(
   if (!primary) return null;
 
   const rows = await db
-    .prepare("SELECT role FROM user_roles WHERE user_id = ? ORDER BY role")
+    .prepare("SELECT role FROM active_user_roles WHERE user_id = ? ORDER BY role")
     .all(userId) as Array<{ role: string }>;
   const known = ORDER_ROLES as readonly string[];
   const held = rows.map((r) => r.role).filter((r): r is OrderRole => known.includes(r));

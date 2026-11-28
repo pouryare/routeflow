@@ -55,7 +55,7 @@ export async function pocketFor(
      An account with no set rows falls back to its primary, mirroring the session rule, so
      the two never disagree about the same person. */
   const heldRows = await db
-    .prepare("SELECT role FROM user_roles WHERE user_id = ? ORDER BY role")
+    .prepare("SELECT role FROM active_user_roles WHERE user_id = ? ORDER BY role")
     .all(target) as Array<{ role: string }>;
   const held: string[] = heldRows.length
     ? heldRows.map((r) => r.role)
@@ -137,7 +137,7 @@ export async function pocketTeam(session: Session): Promise<PocketTeamMember[]> 
 
   let where =
     "u.organization_id = ? AND u.active = 1 AND EXISTS (" +
-    "SELECT 1 FROM user_roles ur WHERE ur.user_id = u.id AND ur.role IN (" +
+    "SELECT 1 FROM active_user_roles ur WHERE ur.user_id = u.id AND ur.role IN (" +
     roleIn + "))";
   const params: unknown[] = [session.organizationId, ...roles];
 

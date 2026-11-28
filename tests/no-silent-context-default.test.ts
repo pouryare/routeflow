@@ -7,7 +7,7 @@ import { join } from "node:path";
  *  `useContext` on an unprovided context does not throw — it hands back the default. So a
  *  missing provider is indistinguishable from a working one, and the failure is silent by
  *  construction. MyPositionProvider's default was `{ position: null, status: "idle",
- *  error: null, retry: () => {} }`: /driver lives in app/(bare), which mounted no
+ *  error: null, retry: () => {} }`: /work/route lives in app/(bare), which mounted no
  *  provider, so VerifyVisits recorded every visit with pos = null and a next-stop banner
  *  showed no distance — on a page that rendered perfectly and lied.
  *

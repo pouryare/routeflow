@@ -4,7 +4,7 @@ import { MyPositionProvider } from "@/components/MyPositionProvider";
 import HotkeyProvider from "@/components/HotkeyProvider";
 import StepUpProvider from "@/components/StepUpProvider";
 
-/** The shell group: /sales, /map, /facilities, /gallery, /planner, /report, /leads,
+/** The shell group: /reports/sales-summary, /crm/coverage-map, /operations/facilities, /crm/gallery, /operations/route-planner, /reports/coverage, /crm/map-pins,
  *  /settings. One header, one theme, one entrance, for all of them.
  *
  *  SYNCHRONOUS, deliberately and permanently. It reads no cookies, awaits nothing, and
@@ -15,7 +15,7 @@ import StepUpProvider from "@/components/StepUpProvider";
  *     in AppHeader behind its own Suspense boundary instead.
  *  2. proxy.ts already gates every path this group serves: an unauthenticated request is
  *     redirected to /login with the dead cookie cleared, and a driver is sent back to
- *     /driver from anywhere else.
+ *     /work/route from anywhere else.
  *
  *  tests/shellLayout.test.ts guards both properties, because breaking them produces a
  *  slow app rather than an error.

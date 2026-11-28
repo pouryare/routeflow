@@ -173,6 +173,7 @@ export interface OrganizationRow {
 }
 
 export interface UserRow {
+  direct_manager_id?: number | null;
   additional_group_ids?: (number | string)[];
   id: number;
   username: string;

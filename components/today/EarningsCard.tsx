@@ -28,7 +28,7 @@ export default function EarningsCard({ e }: { e: EarningsSoFar }) {
       <p className="m-0 mt-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
         پرداخت‌شده در این ماه <CountUp value={e.paid_toman} /> تومان · مانده تا امروز <CountUp value={e.owed_toman} /> تومان
       </p>
-      <Link href="/sales/commission" className="btn mt-[var(--space-2)] inline-flex min-h-[44px] items-center gap-[var(--space-2)]">
+      <Link href="/finance/commission" className="btn mt-[var(--space-2)] inline-flex min-h-[44px] items-center gap-[var(--space-2)]">
         <Icon name="receipt" size="sm" />
         دیدن سفارش‌های این پورسانت
       </Link>

@@ -31,7 +31,7 @@ export default function CustomerOpenItems({ data }: { data: Customer360 }) {
                   </li>
                 ))}
               </ul>
-              <Link href="/sales/cheques" className="btn ghost" style={TOUCH}>
+              <Link href="/finance/cheques" className="btn ghost" style={TOUCH}>
                 <Icon name="banknote" size="md" />
                 صفحهٔ چک‌ها
               </Link>

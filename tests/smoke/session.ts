@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db";
 
 /** A cookie for a real user, so the smoke suite can reach the pages the defects are on.
  *
- *  Every /sales route is behind proxy.ts, and /login — the one page reachable without a
+ *  Every /reports/sales-summary route is behind proxy.ts, and /login — the one page reachable without a
  *  session — has `overflow-hidden` on its root. That clips any child wide enough to
  *  overflow, so the geometry rules below cannot fire on it at all: the first version of
  *  this suite passed a 4000px-wide probe element without complaint. An unauthenticated

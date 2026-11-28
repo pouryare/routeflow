@@ -15,6 +15,6 @@ describe("offline page", () => {
 
   it("sends the reader home through /, which knows their role, never to the map", () => {
     expect(html).toContain('href="/"');
-    expect(html).not.toContain('href="/map"');
+    expect(html).not.toContain('href="/crm/coverage-map"');
   });
 });

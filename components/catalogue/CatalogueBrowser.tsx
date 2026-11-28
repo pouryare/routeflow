@@ -51,7 +51,7 @@ export default function CatalogueBrowser({ items, asOf, hasVan }: { items: Item[
           <Icon name="handshake" size="md" /> فروش در محل
         </Link>
       )}
-      <Link href="/print/price-list" className="btn ghost inline-flex min-h-[44px] items-center gap-[var(--space-2)] self-start">
+      <Link href="/sales/catalogue/print" className="btn ghost inline-flex min-h-[44px] items-center gap-[var(--space-2)] self-start">
         <Icon name="print" size="md" /> برگهٔ قیمت (چاپ یا ذخیره)
       </Link>
       {list.length === 0 ? (

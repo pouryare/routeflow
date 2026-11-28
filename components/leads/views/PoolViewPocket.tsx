@@ -4,7 +4,7 @@ import Pocketed from "@/components/meridian/Pocketed";
 import { Icon } from "@/components/meridian/Icon";
 import { averageScore } from "@/lib/leadScore";
 import { faNum } from "@/lib/format";
-import { STATUS_META } from "@/app/(shell)/leads/hooks/useLeads";
+import { STATUS_META } from "@/app/(shell)/crm/map-pins/hooks/useLeads";
 import type { PoolViewItem } from "./PoolViewWrapper";
 import { type NavAppId } from "@/lib/navApps";
 
@@ -104,7 +104,7 @@ export default function PoolViewPocket({
                 )}
                 {loc.lat != null && loc.lng != null && (
                   <a
-                    href={`/leads?l=${loc.id}`}
+                    href={`/crm/map-pins?l=${loc.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}

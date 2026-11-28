@@ -538,7 +538,7 @@ export async function escalateStaleRuns(
         ? (await db
             .prepare(
               `SELECT u.id FROM users u
-                 JOIN user_roles _r ON _r.user_id = u.id AND _r.role = ?
+                 JOIN active_user_roles _r ON _r.user_id = u.id AND _r.role = ?
                 WHERE u.organization_id = ? AND u.active = 1 ORDER BY u.id LIMIT 1`
             )
             .get(escalateTo, organizationId) as { id: number } | undefined)

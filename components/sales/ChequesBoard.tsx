@@ -221,7 +221,7 @@ export default function ChequesBoard({ customers, canSeeBooks = false }: { custo
       onDone: () => {
         setPicked(null);
         void load();
-        if (slip) router.push(`/sales/cheques/slips/${slip}`);
+        if (slip) router.push(`/finance/cheques/slips/${slip}`);
       },
     });
   };

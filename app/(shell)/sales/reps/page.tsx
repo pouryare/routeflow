@@ -40,7 +40,7 @@ export default async function RepsPage({
   const jar = await cookies();
   const session = await getSessionFromCookies(jar.get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
-  if (!(MANAGE_ROLES.includes(session.role) || session.role === "rep_manager")) redirect("/sales");
+  if (!(MANAGE_ROLES.includes(session.role) || session.role === "rep_manager")) redirect("/reports/sales-summary");
 
   const canDefine = isOwner(session.role) || session.role === "rep_manager";
   const mode = canDefine && one((await searchParams).view) === "define" ? "define" : "perform";

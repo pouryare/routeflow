@@ -23,7 +23,7 @@ export default async function SwitchPage() {
   const jar = await cookies();
   const session = await getSessionFromCookies(jar.get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
-  if (!OWNER_ROLES.includes(session.role)) redirect("/sales");
+  if (!OWNER_ROLES.includes(session.role)) redirect("/reports/sales-summary");
 
   return (
     <div className="mx-auto w-full max-w-2xl">

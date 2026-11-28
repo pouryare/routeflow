@@ -21,23 +21,23 @@ describe("the shareholder role", () => {
   it("is a role with a Persian name, a home page of its own and one tab", () => {
     expect(ROLES).toContain("shareholder");
     expect(roleLabel("shareholder")).toBe("عضو هیئت‌مدیره / ذی‌نفع");
-    expect(homePathFor("shareholder")).toBe("/my-share");
-    expect(appTabs({ role: "shareholder" }).filter((t) => t.ready).map((t) => t.href)).toEqual(["/my-share"]);
+    expect(homePathFor("shareholder")).toBe("/reports/board");
+    expect(appTabs({ role: "shareholder" }).filter((t) => t.ready).map((t) => t.href)).toEqual(["/reports/board"]);
     expect(hasSyncClient("shareholder")).toBe(false);
   });
 
   it("is confined by the gate to its own page, its settings and signing out", () => {
-    for (const ok of ["/my-share", "/settings/security", "/api/logout", "/api/me", "/password", "/icon.png"]) {
+    for (const ok of ["/reports/board", "/settings/security", "/api/logout", "/api/me", "/password", "/icon.png"]) {
       expect(proxy(req(ok, "shareholder")).status, ok).toBe(200);
       expect(isShareholderPath(ok)).toBe(true);
     }
   });
 
   it("is refused everywhere else: the sales shell, the books and every API", () => {
-    for (const path of ["/sales/today", "/sales", "/accounting/shareholders", "/accounting/trial-balance", "/crm", "/driver", "/map", "/planner", "/sales/admin/users", "/"]) {
+    for (const path of ["/work/today", "/reports/sales-summary", "/accounting/shareholders", "/accounting/trial-balance", "/crm", "/work/route", "/crm/coverage-map", "/operations/route-planner", "/people/users", "/"]) {
       const res = proxy(req(path, "shareholder"));
       expect(res.status, path).toBe(307);
-      expect(res.headers.get("location"), path).toContain("/my-share");
+      expect(res.headers.get("location"), path).toContain("/reports/board");
     }
     for (const api of ["/api/customers", "/api/accounting/shareholders", "/api/accounting/profit-split", "/api/sales/orders", "/api/sync/pull", "/api/admin/users", "/api/today"]) {
       expect(proxy(req(api, "shareholder")).status, api).toBe(403);
@@ -49,7 +49,7 @@ describe("the shareholder role", () => {
     expect(isShareholderPath("/api/meetings")).toBe(false);
     expect(isShareholderPath("/api/me/../customers")).toBe(false);
     expect(isShareholderPath("/api/customers/1.json")).toBe(false); // a file extension does not turn an API path into an asset
-    expect(isShareholderPath("/my-share/%2e%2e/sales")).toBe(false);
+    expect(isShareholderPath("/reports/board/%2e%2e/sales")).toBe(false);
   });
 });
 

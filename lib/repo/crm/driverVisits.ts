@@ -23,7 +23,7 @@ export interface DriverVisit {
    hand-classified rows are forgiving rather than a source of silent loss. */
 const VISIBLE = `t.organization_id = ? AND t.kind = 'verify_visit' AND t.status = 'open' AND t.entity_type = 'customer'
   AND (t.assignee_user_id = ? OR (t.assignee_user_id IS NULL
-       AND EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = ? AND ur.role = t.role_hint)
+       AND EXISTS (SELECT 1 FROM active_user_roles ur WHERE ur.user_id = ? AND ur.role = t.role_hint)
        AND t.group_id = ?))`;
 
 export async function driverVisitsFor(session: Session): Promise<DriverVisit[]> {

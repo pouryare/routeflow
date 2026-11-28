@@ -17,7 +17,7 @@
  *
  *  Collisions are resolved by moving the ACCENT, never a status colour -- see nudgeHue.
  *  green means visited, amber means needs coverage and red means keep out, in this app and
- *  in /report and /analytics; a theme that repaints those is a theme that breaks the
+ *  in /reports/coverage and /analytics; a theme that repaints those is a theme that breaks the
  *  language the map is written in.
  */
 
@@ -332,7 +332,7 @@ function over(fg, bg, alpha) {
  *  It satisfied every numeric gate and was badly wrong: the gold theme turned --warn
  *  green and raspberry turned --crit orange. good/warn/crit are not decoration, they are
  *  a language -- green means visited, amber means needs coverage, red means keep out --
- *  and it is shared with /report and /analytics. A hue collision costs less than a red
+ *  and it is shared with /reports/coverage and /analytics. A hue collision costs less than a red
  *  that is not red.
  *
  *  So the accent moves instead, and only within +/-18 degrees, which is enough to clear a

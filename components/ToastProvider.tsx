@@ -8,6 +8,7 @@ import { haptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 import { withCount } from "@/lib/mergeCount";
 import { flyTo } from "@/lib/flyTo";
+import { UPLOAD_PART } from "@/lib/uploads/protocol";
 import { feedbackFor } from "@/lib/actionFeedback";
 import { friendlyError } from "@/lib/userMessage";
 
@@ -176,6 +177,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       const res = await original(input, init);
       try {
         const req = input instanceof Request ? input : null;
+        if (new Headers(init?.headers ?? req?.headers).has(UPLOAD_PART)) return res;
         const url = new URL(typeof input === "string" || input instanceof URL ? String(input) : input.url, window.location.origin);
         const message = url.origin === window.location.origin ? feedbackFor(init?.method ?? req?.method ?? "GET", url.pathname) : null;
         if (message && res.status !== 401) {

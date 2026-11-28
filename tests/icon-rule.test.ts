@@ -161,9 +161,9 @@ expect(isIconish('<Icon/>→', 6)).toBe(true);
     expect(isIconish(prose, prose.indexOf("←"), "</Link>")).toBe(false);
     expect(isIconish(prose, prose.indexOf("←"), "  ادامهٔ جمله")).toBe(false);
     // The real-world case this whole helper exists for, verbatim from
-    // app/(shell)/leads/page.tsx: a prose arrow whose right-hand neighbour is `</Link>`.
+    // app/(shell)/crm/map-pins/page.tsx: a prose arrow whose right-hand neighbour is `</Link>`.
     const leadsLine =
-      '<Link href="/map" className="x">بازگشت به نقشه ←</Link>';
+      '<Link href="/crm/coverage-map" className="x">بازگشت به نقشه ←</Link>';
     expect(isIconish(leadsLine, leadsLine.indexOf("←"), "</div>")).toBe(false);
     const log = 'setLog(`«x» → ${label}`);';
     expect(isIconish(log, log.indexOf("→"))).toBe(false);

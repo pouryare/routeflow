@@ -76,7 +76,7 @@ describe("searchCustomers", () => {
 
   it("matches the customer code too, and links to the shop on the map", async () => {
     const [h] = await searchCustomers(getDb(), sess(owner, "owner", null), "CB1");
-    expect(h.href).toBe(`/map?c=${custB}`);
+    expect(h.href).toBe(`/crm/coverage-map?c=${custB}`);
   });
 
   it("does not answer a one-letter query", async () => {

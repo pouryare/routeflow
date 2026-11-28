@@ -67,7 +67,7 @@ describe("academy repo", () => {
     const p = await lessonProgress(1, uid);
     expect(p).toHaveLength(1);
     expect(p[0].lesson_slug).toBe("02-phone-sales");
-    // Rows reach a Client Component on /sales/academy — must be plain objects.
+    // Rows reach a Client Component on /learning/academy — must be plain objects.
     expect(Object.getPrototypeOf(p[0])).toBe(Object.prototype);
   });
 

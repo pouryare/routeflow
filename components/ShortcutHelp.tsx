@@ -7,18 +7,18 @@ import { helpRows, type Binding } from "@/lib/hotkeys";
 
 /** The map's own shortcuts, now in the REGISTRY's shape.
  *
- *  `routes: ["/map"]` because these belong to the map screen. Nothing about the map's
+ *  `routes: ["/crm/coverage-map"]` because these belong to the map screen. Nothing about the map's
  *  behaviour changes and no listener is removed — it simply stops being a parallel list that
  *  can drift from what the registry says. `Esc` is here as DOCUMENTATION: the registry never
  *  fires Escape (it belongs to whichever dialog owns focus), but a cheatsheet that omitted it
  *  would be lying about a key that visibly works. */
 export const MAP_SHORTCUTS: Binding[] = [
-  { keys: "/", description: "جستجوی مشتری، منطقه یا آدرس", routes: ["/map"], order: 10 },
-  { keys: "S", description: "باز و بسته کردن پنل کناری", routes: ["/map"], order: 20 },
-  { keys: "F", description: "فیلتر بخش‌های پنل", routes: ["/map"], order: 30 },
-  { keys: "G", description: "یافتن موقعیت من", routes: ["/map"], order: 40 },
-  { keys: "Esc", description: "بستن پنل باز", routes: ["/map"], order: 50 },
-  { keys: "?", description: "همین راهنما", routes: ["/map"], order: 60 },
+  { keys: "/", description: "جستجوی مشتری، منطقه یا آدرس", routes: ["/crm/coverage-map"], order: 10 },
+  { keys: "S", description: "باز و بسته کردن پنل کناری", routes: ["/crm/coverage-map"], order: 20 },
+  { keys: "F", description: "فیلتر بخش‌های پنل", routes: ["/crm/coverage-map"], order: 30 },
+  { keys: "G", description: "یافتن موقعیت من", routes: ["/crm/coverage-map"], order: 40 },
+  { keys: "Esc", description: "بستن پنل باز", routes: ["/crm/coverage-map"], order: 50 },
+  { keys: "?", description: "همین راهنما", routes: ["/crm/coverage-map"], order: 60 },
 ];
 
 /** The shortcut cheatsheet.

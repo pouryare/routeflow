@@ -6,7 +6,7 @@
  *  the card grows. Consumers pass their own measured box and set the result as
  *  `clip-path: path("...")`.
  *
- *  Coordinates are physical, and the bay is on the RIGHT because /sales is RTL and
+ *  Coordinates are physical, and the bay is on the RIGHT because /reports/sales-summary is RTL and
  *  inline-start resolves there.
  */
 export type CarveOpts = {

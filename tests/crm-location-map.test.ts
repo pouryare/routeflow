@@ -18,7 +18,7 @@ vi.mock("@vis.gl/react-maplibre", () => ({
   useMap: () => ({ current: null }),
 }));
 
-it("follows the skin and the basemap saved on /map, and says so when the map cannot run", async () => {
+it("follows the skin and the basemap saved on /crm/coverage-map, and says so when the map cannot run", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const storage = new Map<string, string>();
   vi.stubGlobal("localStorage", {

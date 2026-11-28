@@ -365,7 +365,7 @@ export async function batchTrace(organizationId: number, batchId: number): Promi
 }
 
 /** Every batch with its product's name, soonest expiry first, for the batch list on
- *  /sales/stock (item 18). One query; the name join is why this is not listBatches. */
+ *  /operations/stock (item 18). One query; the name join is why this is not listBatches. */
 export async function listBatchesWithProduct(organizationId: number): Promise<Array<BatchRow & { on_hand: number; product_name: string }>> {
   return await batchesRepo
     .db()

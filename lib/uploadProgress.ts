@@ -1,3 +1,6 @@
+import { sendUpload } from "./uploads/send";
+import { MIN_CHUNK_BYTES } from "./uploads/protocol";
+
 /** Photo upload with a % ring (owner, 2026-11-05): fetch cannot report upload progress, so the
  *  file goes up with XMLHttpRequest, whose `upload.onprogress` can. */
 
@@ -10,6 +13,13 @@ export function uploadPercent(loaded: number, total: number): number {
 /** POSTs `body` to `url`, calling `onPercent` as it goes. Resolves with the status and the JSON
  *  answer (null when it is not JSON); a network failure resolves with status 0. Never rejects. */
 export function postWithProgress(url: string, body: FormData, onPercent: (p: number) => void): Promise<{ status: number; json: unknown }> {
+  const file = body.get("file");
+  if (file instanceof File && file.size > MIN_CHUNK_BYTES) {
+    return sendUpload(url, body, { onPercent })
+      .then(async (res) => ({ status: res.status, json: await res.json().catch(() => null) }))
+      .catch(() => ({ status: 0, json: null }));
+  }
+
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url);

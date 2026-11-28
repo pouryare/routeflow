@@ -28,17 +28,17 @@ export interface ActionDef {
 }
 
 export const ACTIONS: ActionDef[] = [
-  { id: "log-expense", label: "ثبت هزینه", icon: "wallet", tab: "/my-expenses", places: ["ctrlk"], words: "خرج فاکتور بنزین وام" },
-  { id: "take-payment", label: "ثبت دریافت", icon: "wallet", tab: "/sales/payments", places: ["ctrlk"], words: "پول نقد چک واریز" },
+  { id: "log-expense", label: "ثبت هزینه", icon: "wallet", tab: "/finance/my-expenses", places: ["ctrlk"], words: "خرج فاکتور بنزین وام" },
+  { id: "take-payment", label: "ثبت دریافت", icon: "wallet", tab: "/finance/payments", places: ["ctrlk"], words: "پول نقد چک واریز" },
   { id: "new-order", label: "سفارش تازه", icon: "receipt", tab: "/sales/orders", places: ["ctrlk"], words: "فروش فاکتور" },
   { id: "new-lead", label: "سرنخ تازه", icon: "plus", tab: "/crm", places: ["ctrlk"], words: "مشتری جدید" },
-  { id: "go-cheques", label: "چک‌ها", icon: "receipt", tab: "/sales/cheques", places: ["ctrlk"], words: "وصول سررسید" },
-  { id: "stock-buy", label: "انبار و خرید", icon: "package", tab: "/sales/stock", places: ["ctrlk"], words: "سفارش خرید تامین‌کننده" },
+  { id: "go-cheques", label: "چک‌ها", icon: "receipt", tab: "/finance/cheques", places: ["ctrlk"], words: "وصول سررسید" },
+  { id: "stock-buy", label: "انبار و خرید", icon: "package", tab: "/operations/stock", places: ["ctrlk"], words: "سفارش خرید تامین‌کننده" },
   { id: "customer-info", label: "اطلاعات و مخاطبان", icon: "user", tab: "/crm", href: ([id]) => `/crm/${id}`, places: ["customer-record"] },
   { id: "customer-new-order", label: "ثبت سفارش تازه", icon: "plus", tab: "/sales/orders", href: ([id]) => `/sales/orders/new?customer=${id}`, places: ["customer-record"], primary: true, only: SELL_ROLES },
-  { id: "customer-on-map", label: "روی نقشه", icon: "map", tab: "/map", href: ([id]) => `/map?c=${id}`, places: ["customer-record"] },
+  { id: "customer-on-map", label: "روی نقشه", icon: "map", tab: "/crm/coverage-map", href: ([id]) => `/crm/coverage-map?c=${id}`, places: ["customer-record"] },
   { id: "customer-orders", label: "همهٔ سفارش‌ها", icon: "receipt", tab: "/sales/orders", href: ([id]) => `/sales/orders?customer=${id}`, places: ["customer-record"], primary: true },
-  { id: "customers-on-map", label: "روی نقشه", icon: "map", tab: "/map", places: ["customer-selection"], href: (ids) => `/map${buildMapLink({ customerIds: ids })}` },
+  { id: "customers-on-map", label: "روی نقشه", icon: "map", tab: "/crm/coverage-map", places: ["customer-selection"], href: (ids) => `/crm/coverage-map${buildMapLink({ customerIds: ids })}` },
 ];
 
 /** The actions this role may use in `place`, in declaration order. */

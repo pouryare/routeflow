@@ -126,7 +126,7 @@ describe("defaultFacilityId", () => {
     expect(await defaultFacilityId(1)).toBe(fac); // the warehouse, not the home
   });
 
-  it("a company with no facility yet: the finder says null, so /sales/stock explains instead of crashing", async () => {
+  it("a company with no facility yet: the finder says null, so /operations/stock explains instead of crashing", async () => {
     expect(await findDefaultFacilityId(4242)).toBeNull();
     await expect(defaultFacilityId(4242)).rejects.toThrow("انبار تعریف نشده است");
     expect(await findDefaultFacilityId(1)).toBe(fac);

@@ -12,11 +12,11 @@ const { NextRequest } = await import("next/server");
 
 const VANS: Role[] = ["delivery_driver", "field_rep"];
 
-/** /driver has no bar and no header menu; this row is the only way to the academy and settings. */
-describe("links out of /driver", () => {
-  it.each(VANS)("%s: the academy and the settings pages, never /driver itself", (role) => {
+/** /work/route has no bar and no header menu; this row is the only way to the academy and settings. */
+describe("links out of /work/route", () => {
+  it.each(VANS)("%s: the academy and the settings pages, never /work/route itself", (role) => {
     const hrefs = driverLinks({ role }).map((l) => l.href);
-    expect(hrefs).toEqual(["/sales/door-sale", "/sales/catalogue", "/my-expenses", "/sales/academy", "/settings/notifications", "/settings/security", "/settings/sound", "/settings/tutorials"]);
+    expect(hrefs).toEqual(["/sales/door-sale", "/sales/catalogue", "/finance/my-expenses", "/learning/academy", "/settings/notifications", "/settings/security", "/settings/sound", "/settings/tutorials"]);
   });
 
   it.each(VANS)("%s: every link gets past the gate", (role) => {

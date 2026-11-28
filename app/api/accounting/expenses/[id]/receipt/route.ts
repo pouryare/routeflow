@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { MAX_FILE_BYTES as MAX_UPLOAD_BYTES } from "@/lib/uploads/protocol";
+import { receiveUpload } from "@/lib/uploads/receive";
 import { isId } from "@/lib/inputChecks";
 import crypto from "node:crypto";
 import { requireRole } from "@/lib/session";
@@ -9,7 +11,6 @@ import { isOwnExpense, receiptFor, saveReceipt } from "@/lib/repo/expenseReceipt
 
 /* The same people who may record an expense may attach and read its receipt. */
 const ROLES: Role[] = [...OWNER_ROLES, "group_manager"];
-const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/accounting/expenses/[id]/receipt">) {
   const guard = await requireRole(req, ROLES);
@@ -19,43 +20,46 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/accounting/
   const journalId = Number(journalIdRaw);
   if (!Number.isInteger(journalId)) return NextResponse.json({ ok: false, error: "شناسه نامعتبر است" }, { status: 400 });
 
-  const form = await req.formData().catch(() => null);
-  const file = form?.get("file");
-  if (!file || !(file instanceof File)) return NextResponse.json({ ok: false, error: "فایلی انتخاب نشده است" }, { status: 400 });
-  if (!file.type.startsWith("image/")) return NextResponse.json({ ok: false, error: "فقط فایل تصویر پذیرفته می‌شود" }, { status: 400 });
-  if (file.size > MAX_UPLOAD_BYTES) return NextResponse.json({ ok: false, error: "حجم فایل نباید بیش از ۲۰ مگابایت باشد" }, { status: 413 });
-  // Own expense or 404, before any file is written.
+  // Own expense or 404, before any part is written.
   if (!await isOwnExpense(guard.session.organizationId, journalId)) {
     return NextResponse.json({ ok: false, error: "هزینه پیدا نشد" }, { status: 404 });
   }
 
-  let encoded;
-  try {
-    encoded = await encodeImage(Buffer.from(await file.arrayBuffer()), PHOTO_MAX_EDGE);
-  } catch {
-    return NextResponse.json({ ok: false, error: "فایل تصویر قابل پردازش نیست" }, { status: 422 });
-  }
-  const stem = crypto.randomUUID();
-  try {
-    await saveFile(guard.session.organizationId, "receipt", stem, [
-      { ext: "avif", body: encoded.avif, contentType: "image/avif" },
-      { ext: "webp", body: encoded.webp, contentType: "image/webp" },
-    ]);
-  } catch (e) {
-    const r = storageRefusal(e);
-    if (r) return NextResponse.json({ ok: false, error: r.error }, { status: r.status });
-    throw e;
-  }
-  let replaced: string | null;
-  try {
-    ({ replaced } = await saveReceipt(guard.session.organizationId, journalId, guard.session.user.id, stem));
-  } catch {
-    await discardFile(stem);
-    return NextResponse.json({ ok: false, error: "هزینه پیدا نشد" }, { status: 404 });
-  }
-  // The replaced receipt goes to the 30-day trash rather than straight out of the bucket.
-  await trashFile(replaced, "receipt", guard.session.user.id, { table: "expense_receipts", journal_id: journalId });
-  return NextResponse.json({ ok: true }, { status: 201 });
+  return receiveUpload(req, guard.session, MAX_UPLOAD_BYTES, async (req) => {
+    const form = await req.formData().catch(() => null);
+    const file = form?.get("file");
+    if (!file || !(file instanceof File)) return NextResponse.json({ ok: false, error: "فایلی انتخاب نشده است" }, { status: 400 });
+    if (!file.type.startsWith("image/")) return NextResponse.json({ ok: false, error: "فقط فایل تصویر پذیرفته می‌شود" }, { status: 400 });
+    if (file.size > MAX_UPLOAD_BYTES) return NextResponse.json({ ok: false, error: "حجم فایل نباید بیش از ۲۰ مگابایت باشد" }, { status: 413 });
+
+    let encoded;
+    try {
+      encoded = await encodeImage(Buffer.from(await file.arrayBuffer()), PHOTO_MAX_EDGE);
+    } catch {
+      return NextResponse.json({ ok: false, error: "فایل تصویر قابل پردازش نیست" }, { status: 422 });
+    }
+    const stem = crypto.randomUUID();
+    try {
+      await saveFile(guard.session.organizationId, "receipt", stem, [
+        { ext: "avif", body: encoded.avif, contentType: "image/avif" },
+        { ext: "webp", body: encoded.webp, contentType: "image/webp" },
+      ]);
+    } catch (e) {
+      const r = storageRefusal(e);
+      if (r) return NextResponse.json({ ok: false, error: r.error }, { status: r.status });
+      throw e;
+    }
+    let replaced: string | null;
+    try {
+      ({ replaced } = await saveReceipt(guard.session.organizationId, journalId, guard.session.user.id, stem));
+    } catch {
+      await discardFile(stem);
+      return NextResponse.json({ ok: false, error: "هزینه پیدا نشد" }, { status: 404 });
+    }
+    // The replaced receipt goes to the 30-day trash rather than straight out of the bucket.
+    await trashFile(replaced, "receipt", guard.session.user.id, { table: "expense_receipts", journal_id: journalId });
+    return NextResponse.json({ ok: true }, { status: 201 });
+  });
 }
 
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/accounting/expenses/[id]/receipt">) {

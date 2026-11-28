@@ -20,7 +20,7 @@ export function mayOffer(p: TutorialProgress, id: string, today: string): boolea
 }
 
 /** The tutorial to offer on this page: the one whose screen is the longest match for the path
- *  (so /sales/payments beats /sales), among those this role may see and has not been asked twice. */
+ *  (so /finance/payments beats /reports/sales-summary), among those this role may see and has not been asked twice. */
 export function offerFor(pathname: string, role: Role, p: TutorialProgress, today: string, all: readonly Tutorial[]): Tutorial | null {
   const matches = tutorialsFor(role, all)
     .filter((t) => pathname === t.screen || pathname.startsWith(`${t.screen}/`))

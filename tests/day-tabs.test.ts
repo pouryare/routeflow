@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 /** The month ahead and the day's assignment were two verbs pretending to be two pages.
  *
- *  /sales/schedule shows the month. /sales/runs assigns work to vans. They are not
+ *  /operations/schedule shows the month. /sales/runs assigns work to vans. They are not
  *  variants of each other, but they are the same subject — one delivery day — and the
  *  calendar already queries BOTH delivery_runs and visit_plans and merges them into one
  *  month. The month grid is the natural spine: "what is planned" and "who is carrying it"
@@ -17,7 +17,7 @@ import { existsSync, readFileSync } from "node:fs";
 const read = (p: string) => readFileSync(`${process.cwd()}/${p}`, "utf8");
 
 describe("the day host serves two views", () => {
-  const host = read("app/(shell)/sales/schedule/page.tsx");
+  const host = read("app/(shell)/operations/schedule/page.tsx");
 
   it("names the runs view", () => {
     expect(host).toContain('"runs"');
@@ -82,6 +82,6 @@ describe("/sales/runs is gone; the runs view keeps its copy", () => {
   });
 
   it("the runs view carries the «سفرهای تحویل» copy itself", () => {
-    expect(read("lib/pageMeta.ts")).toContain('"/sales/schedule?view=runs": {');
+    expect(read("lib/pageMeta.ts")).toContain('"/operations/schedule?view=runs": {');
   });
 });

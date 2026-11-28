@@ -41,7 +41,7 @@ export async function findDriverInOrg(userId: number, organizationId: number | n
     | { id: number; group_id: number | null }
     | undefined;
   if (!driver) return undefined;
-  const canDrive = await db.prepare("SELECT 1 FROM user_roles WHERE user_id = ? AND role = 'delivery_driver'").get(userId);
+  const canDrive = await db.prepare("SELECT 1 FROM active_user_roles WHERE user_id = ? AND role = 'delivery_driver'").get(userId);
   return canDrive ? driver : undefined;
 }
 

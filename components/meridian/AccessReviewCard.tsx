@@ -12,7 +12,7 @@ const names = (us: AccessUser[]) => (us.length ? us.slice(0, 6).map((u) => u.dis
 export default function AccessReviewCard({ review, logins }: { review: AccessReview; logins: { at: string; actor: string | null; target: string | null }[] }) {
   const line = (label: string, us: AccessUser[]) => (
     <li className="flex flex-col gap-[var(--space-1)] border-b border-[var(--border)] pb-[var(--space-2)]">
-      <Link href="/sales/admin/users" className="flex items-baseline justify-between gap-[var(--space-2)] text-[var(--foreground)] no-underline">
+      <Link href="/people/users" className="flex items-baseline justify-between gap-[var(--space-2)] text-[var(--foreground)] no-underline">
         <span className="font-medium">{label}</span>
         <span className="tabular-nums" style={{ color: us.length ? "var(--warning)" : "var(--success)" }}>{faNum(us.length)}</span>
       </Link>
@@ -42,7 +42,7 @@ export default function AccessReviewCard({ review, logins }: { review: AccessRev
           ))
         )}
       </div>
-      <Link href="/sales/admin/logins" className="btn ghost inline-flex min-h-[44px] items-center gap-[var(--space-2)] self-start">
+      <Link href="/admin/logins" className="btn ghost inline-flex min-h-[44px] items-center gap-[var(--space-2)] self-start">
         <Icon name="list" size="md" />
         گزارش ورودها
       </Link>

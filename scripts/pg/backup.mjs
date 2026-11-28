@@ -11,7 +11,7 @@
 // ROUTEFLOW_PHOTOS_OFFSITE (an rsync destination such as user@host:/path/) when that is set.
 //
 // Like the SQLite script it writes backup-status.json for the owner's status page
-// (/sales/admin/status) in COVERAGE_BACKUP_DIR, with ok:false and the error when anything failed,
+// (/admin/status) in COVERAGE_BACKUP_DIR, with ok:false and the error when anything failed,
 // and exits non-zero so systemd notices. Run it as the postgres user: pgBackRest refuses root.
 //
 // Environment: PGBACKREST_STANZA (routeflow), COVERAGE_BACKUP_DIR (./backups), ROUTEFLOW_PHOTOS_DIR

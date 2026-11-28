@@ -58,18 +58,20 @@ export async function doorSaleEntry(organizationId: number, userId: number): Pro
 /** How much this person sold at doors and gave away today (Tehran day). */
 async function todaysDoorWork(organizationId: number, userId: number) {
   const db = getDb();
-  const day = tehranTodayIso();
+  const start = Date.parse(`${tehranTodayIso()}T00:00:00+03:30`);
+  const from = new Date(start).toISOString();
+  const before = new Date(start + 86_400_000).toISOString();
   const sold = (await db
     .prepare(
       `SELECT COUNT(DISTINCT o.id) AS n, COALESCE(SUM(l.packs_ordered * l.unit_price_toman), 0) AS t
          FROM orders o JOIN order_lines l ON l.order_id = o.id
-        WHERE o.organization_id = ? AND o.created_by = ? AND o.channel = 'driver' AND o.order_date = ?
+        WHERE o.organization_id = ? AND o.created_by = ? AND o.channel = 'driver' AND o.created_at >= ? AND o.created_at < ?
           AND o.status IN (${sqlStatusList(PRICED_ORDER_STATUSES)})`
     )
-    .get(organizationId, userId, day)) as { n: number; t: number };
+    .get(organizationId, userId, from, before)) as { n: number; t: number };
   const gave = (await db
-    .prepare("SELECT COUNT(*) AS n FROM samples WHERE organization_id = ? AND given_by = ? AND substr(given_at, 1, 10) = ?")
-    .get(organizationId, userId, day)) as { n: number };
+    .prepare("SELECT COUNT(*) AS n FROM samples WHERE organization_id = ? AND given_by = ? AND given_at >= ? AND given_at < ?")
+    .get(organizationId, userId, from, before)) as { n: number };
   return { sales: Number(sold.n), sold_toman: Number(sold.t), samples: Number(gave.n) };
 }
 

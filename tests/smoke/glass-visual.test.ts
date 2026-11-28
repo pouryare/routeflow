@@ -76,7 +76,7 @@ async function scrollThrough() {
 
 describe("Tier 2b scroll-driven entrances", () => {
   it("resolves corner-shape and sibling-index() in this browser", async () => {
-    await page.goto(`${BASE}/sales/dashboard`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/reports/sales`, { waitUntil: "networkidle" });
     const support = await page.evaluate(() => ({
       cornerShape: CSS.supports("corner-shape", "superellipse(1.5)"),
       timeline: CSS.supports("animation-timeline", "view()"),
@@ -90,7 +90,7 @@ describe("Tier 2b scroll-driven entrances", () => {
   });
 
   it("leaves nothing invisible — every card reaches full opacity", async () => {
-    await page.goto(`${BASE}/sales/dashboard`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/reports/sales`, { waitUntil: "networkidle" });
     await scrollThrough();
     const values = await opacities();
     // A card that never crossed its range stays at opacity 0 and the page reads
@@ -99,7 +99,7 @@ describe("Tier 2b scroll-driven entrances", () => {
   });
 
   it("does not un-reveal a card that is still on screen when scrolling up", async () => {
-    await page.goto(`${BASE}/sales/dashboard`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/reports/sales`, { waitUntil: "networkidle" });
     await scrollThrough();
     // Scroll back to a position where the cards are STILL VISIBLE, rather than
     // to the very top. At scroll-top the lower cards are legitimately below the
@@ -140,7 +140,7 @@ describe("Tier 2b scroll-driven entrances", () => {
 
   it("shows no motion at all under prefers-reduced-motion", async () => {
     await freshPage("reduce");
-    await page.goto(`${BASE}/sales/dashboard`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/reports/sales`, { waitUntil: "networkidle" });
     // The load-bearing check. The global `animation-duration: 0.01ms !important`
     // sweep cannot stop a view() timeline — it has no duration to shorten — so
     // this asserts the explicit teardown in globals.css actually landed.

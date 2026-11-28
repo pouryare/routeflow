@@ -22,8 +22,8 @@ const LeadsMap = dynamic(() => import("@/components/LeadsMap"), { ssr: false });
 
 /** The driver's prospect visits: where next, then the rest of the day.
  *
- *  This is the second section of /driver, under the deliveries. It used to be the whole
- *  of a driver's page, on /leads, behind a role branch.
+ *  This is the second section of /work/route, under the deliveries. It used to be the whole
+ *  of a driver's page, on /crm/map-pins, behind a role branch.
  *
  *  The order within the section is deliberate. The next stop is above the fold because it
  *  is the only thing that has to be read before getting out of the van; everything else
@@ -38,10 +38,10 @@ export default function DriverRunView({
   onRecord,
   navAppId,
 }: {
-  /** The server's read of today's run, handed in by /driver.
+  /** The server's read of today's run, handed in by /work/route.
    *
    *  Without it the view client-fetches /api/lead-runs and renders a skeleton. On
-   *  /driver that meant the delivery section above was already painted and the page
+   *  /work/route that meant the delivery section above was already painted and the page
    *  visibly filled in twice. It is the FIRST PAINT, not a cache: the hook still
    *  re-fetches on mount and after every reorder or recorded visit, so this view must
    *  not be trusted to stay fresh — and it is not. */

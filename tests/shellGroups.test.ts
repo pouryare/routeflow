@@ -7,12 +7,12 @@ import { existsSync, readFileSync } from "node:fs";
  *  do not change URLs, so nothing here asserts about paths; the build output does.
  */
 describe("route groups", () => {
-  const bare = ["driver", "login", "offline", "start", "password", "print"];
+  const bare = ["work/route", "login", "offline", "start", "password", "operations/runs/[id]/print", "sales/catalogue/print"];
 
   it("every bare route lives under app/(bare)", () => {
     for (const r of bare) {
-      expect(existsSync(`app/(bare)/${r}`), `app/(bare)/${r} should exist`).toBe(true);
-      expect(existsSync(`app/${r}`), `app/${r} should have moved`).toBe(false);
+      expect(existsSync(`app/(bare)/${r}/page.tsx`), `app/(bare)/${r} should exist`).toBe(true);
+      expect(existsSync(`app/${r}/page.tsx`), `app/${r} should have moved`).toBe(false);
     }
   });
 
@@ -23,12 +23,12 @@ describe("route groups", () => {
     expect(src, "must NOT mount the shell").not.toContain("AppShell");
   });
 
-  const shell = ["sales", "map", "facilities", "gallery", "planner", "report", "leads", "settings"];
+  const shell = ["sales/orders", "crm/coverage-map", "operations/facilities", "crm/gallery", "operations/route-planner", "reports/coverage", "crm/map-pins", "settings/updates"];
 
   it("every themed route lives under app/(shell)", () => {
     for (const r of shell) {
-      expect(existsSync(`app/(shell)/${r}`), `app/(shell)/${r} should exist`).toBe(true);
-      expect(existsSync(`app/${r}`), `app/${r} should have moved`).toBe(false);
+      expect(existsSync(`app/(shell)/${r}/page.tsx`), `app/(shell)/${r} should exist`).toBe(true);
+      expect(existsSync(`app/${r}/page.tsx`), `app/${r} should have moved`).toBe(false);
     }
   });
 
