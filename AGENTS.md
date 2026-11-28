@@ -17,6 +17,7 @@ Read [CLAUDE.md](CLAUDE.md) for Routeflow's live project rules. Its opening `@AG
 - Search the repo for an existing solution first. Prefer the smallest complete change and check affected callers, tests, fixtures, and docs. Preserve validation, tenant scoping, RTL, accessibility, and offline behavior. For genuinely new functionality, review the dependency and self-hosting criteria in `CLAUDE.md`.
 - For UI work, read `docs/mobile-first-principles.md` and, for guided actions, `docs/tap-flow-principles.md`. Check Bencho before designing a new interaction, then reuse HeroUI and the shared shell. Verify role gates, mobile reachability, Persian copy, tutorials, and demo fixtures. Use a disposable database for browser checks and run `npm run check:mobile` before committing UI changes.
 - Follow `docs/github-workflow.md` for labels, milestones, and batch PR conventions when GitHub work is authorized. Claude's tool names and auto-commit/push hook are specific to its client. External writes follow the user's authorization for the current task.
+- Run the Skeletons action only when a change affects the rendered UI layout. Add `<!-- routeflow-ui-changed -->` to the pull request description for those changes. Leave the marker out for motion-only, behavior-only, and version changes.
 - Keep `TODO-REPORT.md` local and ignored. Record completed work, gaps, and next steps as described in `CLAUDE.md`.
 
 ## Project history

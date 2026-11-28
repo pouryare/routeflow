@@ -9,6 +9,7 @@ name: Skeletons
 # Billed per minute like CI, so: ready pull requests only (drafts are skipped), same-repository
 # branches only (a fork's token cannot push), and only for the files that change a layout.
 # GitHub can queue approval-gated pull_request runs after a push by GITHUB_TOKEN.
+# Require an explicit PR marker when the settled UI layout changes.
 # Skip capture on the bot’s follow-up event so it cannot push another snapshot commit.
 # Keep ordinary CI enabled on the new PR head.
 on:
@@ -37,6 +38,7 @@ jobs:
   capture:
     if: >-
       github.event.pull_request.draft == false &&
+      contains(github.event.pull_request.body, '<!-- routeflow-ui-changed -->') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'github-actions[bot]'
     runs-on: ubuntu-24.04
