@@ -156,7 +156,9 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
         <Icon name="plus" size="md" />
         سرنخ تازه</button>
       </div>
-      <ScrollFade className="crm-views" role="toolbar" aria-label="نمای فهرست" tour="crm:views">
+      <details className="card p-2" open>
+      <summary className="touch cursor-pointer"><Icon name="filter" size="sm" /> فیلترهای مشتریان</summary>
+      <ScrollFade className="crm-views" role="group" aria-label="نمای فهرست" tour="crm:views">
         {VIEW_ORDER.map((v) => (
           <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
             <Icon name="user" size="md" />
@@ -181,6 +183,7 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
         ) : null}
       </ScrollFade>
       <SegmentBar q={q} segments={segments} segmentId={segmentId} onSegment={setSegmentId} canSave={canPlan} />
+      </details>
       <div className="crm-list" data-tour="crm:list" aria-busy={loading}>
         {failed ? (
           <EmptyState icon="warn" title="فهرست مشتریان بارگذاری نشد"

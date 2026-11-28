@@ -4,7 +4,8 @@ import { toNumber } from "@/lib/money";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import KeypadField from "@/components/mobile/KeypadField";
-import StickyAction from "@/components/mobile/StickyAction";
+import BottomSheet from "@/components/mobile/BottomSheet";
+import { Icon } from "@/components/meridian/Icon";
 import type { DiscountSettings } from "@/lib/repo/discounts";
 import { DISCOUNT_TIERS, validDiscountPolicy, type DiscountPolicy } from "@/lib/discounts";
 
@@ -26,11 +27,13 @@ export default function DiscountSettingsForm({ initial }: { initial: DiscountSet
   const [policy, setPolicy] = useState(initial.policy ?? blankPolicy);
   const [advanced, setAdvanced] = useState(!!initial.policy);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const dirty = toNumber(auto) !== initial.auto_pass_pct || toNumber(commission) !== initial.commission_pct ||
     advanced !== !!initial.policy || (advanced && JSON.stringify(policy) !== JSON.stringify(initial.policy));
 
   const save = async () => {
+    if (busy) return;
     const autoPct = auto.trim() === "" ? 0 : toNumber(auto);
     const commissionPct = commission.trim() === "" ? 0 : toNumber(commission);
     if (autoPct === null || commissionPct === null || (advanced && !validDiscountPolicy(policy))) {
@@ -48,6 +51,7 @@ export default function DiscountSettingsForm({ initial }: { initial: DiscountSet
       const j = (await res.json().catch(() => null)) as { error?: string } | null;
       if (res.ok) {
         setMsg({ ok: true, text: "ذخیره شد" });
+        setOpen(false);
         router.refresh();
       } else setMsg({ ok: false, text: j?.error ?? "ذخیره نشد؛ دوباره تلاش کنید" });
     } catch {
@@ -57,10 +61,29 @@ export default function DiscountSettingsForm({ initial }: { initial: DiscountSet
     }
   };
 
+  const close = () => {
+    if (busy) return;
+    setOpen(false);
+    setAuto(String(initial.auto_pass_pct));
+    setCommission(String(initial.commission_pct));
+    setPolicy(initial.policy ?? blankPolicy);
+    setAdvanced(Boolean(initial.policy));
+    setMsg(null);
+  };
+
   return (
     <>
-      <section className="card flex flex-col gap-[var(--space-4)] p-[var(--space-4)]" dir="rtl">
-        <label><input type="checkbox" checked={advanced} onChange={(e) => setAdvanced(e.target.checked)} /> سقف جداگانه برای هر نقش</label>
+      <div className="card mb-3 flex flex-wrap items-center gap-3 p-3">
+        <button type="button" className="btn ghost touch" aria-haspopup="dialog" aria-expanded={open}
+          onClick={() => { setMsg(null); setOpen(true); }}>
+          <Icon name="settings" size="sm" /> ویرایش تنظیمات تخفیف
+        </button>
+        {msg?.ok && <p role="status" className="m-0 text-good">{msg.text}</p>}
+      </div>
+      <BottomSheet open={open} title="تنظیمات تخفیف" closeLabel="بستن تنظیمات تخفیف" dirty={dirty && !busy}
+        onClose={close} expandable wide>
+      <form className="flex flex-col gap-[var(--space-4)] p-[var(--space-4)]" dir="rtl" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={advanced} onChange={(e) => setAdvanced(e.target.checked)} /> سقف جداگانه برای هر نقش</label>
         {advanced ? <>
           <p>هر سه شرط باید برقرار باشد. مثلاً سقف ۵٪ و ۱۰۰٬۰۰۰ تومان یعنی تخفیف ۸۰٬۰۰۰ تومانی که ۶٪ سفارش است به نقش بالاتر می‌رود. سقف صفر یعنی آن نقش اجازهٔ تخفیف ندارد.</p>
           {DISCOUNT_TIERS.map((tier) => <fieldset key={tier} className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-3">
@@ -88,14 +111,21 @@ export default function DiscountSettingsForm({ initial }: { initial: DiscountSet
         <p className="m-0 text-[length:var(--text-sm)] text-[var(--muted)]">
           چند درصدِ تخفیفِ تأییدشده از کمیسیون افراد انتخاب‌شده کم شود. بقیه را شرکت می‌پذیرد.
         </p>
-        {msg && (
-          <p role="status" className="m-0 text-[length:var(--text-sm)]" style={{ color: msg.ok ? "var(--success)" : "var(--danger)" }}>
+        {msg && !msg.ok && (
+          <p role="alert" className="m-0 text-[length:var(--text-sm)] text-crit">
             {msg.text}
           </p>
         )}
-      </section>
-      <div className="sticky-action-gap" aria-hidden />
-      <StickyAction icon="save" label="ذخیرهٔ تنظیمات" busy={busy ? "در حال ذخیره…" : undefined} onClick={save} disabled={busy || !dirty} />
+        <div className="flex flex-wrap gap-2">
+          <button className="btn solid touch" type="submit" disabled={busy || !dirty}>
+            <Icon name="save" size="sm" /> {busy ? "در حال ذخیره…" : "ذخیرهٔ تنظیمات"}
+          </button>
+          <button className="btn ghost touch" type="button" disabled={busy} onClick={close}>
+            <Icon name="x" size="sm" /> انصراف
+          </button>
+        </div>
+      </form>
+      </BottomSheet>
     </>
   );
 }
