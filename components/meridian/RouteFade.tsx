@@ -76,7 +76,7 @@ export default function RouteFade({ children }: { children: ReactNode }) {
     if (page.querySelector("[data-route-loading]")) {
       clip.pause();
       // If streaming stalls, surface Next’s loading state and release the snapshot.
-      waitLimit = setTimeout(() => stopReveal.current?.(), 1500);
+      waitLimit = setTimeout(() => cleanup(), 1500);
       page.inert = true;
       observer = new MutationObserver(() => {
         if (page.querySelector("[data-route-loading]")) return;
@@ -88,14 +88,14 @@ export default function RouteFade({ children }: { children: ReactNode }) {
       });
       observer.observe(page, { childList: true, subtree: true });
     }
-    function cleanup() {
+    const cleanup = () => {
       if (stopReveal.current === cleanup) stopReveal.current = null;
       clearTimeout(waitLimit);
       observer?.disconnect();
       page.inert = false;
       clip.cancel();
       boundary.cancel();
-    }
+    };
     stopReveal.current = cleanup;
     return cleanup;
   }
