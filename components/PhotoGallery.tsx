@@ -32,11 +32,16 @@ interface PhotoItem {
 export default function PhotoGallery({
   entityType,
   entityId,
+  editable = true,
+  grid = false,
 }: {
   entityType: "district" | "customer";
   entityId: number;
+  editable?: boolean;
+  grid?: boolean;
 }) {
   const [photos, setPhotos] = useState<PhotoItem[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [origin, setOrigin] = useState<PhotoOrigin>(null);
   const [lightbox, setLightbox] = useState<PhotoItem | null>(null);
@@ -53,15 +58,22 @@ export default function PhotoGallery({
   const latest = useRef(0);
   const load = useCallback(async () => {
     const ticket = ++latest.current;
-    const res = await fetch(`/api/photos?entity_type=${entityType}&entity_id=${entityId}`);
-    const data = await res.json();
-    if (ticket === latest.current) setPhotos(data.photos ?? []);
+    setLoadError(false);
+    try {
+      const res = await fetch(`/api/photos?entity_type=${entityType}&entity_id=${entityId}`, { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !Array.isArray(data.photos)) throw new Error("Photos unavailable");
+      if (ticket === latest.current) setPhotos(data.photos);
+    } catch {
+      if (ticket === latest.current) setLoadError(true);
+    }
   }, [entityType, entityId]);
 
   useRunAfterMount(load);
 
   /** A chosen or dropped file: refuse what cannot be a photo, otherwise let the person frame it. */
   function choose(file: File) {
+    if (!editable || uploading) return;
     const problem = photoProblem(file);
     if (problem) toast(problem, "error");
     else setFraming(file);
@@ -121,13 +133,13 @@ export default function PhotoGallery({
   return (
     <div
       className={`mt-4 border-t border-border pt-3${drop.over ? " dropzone--over" : ""}`}
-      {...drop.props}
+      {...(editable ? drop.props : {})}
     >
       <div className="mb-2 flex items-center justify-between">
         <h3 className="sechead__title sechead__title--minor">
           گالری تصاویر{photos && photos.length > 0 ? ` (${faNum(photos.length)})` : ""}
         </h3>
-        <PhotoUploadInput inputRef={inputRef} uploading={uploading} choose={choose} />
+        {editable && <PhotoUploadInput inputRef={inputRef} uploading={uploading} choose={choose} />}
       </div>
 
       {sending ? (
@@ -136,7 +148,12 @@ export default function PhotoGallery({
         </div>
       ) : null}
 
-      {photos === null ? (
+      {loadError ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert">عکس‌ها بارگذاری نشدند.</p>
+          <button type="button" className="btn ghost touch" onClick={() => void load()}><Icon name="refresh" size="sm" /> تلاش دوباره</button>
+        </div>
+      ) : photos === null ? (
         <>
           <SkeletonThumbs count={3} />
           <SkeletonLabel>در حال بارگذاری تصاویر…</SkeletonLabel>
@@ -144,7 +161,7 @@ export default function PhotoGallery({
       ) : photos.length === 0 ? (
         <EmptyState icon="image" title="هنوز عکسی ثبت نشده" className="py-4" />
       ) : (
-        <PhotoBrowser photos={photos} onView={(id, event) => {
+        <PhotoBrowser photos={photos} grid={grid} onRemove={grid && editable ? remove : undefined} onView={(id, event) => {
           setOrigin(photoOrigin(event));
           setLightbox(photos.find((p) => p.id === id) ?? null);
         }} />
@@ -158,12 +175,12 @@ export default function PhotoGallery({
           photos={photos ?? []}
           index={lightbox && photos ? photos.indexOf(lightbox) : -1}
           onClose={() => setLightbox(null)}
-          actions={(p) => (
+          actions={editable ? (p) => (
             <button type="button" onClick={() => remove(p.id)} className="photo-lightbox__delete">
               <Icon name="trash" size="sm" />
               حذف عکس
             </button>
-          )}
+          ) : undefined}
         />
       )}
     </div>
@@ -176,8 +193,10 @@ function PhotoUploadInput({ inputRef, uploading, choose }: {
   choose: (file: File) => void;
 }) {
   return (
-    <label className="cursor-pointer rounded-[var(--radius-sm)] border border-border px-2 py-1 text-[length:var(--text-xs)] text-text-muted transition-colors duration-[var(--dur-base)] ease-[var(--ease-out)] hover:border-accent hover:text-accent">
-      {uploading ? "در حال بارگذاری…" : "+ عکس"}
+    <>
+      <button type="button" className="btn ghost touch" disabled={uploading} onClick={() => inputRef.current?.click()}>
+        <Icon name="upload" size="sm" /> {uploading ? "در حال بارگذاری…" : "افزودن عکس"}
+      </button>
       <input
         ref={inputRef}
         type="file"
@@ -189,6 +208,6 @@ function PhotoUploadInput({ inputRef, uploading, choose }: {
           if (f) choose(f);
         }}
       />
-    </label>
+    </>
   );
 }

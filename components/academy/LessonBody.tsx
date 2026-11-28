@@ -8,10 +8,11 @@ import { Icon } from "@/components/meridian/Icon";
 import { useTutorials } from "@/components/tutorials/TutorialProvider";
 import { TUTORIALS } from "@/lib/tutorials/catalog";
 import { tutorialsFor } from "@/lib/tutorials/engine";
+import { LESSON_COVER } from "@/lib/academyCover";
 
 const PhotoLightbox = dynamic(() => import("@/components/PhotoLightbox"), { ssr: false }) as typeof import("@/components/PhotoLightbox").default;
 
-type Block = { kind: "h"; text: string } | { kind: "p"; text: string } | { kind: "li"; items: string[] } | { kind: "img"; id: number } | { kind: "tut"; id: string };
+type Block = { kind: "h"; text: string } | { kind: "p"; text: string } | { kind: "li"; items: string[] } | { kind: "img" | "cover"; id: number } | { kind: "tut"; id: string };
 
 const IMG = /^\[\[img:(\d+)\]\]$/;
 const TUT = /^\[\[tutorial:([a-z0-9-]+)\]\]$/;
@@ -27,11 +28,13 @@ export function parseLesson(text: string): Block[] {
   for (const raw of lines) {
     const line = raw.trim();
     const img = IMG.exec(line);
+    const cover = LESSON_COVER.exec(line);
     const tut = TUT.exec(line);
     if (!line) flush();
     else if (line.startsWith("# ")) flush();
     else if (line.startsWith("## ")) { flush(); out.push({ kind: "h", text: line.slice(3) }); }
     else if (img) { flush(); out.push({ kind: "img", id: Number(img[1]) }); }
+    else if (cover) { flush(); out.push({ kind: "cover", id: Number(cover[1]) }); }
     else if (tut) { flush(); out.push({ kind: "tut", id: tut[1] }); }
     else if (line.startsWith("- ")) {
       flush();
@@ -58,7 +61,7 @@ function ShowMe({ id }: { id: string }) {
 
 export default function LessonBody({ text }: { text: string }) {
   const blocks = useMemo(() => parseLesson(text), [text]);
-  const photos = useMemo(() => blocks.flatMap((b) => (b.kind === "img" ? [{ id: b.id }] : [])), [blocks]);
+  const photos = useMemo(() => blocks.flatMap((b) => (b.kind === "img" || b.kind === "cover" ? [{ id: b.id }] : [])), [blocks]);
   const [origin, setOrigin] = useState<PhotoOrigin>(null);
   const [open, setOpen] = useState(-1);
   return (
@@ -70,7 +73,7 @@ export default function LessonBody({ text }: { text: string }) {
         if (b.kind === "li") return <ul key={i}>{b.items.map((t, j) => <li key={j}>{t}</li>)}</ul>;
         const at = photos.findIndex((p) => p.id === b.id);
         return (
-          <button key={i} type="button" className="lesson__img" aria-label="بزرگ‌نمایی تصویر" onClick={(event) => {
+          <button key={i} type="button" className={`lesson__img${b.kind === "cover" ? " lesson__img--cover" : ""}`} aria-label="بزرگ‌نمایی تصویر" onClick={(event) => {
             setOrigin(photoOrigin(event));
             setOpen(at);
           }}>

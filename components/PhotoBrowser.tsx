@@ -10,9 +10,13 @@ import PhotoCompare from "@/components/PhotoCompare";
 export default function PhotoBrowser({
   photos,
   onView,
+  onRemove,
+  grid = false,
 }: {
-  photos: { id: number; caption: string | null }[];
+  photos: { id: number; caption: string | null; taken_at?: string }[];
   onView: (id: number, event: MouseEvent<HTMLButtonElement>) => void;
+  onRemove?: (id: number) => void;
+  grid?: boolean;
 }) {
   /* `picked` while choosing (null = not choosing); `pair` once two are chosen. */
   const [picked, setPicked] = useState<number[] | null>(null);
@@ -40,7 +44,7 @@ export default function PhotoBrowser({
         </button>
       )}
       {picked && <p className="m-0 mb-[var(--space-2)] text-[length:var(--text-xs)] text-[var(--muted)]">دو عکس را انتخاب کنید ({picked.length} از ۲)</p>}
-      <PhotoThumbs photos={photos} picked={picked ?? undefined} onView={tap} />
+      <PhotoThumbs photos={photos} picked={picked ?? undefined} onView={tap} onRemove={onRemove} grid={grid} />
       <PhotoCompare ids={pair} onClose={() => setPair(null)} />
     </>
   );

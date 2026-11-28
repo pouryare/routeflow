@@ -8,6 +8,7 @@ import Link from "next/link";
 import type { Profile, ContactRow } from "@/lib/repo/crm/profile";
 import type { TimelineItem } from "@/lib/crm/timeline";
 import ActivityTimeline from "@/components/ActivityTimeline";
+import PhotoGallery from "@/components/PhotoGallery";
 import { BUSINESS_TYPES, BUSINESS_TYPE_LABEL, CONTACT_ROLES, CONTACT_ROLE_LABEL, isOneOf } from "@/lib/crm/vocab";
 import { SIZE_BAND_LABEL, SUPPLY_CHANNEL_LABEL, VISIT_WINDOW_LABEL } from "@/lib/crm/intel";
 import TapFlow from "@/components/tapflow/TapFlow";
@@ -58,7 +59,9 @@ const usesNames = (profile: Profile): string[] => {
 };
 /** `canOrder` is lib/roles canSell for the viewer, decided by the page that has the session: a
  *  rep manager reads profiles but the order API refuses their sale, so they get no order button. */
-export default function BusinessProfile({ initial, initialTimeline, canOrder }: { initial: Profile; initialTimeline: History; canOrder: boolean }) {
+export default function BusinessProfile({ initial, initialTimeline, canOrder, canManagePhotos = false }: {
+  initial: Profile; initialTimeline: History; canOrder: boolean; canManagePhotos?: boolean;
+}) {
   const [profile, setProfile] = useState(initial), [history, setHistory] = useState(initialTimeline);
   const [edit, setEdit] = useState<Edit | null>(null), [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -184,6 +187,7 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder }: 
       <Icon name="clock" size="md" />
       رویدادهای قدیمی‌تر</button>}
     </section>
+    <PhotoGallery entityType="customer" entityId={profile.business.id} editable={canManagePhotos && profile.canWrite} grid />
     {edit && <ProfileEditor key={JSON.stringify(edit)} edit={edit} busy={busy} onClose={() => setEdit(null)} onSave={save} profile={profile} />}
     {intel && <TapFlow open title="شناخت پیش از بازدید" subtitle={profile.business.business_name} config={intelFlow} ctx={intel.ctx} state={intel.st}
       onState={st => setIntel(i => i && { ...i, st })} onClose={() => setIntel(null)}
