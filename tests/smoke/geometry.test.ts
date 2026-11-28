@@ -293,6 +293,36 @@ describe("search overlay", () => {
   }, 90_000);
 });
 
+describe("Preline editors", () => {
+  it("keeps the account draft after failure and retries only the changed field", async () => {
+    const { page, close } = await open("/people/users", { width: 390, height: 844 });
+    try {
+      const writes: unknown[] = [];
+      await page.route("**/api/admin/users/*", async (route) => {
+        if (route.request().method() !== "PATCH") return route.continue();
+        writes.push(route.request().postDataJSON());
+        if (writes.length === 1) return route.fulfill({ status: 503, json: { ok: false } });
+        return route.fulfill({ json: { ok: true } });
+      });
+      const trigger = page.locator(".people-directory").getByRole("button", { name: /^ویرایش / }).first();
+      await trigger.click();
+      const dialog = page.getByRole("dialog", { name: /^ویرایش / });
+      const field = dialog.getByRole("textbox", { name: "نام نمایشی", exact: true });
+      const changed = `${await field.inputValue()} آزمایشی`;
+      await field.fill(changed);
+      const submit = dialog.getByRole("button", { name: "ذخیره نام و نام کاربری" });
+      await submit.click();
+      await dialog.getByRole("alert").filter({ hasText: "ذخیره نشد" }).waitFor();
+      expect(await field.inputValue()).toBe(changed);
+      await submit.click();
+      await submit.waitFor({ state: "detached" });
+      expect(writes).toEqual([{ display_name: changed }, { display_name: changed }]);
+    } finally {
+      await close();
+    }
+  }, 90_000);
+});
+
 describe("layout", () => {
   /* Items 4 and 6. The pocket's four stat tiles came out on two rows because .statrow
      was a three-column grid; the day briefing stacked its short panels one per row across
