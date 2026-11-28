@@ -208,39 +208,21 @@ describe("header", () => {
     }
   });
 
-  /* Item 1, rendered. The static test proves the markup order; only a browser proves the
-     chips and the actions actually share a line at the widths the user works at. */
-  it.each([
-    { name: "desktop", width: 1440, height: 900 },
-    { name: "laptop", width: 1280, height: 800 },
-    { name: "small laptop", width: 1024, height: 768 },
-  ])("keeps nav and actions on one row at $name", async (viewport) => {
-    const { page, close } = await open("/reports/sales", viewport);
-    const [nav, actions] = await page.evaluate(() =>
-      [".chrome .top .seg-groups", ".chrome .top .topright"].map((s) => {
-        const r = document.querySelector(s)!.getBoundingClientRect();
-        return { mid: r.top + r.height / 2, h: r.height };
-      }),
-    );
-    await close();
-    expect(nav.h, "the nav did not render").toBeGreaterThan(0);
-    expect(Math.abs(nav.mid - actions.mid), "nav and actions sit on different rows").toBeLessThanOrEqual(4);
-  }, 90_000);
-
-  it("every group chip is clearly wider than tall", async () => {
-    const { page, close } = await open("/reports/sales", { width: 1440, height: 900 });
-    const ratios = await page.evaluate(() =>
-      Array.from(document.querySelectorAll<HTMLElement>(".seg-groups .seg-item > a")).map((a) => {
-        const r = a.getBoundingClientRect();
-        return { label: (a.textContent ?? "").trim(), ratio: r.height / r.width };
-      }),
-    );
-    await close();
-    expect(ratios.length).toBeGreaterThan(3);
-    /* 0.45 separates the two states: 36/71 = 0.51 was the circle, 30/71 = 0.42 the pill. */
-    const round = ratios.filter((r) => r.ratio > 0.45).map((r) => `«${r.label}» ${r.ratio.toFixed(2)}`);
-    expect(round, `chips that read as circles:\n${round.join("\n")}`).toEqual([]);
-  }, 90_000);
+  it("shows the active desktop group and returns width when the sidebar closes", async () => {
+    const { page, close } = await open("/people/users", { width: 1440, height: 900 });
+    try {
+      const sidebar = page.locator(".preline-sidebar");
+      const current = sidebar.locator('a[aria-current="page"][href="/people/users"]');
+      await current.waitFor({ state: "visible" });
+      const openWidth = await page.locator(".preline-header").evaluate((element) => element.clientWidth);
+      await sidebar.locator(":scope > summary").press("Enter");
+      await current.waitFor({ state: "hidden" });
+      await page.getByRole("button", { name: "بیشتر", exact: true }).waitFor({ state: "visible" });
+      expect(await page.locator(".preline-header").evaluate((element) => element.clientWidth)).toBeGreaterThan(openWidth);
+    } finally {
+      await close();
+    }
+  });
 });
 
 describe("search overlay", () => {

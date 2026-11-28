@@ -16,9 +16,9 @@ describe("the header is one row", () => {
     }
   });
 
-  it("puts the nav inside .top, before the actions", () => {
+  it("puts the compact menu inside .top, before the actions", () => {
     const top = header.indexOf('className="top preline-header"');
-    const nav = header.indexOf("<HoverPill");
+    const nav = header.indexOf("compact sections={sections}");
     const actions = header.indexOf('className="topright"');
     expect(top).toBeGreaterThan(-1);
     expect(nav).toBeGreaterThan(top);

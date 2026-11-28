@@ -17,7 +17,7 @@ import { accountLinks } from "@/lib/accountLinks";
 import NotificationBell from "@/components/NotificationBell";
 import SearchSlot from "@/components/meridian/SearchSlot";
 import WidgetBoundary from "@/components/WidgetBoundary";
-import HoverPill from "@/components/meridian/HoverPill";
+import DesktopSidebar from "@/components/meridian/DesktopSidebar";
 import Chrome from "@/components/meridian/Chrome";
 import HeaderSkeleton from "@/components/meridian/HeaderSkeleton";
 import { APP_GROUPS, appTabs } from "@/lib/appNav";
@@ -26,8 +26,8 @@ import BottomNav from "@/components/mobile/BottomNav";
 import QuickActions from "@/components/mobile/QuickActions";
 import RecentsUser from "@/components/mobile/RecentsUser";
 
-/** The shell's top chrome, on one row: the travelling nav pill, then search, the bell and
- *  the viewer's avatar menu. No brand block — see tests/app-header.test.ts.
+/** The shell's header renders compact navigation, search, notifications and account access.
+ *  The desktop navigation uses the same authorized destinations as the compact menu.
  *
  *  **This is the only async part of the shell, and it is deliberately isolated here.**
  *  It reads the session — which tabs a role may reach, whose name sits in the corner —
@@ -54,6 +54,10 @@ export default async function AppHeader() {
 
   const tabs = appTabs(session);
   const mobileNavigation = bottomTabs(session);
+  const sections = APP_GROUPS.flatMap((group) => {
+    const links = tabs.filter((tab) => tab.ready && tab.group === group.id);
+    return links.length ? [{ ...group, tabs: links }] : [];
+  });
   /* FB29: anyone asked for a code before sensitive actions, and not enrolled, is nudged. Not under
      Login-As: the code is the real person's, and the owner's own nudge is on their own pages. */
   const maintenance = await maintenanceFor(session.organizationId);
@@ -83,11 +87,7 @@ export default async function AppHeader() {
       {maintenance && phase !== "none" ? <MaintenanceBanner m={maintenance} phase={phase} syncFirst={canSell(session.role)} /> : null}
       {nudge ? <AuthenticatorNudge /> : null}
       <div className="top preline-header">
-        <HoverPill tabs={tabs} groups={APP_GROUPS} />
-        <BottomNav {...mobileNavigation} compact sections={APP_GROUPS.flatMap((group) => {
-          const links = tabs.filter((tab) => tab.ready && tab.group === group.id);
-          return links.length ? [{ ...group, tabs: links }] : [];
-        })} />
+        <BottomNav {...mobileNavigation} compact sections={sections} />
         <div className="topright">
           {/* A shareholder has one page and no inbox: search finds nothing else and the bell's API refuses them. */}
           {session.role !== "shareholder" && (
@@ -106,6 +106,7 @@ export default async function AppHeader() {
         </div>
       </div>
     </Chrome>
+    {sections.length > 1 && <DesktopSidebar sections={sections} />}
     <BottomNav {...mobileNavigation} />
     <QuickActions actions={quickActionsFor(session)} />
     <RecentsUser id={session.user.id} />

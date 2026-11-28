@@ -32,11 +32,6 @@ export default function SearchSlot({ tabs }: { tabs: AppTab[] }) {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  const close = () => {
-    setOpen(false);
-    btn.current?.focus();
-  };
-
   return (
     <>
       <button
@@ -53,7 +48,7 @@ export default function SearchSlot({ tabs }: { tabs: AppTab[] }) {
         <span className="searchslot__label">جستجو…</span>
         <Kbd className="searchslot__kbd" aria-hidden="true"><Kbd.Content>Ctrl K</Kbd.Content></Kbd>
       </button>
-      <SearchOverlay open={open} onClose={close} tabs={tabs} />
+      <SearchOverlay open={open} onClose={() => setOpen(false)} onExited={() => btn.current?.focus()} tabs={tabs} />
     </>
   );
 }

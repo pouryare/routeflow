@@ -2,6 +2,7 @@
 
 import { FieldInput } from "@/components/FieldInput";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { FocusScope } from "react-aria";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, LazyMotion, m as motion, useReducedMotion } from "framer-motion";
@@ -39,12 +40,12 @@ const NO_REMOTE: Remote = { customers: [], orders: [], users: [], districts: [],
  *  Mounted only while open (SearchSlot), so every opening starts clean: empty box, fresh
  *  recents, nothing highlighted. Decisions (ranking, recents, cursor) are in
  *  lib/searchModel.ts; this file renders. */
-export default function SearchOverlay({ open, onClose, tabs }: { open: boolean; onClose: () => void; tabs: AppTab[] }) {
+export default function SearchOverlay({ open, onClose, onExited, tabs }: { open: boolean; onClose: () => void; onExited: () => void; tabs: AppTab[] }) {
   const host = useSyncExternalStore(noSubscribe, portalHost, () => null);
   if (!host) return null;
   return createPortal(
     <LazyMotion features={loadMotion}>
-      <AnimatePresence>{open && <Panel key="sov" onClose={onClose} tabs={tabs} />}</AnimatePresence>
+      <AnimatePresence onExitComplete={onExited}>{open && <Panel key="sov" onClose={onClose} tabs={tabs} />}</AnimatePresence>
     </LazyMotion>,
     host,
   );
@@ -76,6 +77,8 @@ function Panel({ onClose, tabs }: { onClose: () => void; tabs: AppTab[] }) {
   /* The user whose account the person is about to act as. Nothing is sent until they tap the
      confirm button below: acting as someone else writes records in that person's name. */
   const [asking, setAsking] = useState<SearchHit | null>(null);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState(false);
   /* «چطور…؟»: tutorials the person's role may see, found by their words (idea I2). */
   const { role, start } = useTutorials();
 
@@ -141,17 +144,28 @@ function Panel({ onClose, tabs }: { onClose: () => void; tabs: AppTab[] }) {
   const active = cursor.for === listKey ? cursor.i : -1;
   const setActive = (i: number) => setCursor({ i, for: listKey });
 
-  const startViewingAs = (hit: SearchHit) => {
-    onClose();
-    void fetch("/api/admin/impersonate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ user_id: Number(hit.id.split(":")[1]) }),
-    }).then((r) => {
-      if (!r.ok) return;
+  const startViewingAs = async (hit: SearchHit) => {
+    if (switching) return;
+    setSwitching(true);
+    setSwitchError(false);
+    try {
+      const response = await fetch("/api/admin/impersonate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: Number(hit.id.split(":")[1]) }),
+      });
+      if (!response.ok) {
+        setSwitchError(true);
+        return;
+      }
+      onClose();
       router.push("/reports/sales-summary");
       router.refresh();
-    });
+    } catch {
+      setSwitchError(true);
+    } finally {
+      setSwitching(false);
+    }
   };
 
   const choose = (hit: SearchHit) => {
@@ -178,9 +192,9 @@ function Panel({ onClose, tabs }: { onClose: () => void; tabs: AppTab[] }) {
     router.push(hit.href);
   };
 
-  const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") { e.preventDefault(); onClose(); }
-    else if (e.key === "ArrowDown") { e.preventDefault(); setActive(moveActive(active, 1, flat.length)); }
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (asking || e.nativeEvent.isComposing) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive(moveActive(active, 1, flat.length)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive(moveActive(active, -1, flat.length)); }
     else if (e.key === "Enter") {
       const hit = flat[active >= 0 ? active : 0];
@@ -192,6 +206,7 @@ function Panel({ onClose, tabs }: { onClose: () => void; tabs: AppTab[] }) {
   const offsets = sections.map((_, si) => sections.slice(0, si).reduce((n, s) => n + s.hits.length, 0));
 
   return (
+    <FocusScope contain>
     <motion.div
       className="sov"
       role="dialog"
@@ -201,8 +216,13 @@ function Panel({ onClose, tabs }: { onClose: () => void; tabs: AppTab[] }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: reduce ? 0 : DUR.slow, ease: EASE.out }}
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      onKeyDown={onKey}
+      onMouseDown={(e) => { if (!switching && e.target === e.currentTarget) onClose(); }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !switching && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          onClose();
+        }
+      }}
     >
       <motion.div
         className="sov__panel"
@@ -215,34 +235,37 @@ function Panel({ onClose, tabs }: { onClose: () => void; tabs: AppTab[] }) {
           <Icon name="search" size="md" />
           <FieldInput
             autoFocus
+            onKeyDown={onKey}
             className="sov__input"
             role="combobox"
-            aria-expanded={flat.length > 0}
-            aria-controls="sov-list"
-            aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+            aria-expanded={!asking && flat.length > 0}
+            aria-controls={asking ? undefined : "sov-list"}
+            aria-activedescendant={!asking && active >= 0 ? optionId(active) : undefined}
             placeholder="جستجوی صفحه، مشتری یا سفارش…" aria-label="جستجوی صفحه، مشتری یا سفارش"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <button type="button" className="sov__close sov__close--labelled" aria-label="بستن جستجو" onClick={onClose}>
+          <button type="button" className="sov__close sov__close--labelled" aria-label="بستن جستجو" disabled={switching} onClick={onClose}>
             <Icon name="x" size="sm" />
             <span>بستن جستجو</span>
           </button>
         </div>
 
         {asking ? (
-          <div role="alertdialog" aria-label="ورود به‌جای کاربر" className="sov__list" style={{ display: "grid", gap: 10, padding: 16 }}>
+          <div role="group" aria-label="ورود به‌جای کاربر" className="sov__list" style={{ display: "grid", gap: 10, padding: 16 }}>
             <p style={{ margin: 0 }}>
               برنامه را به‌جای «{asking.label}» ببینید؟ تا وقتی «بازگشت به حساب خودم» را نزنید، هر کاری که انجام دهید به نام او ثبت می‌شود.
             </p>
-            <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" onClick={() => startViewingAs(asking)}>
+            <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" disabled={switching} onClick={() => void startViewingAs(asking)}>
               <Icon name="eye" size="md" />
               دیدن برنامه به‌جای «{asking.label}»
             </button>
-            <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" onClick={() => setAsking(null)}>
+            <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" disabled={switching} onClick={() => { setAsking(null); setSwitchError(false); }}>
               <Icon name="x" size="md" />
               انصراف از ورود به‌جای کاربر
             </button>
+            {switching && <p role="status">در حال تغییر حساب…</p>}
+            {switchError && <p role="alert">تغییر حساب انجام نشد؛ دوباره تلاش کنید.</p>}
           </div>
         ) : (
         <div id="sov-list" role="listbox" className="sov__list" aria-label="نتیجه‌ها">
@@ -256,6 +279,7 @@ function Panel({ onClose, tabs }: { onClose: () => void; tabs: AppTab[] }) {
                     key={h.id}
                     id={optionId(i)}
                     role="option"
+                    tabIndex={-1}
                     aria-selected={i === active}
                     href={h.href}
                     className="sov__opt"
@@ -280,5 +304,6 @@ function Panel({ onClose, tabs }: { onClose: () => void; tabs: AppTab[] }) {
         )}
       </motion.div>
     </motion.div>
+    </FocusScope>
   );
 }

@@ -256,7 +256,11 @@ export default function AdminUsersPage() {
   const [expiryDraft, setExpiryDraft] = useState<Partial<Record<Role, string>>>({});
   const accountsTitle = useRef<HTMLHeadingElement>(null);
   const [edits, setEdits] = useState<Record<number, { roles: Role[]; group_ids: number[]; saving?: boolean }>>({});
+  const [identityDraft, setIdentityDraft] = useState<{ id: number; display_name: string; username: string } | null>(null);
+  const [savingIdentity, setSavingIdentity] = useState(false);
   function closeEditor() {
+    if (savingIdentity) return;
+    setIdentityDraft(null);
     setAccessReason("");
     setExpiryDraft({});
     setEdits((current) => {
@@ -273,6 +277,7 @@ export default function AdminUsersPage() {
     (!query || [user.display_name, user.username, user.staff_code ?? ""].some((value) => matchesQuery(value, query))),
   );
   const editingUser = users?.find((user) => user.id === editingId);
+  const identity = identityDraft?.id === editingId ? identityDraft : editingUser;
   const canCreate = form.roles.length > 0 && (hasAllGroups(groupAssignmentRole(form.roles)) || form.group_ids.length > 0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -323,6 +328,27 @@ export default function AdminUsersPage() {
     setError(null);
     await load();
     return true;
+  }
+
+  async function saveIdentity() {
+    if (!editingUser || !identity || savingIdentity) return;
+    const patch: { display_name?: string; username?: string } = {};
+    const name = identity.display_name.trim();
+    const username = identity.username.trim();
+    if (name !== editingUser.display_name) patch.display_name = name;
+    if (username !== editingUser.username) patch.username = username;
+    if (!Object.keys(patch).length) {
+      setIdentityDraft(null);
+      return;
+    }
+    setSavingIdentity(true);
+    try {
+      if (await send(`/api/admin/users/${editingUser.id}`, "PATCH", patch)) setIdentityDraft(null);
+    } catch {
+      setError("کاربر ذخیره نشد؛ دوباره تلاش کنید");
+    } finally {
+      setSavingIdentity(false);
+    }
   }
 
   async function create(e: React.FormEvent) {
@@ -574,7 +600,7 @@ export default function AdminUsersPage() {
           </ul>
         )}
       </section>
-      {editingUser && <BottomSheet open title={`ویرایش ${editingUser.display_name}`} closeLabel="بستن ویرایش حساب" dirty={!!edits[editingId]} onClose={closeEditor}>
+      {editingUser && <BottomSheet open title={`ویرایش ${editingUser.display_name}`} closeLabel="بستن ویرایش حساب" dirty={!!edits[editingId] || identityDraft?.id === editingId} onClose={closeEditor}>
         {error && <p className="px-4 text-sm text-crit" role="alert">{error}</p>}
         {((u: UserRow) => {
           const savedGroups = userGroupIds(u);
@@ -600,36 +626,26 @@ export default function AdminUsersPage() {
                 onSave={(v) => send(`/api/admin/users/${u.id}`, "PATCH", { avatar_url: v ?? "" })}
               />
             </div>
-            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">نام</p>
-              <FieldInput
-                key={u.display_name}
-                defaultValue={u.display_name}
-                dir="rtl"
-                placeholder="—"
-                aria-label={`نام نمایشی ${u.display_name}`}
-                onBlur={(e) => {
-                  const v = e.target.value.trim();
-                  if (v === u.display_name) return;
-                  send(`/api/admin/users/${u.id}`, "PATCH", { display_name: v });
-                }}
-                className="w-32 text-right text-text"
-              />
-            </div>
-            <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">نام کاربری</p>
-              <FieldInput
-                key={u.username}
-                defaultValue={u.username}
-                dir="ltr"
-                placeholder="—"
-                aria-label={`نام کاربری ${u.username}`}
-                onBlur={(e) => {
-                  const v = e.target.value.trim();
-                  if (v === u.username) return;
-                  send(`/api/admin/users/${u.id}`, "PATCH", { username: v });
-                }}
-                className="w-28 text-left font-mono text-text"
-              />
-            </div>
+            {identity && <section aria-label="نام و نام کاربری" className="grid gap-2 border-b border-border py-2 sm:col-span-2 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm">
+                نام نمایشی
+                <FieldInput value={identity.display_name} dir="rtl" disabled={savingIdentity}
+                  onChange={(e) => setIdentityDraft({ id: u.id, username: identity.username, display_name: e.target.value })} />
+              </label>
+              <label className="grid gap-1 text-sm">
+                نام کاربری
+                <FieldInput value={identity.username} dir="ltr" disabled={savingIdentity}
+                  onChange={(e) => setIdentityDraft({ id: u.id, display_name: identity.display_name, username: e.target.value })} />
+              </label>
+              {identityDraft?.id === u.id && <div className="flex flex-wrap gap-2 sm:col-span-2">
+                <Button variant="primary" className="touch" isDisabled={savingIdentity || !identity.display_name.trim() || !identity.username.trim()} onPress={() => void saveIdentity()}>
+                  <Icon name="save" size="sm" /> {savingIdentity ? "در حال ذخیره…" : "ذخیره نام و نام کاربری"}
+                </Button>
+                <Button variant="ghost" className="touch" isDisabled={savingIdentity} onPress={() => setIdentityDraft(null)}>
+                  <Icon name="x" size="sm" /> انصراف از تغییر نام
+                </Button>
+              </div>}
+            </section>}
             <div className="min-w-0 space-y-1 border-b border-border py-2"><p className="text-xs text-text-muted">نقش‌ها</p>
               {isPlatformOwner(u.role) ? (
                 <span className="text-text-muted">{ROLE_LABEL.platform_owner}</span>
