@@ -1,5 +1,6 @@
 "use client";
 
+import RecordActions from "@/components/RecordActions";
 import FavouriteHeart from "@/components/FavouriteHeart";
 import { Icon } from "@/components/meridian/Icon";
 import type { BusinessRow } from "@/lib/repo/crm/businesses";
@@ -59,6 +60,11 @@ export default function BusinessCard({ row, mode, highlight, favourite, onFavour
         <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" onClick={() => onOpen(row)}>
         <Icon name="edit" size="md" />
         مشاهده و ویرایش</button>
+        {row.phone_norm && row.lat !== null && row.lng !== null && (
+          <RecordActions title={row.business_name} actions={[
+            { id: "navigate", label: "مسیریابی", icon: "navigation", run: () => onNavigate(row) },
+          ]} />
+        )}
       </div>
     </article>
   );

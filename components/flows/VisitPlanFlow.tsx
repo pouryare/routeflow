@@ -37,7 +37,7 @@ export default function VisitPlanFlow({
   leads: PlanLead[];
   /** The day the planner is showing. */
   selectedDate: string;
-  onAdded: () => void;
+  onAdded: (date: string) => void;
   onClose: () => void;
   onReopen?: () => void;
 }) {
@@ -57,18 +57,21 @@ export default function VisitPlanFlow({
 
   const { state, setState, onSaved } = useFlowHost(visitPlanFlow, ctx, {
     send: async (st) => {
+      const request = visitPlanRequest(ctx, st);
       const res = await fetch("/api/visit-plans", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(visitPlanRequest(ctx, st)),
+        body: JSON.stringify(request),
       });
-      if (res.ok) return { ok: true };
+      if (res.ok) {
+        onAdded(request.planned_date);
+        return { ok: true };
+      }
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       return { ok: false, error: json.error };
     },
     summary: (st) => `به برنامه اضافه شد · ${visitPlanChips(ctx, st).join(" · ")}`,
     failure: FAILURE,
-    onFinished: onAdded,
     onReopen,
   });
 

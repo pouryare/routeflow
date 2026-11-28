@@ -6099,3 +6099,6 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   inline-size: 45%;
   background: var(--color-blue-600);
 }
+
+.purchase-order-board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.purchase-order-board > section { min-inline-size: 0; }

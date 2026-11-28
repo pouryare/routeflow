@@ -1,9 +1,16 @@
 "use client";
 
+import Link from "next/link";
+import { addDaysIso } from "@/lib/flows/dates";
+import { useRouter } from "next/navigation";
+import { Button } from "@heroui/react";
+import BottomSheet from "@/components/mobile/BottomSheet";
+import VisitPlanFlow, { type PlanCustomer } from "@/components/flows/VisitPlanFlow";
+import ScheduleVisitEditor from "./ScheduleVisitEditor";
 import { CardHelp } from "@/components/meridian/CardHelp";
 import { useMemo, useRef, useState } from "react";
 import { faNum } from "@/lib/format";
-import { faJalaliDate, jalaliToIsoDate, JALALI_MONTHS } from "@/lib/jalali";
+import { faJalaliDate, jalaliMonthKey, jalaliToIsoDate, JALALI_MONTHS, toJalali } from "@/lib/jalali";
 import { tripPurpose } from "@/lib/tripPurpose";
 import { Icon } from "@/components/meridian/Icon";
 import type { IconName } from "@/components/meridian/icon-map";
@@ -34,6 +41,9 @@ export default function ScheduleBoard({
   jy,
   jm,
   today,
+  initialDay,
+  canEdit,
+  customers,
   leadingBlanks,
   days,
   runs,
@@ -47,6 +57,9 @@ export default function ScheduleBoard({
   jm: number;
   /** Day-of-month that is today. */
   today: number;
+  initialDay?: number;
+  canEdit: boolean;
+  customers: PlanCustomer[];
   /** Blank cells before day 1, so the week actually aligns. */
   leadingBlanks: number;
   /** Real day count for this month (29–31), not a hardcoded 31. */
@@ -66,7 +79,12 @@ export default function ScheduleBoard({
    *  signal, and "a model thinks the air is bad" is precisely the case that rule exists for. */
   air: Record<number, AirBand>;
 }) {
-  const [sel, setSel] = useState(Math.max(1, Math.min(days, today)));
+  const router = useRouter();
+  const [agendaOpen, setAgendaOpen] = useState(false);
+  const [agendaMode, setAgendaMode] = useState<"day" | "week">("day");
+  const [editing, setEditing] = useState<ScheduleVisit | null>(null);
+  const [createFlow, setCreateFlow] = useState({ key: 0, open: false });
+  const [sel, setSel] = useState(Math.max(1, Math.min(days, initialDay ?? today)));
   const calendar = useRef<HTMLDivElement>(null);
   const selIso = jalaliToIsoDate(jy, jm, sel);
 
@@ -74,6 +92,144 @@ export default function ScheduleBoard({
   const runsForDay = useMemo(() => runs.filter((r) => r.run_date === selIso), [runs, selIso]);
 
   const dow = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
+
+  const elapsedInWeek = (leadingBlanks + sel - 1) % 7;
+  const weekDates = Array.from({ length: 7 }, (_, i) => addDaysIso(selIso, i - elapsedInWeek));
+  const monthLink = (offset: number) => {
+    const next = (jy - 1000) * 12 + jm - 1 + offset;
+    const year = Math.floor(next / 12) + 1000;
+    if (year < 1000 || year >= 3178) return null;
+    return `/operations/schedule?month=${year}-${String(next % 12 + 1).padStart(2, "0")}`;
+  };
+  const previous = monthLink(-1);
+  const following = monthLink(1);
+  const showDay = (date: string) => {
+    setAgendaMode("day");
+    const day = toJalali(date);
+    if (day && day.jy === jy && day.jm === jm) {
+      setSel(day.jd);
+    } else {
+      router.push(`/operations/schedule?month=${jalaliMonthKey(date)}&day=${day?.jd ?? 1}`);
+    }
+  };
+  const saved = (date: string) => {
+    setEditing(null);
+    setCreateFlow((flow) => ({ ...flow, open: false }));
+    showDay(date);
+    if (jalaliMonthKey(date) === jalaliMonthKey(selIso)) router.refresh();
+  };
+
+  const actions = (
+    <div className="flex flex-wrap gap-2">
+      <Button variant={agendaMode === "day" ? "primary" : "secondary"} className="touch"
+        aria-pressed={agendaMode === "day"} onPress={() => setAgendaMode("day")}>
+        <Icon name="calendar" size="sm" /> نمای روز
+      </Button>
+      <Button variant={agendaMode === "week" ? "primary" : "secondary"} className="touch"
+        aria-pressed={agendaMode === "week"} onPress={() => setAgendaMode("week")}>
+        <Icon name="list" size="sm" /> نمای هفته
+      </Button>
+      {canEdit && customers.length > 0 && (
+        <Button variant="secondary" className="touch" onPress={() => {
+          setAgendaOpen(false);
+          setCreateFlow((flow) => ({ key: flow.key + 1, open: true }));
+        }}>
+          <Icon name="calendar-plus" size="sm" /> افزودن بازدید
+        </Button>
+      )}
+    </div>
+  );
+
+  const agenda = agendaMode === "week" ? (
+    <ul className="m-0 grid list-none gap-2 p-0">
+      {weekDates.map((date) => {
+        const visitCount = visits.filter((visit) => visit.planned_date === date).length;
+        const runCount = runs.filter((run) => run.run_date === date).length;
+        return (
+          <li key={date}>
+            <Button variant="secondary" className="touch w-full justify-between gap-2"
+              onPress={() => showDay(date)}>
+              <span className="inline-flex items-center gap-2"><Icon name="calendar" size="sm" />{faJalaliDate(date)}</span>
+              <span>{faNum(visitCount)} بازدید · {faNum(runCount)} سفر</span>
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
+  ) : (
+        <div className="rail">
+          {visitsForDay.length === 0 && runsForDay.length === 0 ? (
+            <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5 }}>
+              برای این روز نه بازدیدی برنامه‌ریزی شده و نه سفر تحویلی در دفتر است.
+            </p>
+          ) : (
+            <>
+              {visitsForDay.map((v) => {
+                const p = tripPurpose(v.purpose);
+                return (
+                  <div className="slot" key={`v${v.id}`}>
+                    <div className="h">{p ? <Icon name={p.icon} size="sm" /> : "•"}</div>
+                    <div className="lane">
+                      <div
+                        className="ev"
+                        style={{
+                          background: p?.soft ?? "var(--surface-tertiary)",
+                          color: p?.ink ?? "var(--muted)",
+                        }}
+                      >
+                        <span
+                          className="dot"
+                          style={{ background: "color-mix(in srgb, currentColor 16%, transparent)" }}
+                        >
+                          {p ? <Icon name={p.icon} size="sm" /> : "•"}
+                        </span>
+                        <div>
+                          <div className="t">{v.who}</div>
+                          <div className="s">
+                            {p ? p.label : "بدون هدف"}
+                            {v.where_ ? ` · ${v.where_}` : ""}
+                            {v.status === "done" ? " · انجام شد" : v.status === "skipped" ? " · رد شد" : ""}
+                          </div>
+                          {canEdit && <Button variant="ghost" className="touch" aria-label={`ویرایش بازدید ${v.who}`}
+                            onPress={() => { setAgendaOpen(false); setEditing(v); }}>
+                            <Icon name="edit" size="sm" /> ویرایش بازدید
+                          </Button>}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {runsForDay.map((r) => (
+                <div className="slot" key={`r${r.id}`}>
+                  <div className="h">
+                      <Icon name="truck" size="sm" />
+                    </div>
+                  <div className="lane">
+                    <div className="ev a">
+                      <span className="dot">
+                        <Icon name="truck" size="sm" />
+                      </span>
+                      <div>
+                        <div className="t">مسیر {r.driver}</div>
+                        <div className="s">
+                          {faNum(r.stops)} توقف ·{" "}
+                          {r.status === "done"
+                            ? "تمام شد"
+                            : r.status === "in_progress"
+                              ? "در حال اجرا"
+                              : "برنامه‌ریزی‌شده"}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+  );
 
   return (
     <div className="sched">
@@ -85,7 +241,11 @@ export default function ScheduleBoard({
             </h2>
             <div className="n">نقطه‌ها یعنی آن روز مسیری ثبت شده</div>
           </div>
-          <CardHelp id="card.schedule-month" />
+          <div className="flex flex-wrap items-center gap-2">
+            {previous && <Link className="btn ghost touch gap-2" href={previous}><Icon name="arrow-right" size="sm" /> ماه قبل</Link>}
+            {following && <Link className="btn ghost touch gap-2" href={following}><Icon name="arrow-left" size="sm" /> ماه بعد</Link>}
+            <CardHelp id="card.schedule-month" />
+          </div>
         </div>
         <div className="cal">
           <div ref={calendar} className="calgrid" role="group" aria-label="روزهای ماه"
@@ -181,75 +341,24 @@ export default function ScheduleBoard({
           </div>
           <CardHelp id="card.schedule-day" />
         </div>
-        <div className="rail">
-          {visitsForDay.length === 0 && runsForDay.length === 0 ? (
-            <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5 }}>
-              برای این روز نه بازدیدی برنامه‌ریزی شده و نه سفر تحویلی در دفتر است.
-            </p>
-          ) : (
-            <>
-              {visitsForDay.map((v) => {
-                const p = tripPurpose(v.purpose);
-                return (
-                  <div className="slot" key={`v${v.id}`}>
-                    <div className="h">{p ? <Icon name={p.icon} size="sm" /> : "•"}</div>
-                    <div className="lane">
-                      <div
-                        className="ev"
-                        style={{
-                          background: p?.soft ?? "var(--surface-tertiary)",
-                          color: p?.ink ?? "var(--muted)",
-                        }}
-                      >
-                        <span
-                          className="dot"
-                          style={{ background: "color-mix(in srgb, currentColor 16%, transparent)" }}
-                        >
-                          {p ? <Icon name={p.icon} size="sm" /> : "•"}
-                        </span>
-                        <div>
-                          <div className="t">{v.who}</div>
-                          <div className="s">
-                            {p ? p.label : "بدون هدف"}
-                            {v.where_ ? ` · ${v.where_}` : ""}
-                            {v.status === "done" ? " · انجام شد" : v.status === "skipped" ? " · رد شد" : ""}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {runsForDay.map((r) => (
-                <div className="slot" key={`r${r.id}`}>
-                  <div className="h">
-                      <Icon name="truck" size="sm" />
-                    </div>
-                  <div className="lane">
-                    <div className="ev a">
-                      <span className="dot">
-                        <Icon name="truck" size="sm" />
-                      </span>
-                      <div>
-                        <div className="t">مسیر {r.driver}</div>
-                        <div className="s">
-                          {faNum(r.stops)} توقف ·{" "}
-                          {r.status === "done"
-                            ? "تمام شد"
-                            : r.status === "in_progress"
-                              ? "در حال اجرا"
-                              : "برنامه‌ریزی‌شده"}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </>
-          )}
+        <div className="hidden md:grid gap-3 px-3 pb-3">{actions}{agenda}</div>
+        <div className="md:hidden px-3 pb-3">
+          <Button variant="secondary" className="touch" aria-haspopup="dialog" aria-expanded={agendaOpen} onPress={() => setAgendaOpen(true)}>
+            <Icon name="calendar" size="sm" /> باز کردن برنامهٔ روز
+          </Button>
         </div>
+        <BottomSheet open={agendaOpen} title={`برنامهٔ ${faJalaliDate(selIso)}`}
+          closeLabel="بستن برنامهٔ روز" onClose={() => setAgendaOpen(false)}>
+          <div className="grid gap-3">{actions}{agenda}</div>
+        </BottomSheet>
       </div>
+      {editing && <ScheduleVisitEditor key={editing.id} visit={editing} onClose={() => setEditing(null)} onSaved={saved} />}
+      {createFlow.key > 0 && (
+        <VisitPlanFlow key={createFlow.key} open={createFlow.open} customers={customers} leads={[]} selectedDate={selIso}
+          onClose={() => setCreateFlow((flow) => ({ ...flow, open: false }))}
+          onReopen={() => setCreateFlow((flow) => ({ ...flow, open: true }))}
+          onAdded={saved} />
+      )}
     </div>
   );
 }

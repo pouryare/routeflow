@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { ProgressBar } from "@heroui/react";
+import RecordActions from "@/components/RecordActions";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/meridian/Icon";
@@ -18,10 +20,10 @@ import JalaliDatePicker from "@/components/JalaliDatePicker";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
 import type { PoRow } from "@/lib/repo/purchaseOrders";
 
-const ACTION: Record<"send" | "cancel" | "close", { label: string; icon: IconName }> = {
+const ACTION: Record<"send" | "cancel" | "close", { label: string; icon: IconName; confirmation?: string }> = {
   send: { label: "ارسال به تأمین‌کننده", icon: "send" },
-  cancel: { label: "لغو سفارش", icon: "x" },
-  close: { label: "بستن با کسری", icon: "archive" },
+  cancel: { label: "لغو سفارش", icon: "x", confirmation: "سفارش خرید لغو می‌شود." },
+  close: { label: "بستن با کسری", icon: "archive", confirmation: "سفارش با مقدار دریافت‌شده بسته می‌شود." },
 };
 
 /** F66: one purchase order: who, when it should arrive, what is still missing, and what the owner may do with it.
@@ -83,12 +85,23 @@ export default function PurchaseOrderCard({ order }: { order: PoRow }) {
         {order.expected_date ? `انتظار رسیدن: ${faJalaliDate(order.expected_date)}${order.expected_slot ? ` · ${SLOT_LABEL[order.expected_slot]}` : ""}` : "بدون تاریخ رسیدن"}{order.total_toman > 0 ? ` · ${faToman(order.total_toman)}` : ""}
       </p>
       <ul className="m-0 flex list-none flex-col gap-[var(--space-1)] p-0 text-[length:var(--text-sm)]">
-        {order.lines.map((l) => (
-          <li key={l.id} className="flex justify-between gap-2">
-            <span>{l.product_name}</span>
-            <span className="tnum">{faNum(Math.min(l.received_qty, l.base_qty))} از {faNum(l.base_qty)}</span>
-          </li>
-        ))}
+        {order.lines.map((line) => {
+          const received = Math.max(0, Math.min(line.received_qty, line.base_qty));
+          return (
+            <li key={line.id} className="grid gap-1 py-1">
+              <div className="flex flex-wrap justify-between gap-2">
+                <span>{line.product_name}</span>
+                <span className="tnum">{faNum(received)} از {faNum(line.base_qty)}</span>
+              </div>
+              {line.base_qty > 0 && (
+                <ProgressBar aria-label={`مقدار دریافت‌شدهٔ ${line.product_name}`}
+                  value={received * 100 / line.base_qty} size="sm">
+                  <ProgressBar.Track><ProgressBar.Fill /></ProgressBar.Track>
+                </ProgressBar>
+              )}
+            </li>
+          );
+        })}
       </ul>
       {error ? <p className="m-0 text-[length:var(--text-sm)]" style={{ color: "var(--danger)" }} role="status">{error}</p> : null}
       <div className="flex flex-wrap gap-[var(--space-2)]">
@@ -102,11 +115,8 @@ export default function PurchaseOrderCard({ order }: { order: PoRow }) {
             <Icon name="calendar" size="md" /> زمان رسیدن
           </button>
         ) : null}
-        {PO_ACTIONS[order.status].map((a) => (
-          <button key={a} type="button" disabled={busy} onClick={() => void act(a)} className="inline-flex min-h-[44px] items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--border)] px-[var(--space-3)] text-[length:var(--text-sm)]">
-            <Icon name={ACTION[a].icon} size="md" /> {ACTION[a].label}
-          </button>
-        ))}
+        <RecordActions title={`سفارش خرید ${faNum(order.id)}`} disabled={busy}
+          actions={PO_ACTIONS[order.status].map((action) => ({ id: action, ...ACTION[action], run: () => void act(action) }))} />
       </div>
       <BottomSheet open={scheduling} title="زمان رسیدن" subtitle={order.supplier_name} onClose={() => setScheduling(false)} closeLabel="بستن">
         <div className="flex flex-col gap-[var(--space-3)]" dir="rtl">
