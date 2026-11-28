@@ -1859,6 +1859,17 @@ body {
 .meridian .search-page__results li + li { border-top: 1px solid var(--border); }
 .meridian .search-page__results a:hover { background: var(--surface-tertiary); }
 .meridian .search-page__results small { display: block; color: var(--muted); }
+.meridian .people-directory { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.meridian .people-directory__profile {
+  display: flex; align-items: center; gap: 8px; min-block-size: 44px;
+  color: var(--foreground); text-decoration: none; overflow-wrap: anywhere;
+}
+.meridian a.people-directory__profile:hover { color: var(--accent-text); }
+.meridian .people-directory__profile small { display: block; color: var(--muted); }
+@media (min-width: 768px) {
+  .meridian .people-directory :is(th, td) { padding: 8px 6px; text-align: start; border-block-end: 1px solid var(--border); }
+  .meridian .people-directory th { color: var(--muted); font-weight: 500; }
+}
 @media (max-width: 620px) {
   .meridian .sov { padding: 0; }
   .meridian .sov__panel { width: 100%; max-height: 100%; height: 100%; border-radius: 0; border: 0; }
@@ -2243,8 +2254,14 @@ body {
   color: var(--foreground); letter-spacing: -.02em;
 }
 .meridian .cradle {
-  display: flex; flex-wrap: wrap; padding-inline-start: 14px;
+  display: flex; flex-wrap: wrap; gap: 2px;
 }
+.meridian .cradle .cradle__trigger { min-inline-size: 44px; min-block-size: 44px; overflow: visible; }
+.meridian .cradle .cradle__trigger .av { margin-inline: 0; transform: none; }
+.team-profile-popover { width: 17rem; max-width: calc(100vw - 2rem); direction: rtl; }
+.team-profile-popover dl { display: grid; gap: 6px; margin: 8px 0 0; }
+.team-profile-popover dl div { display: flex; justify-content: space-between; gap: 8px; }
+.team-profile-popover dd { margin: 0; }
 .meridian .cradle .av {
   width: 52px; height: 52px; border-radius: 999px; display: grid; place-items: center;
   font-weight: 600; font-size: 16px; border: 4px solid var(--background);

@@ -1,4 +1,5 @@
 import CardTable from "@/components/CardTable";
+import Avatar from "@/components/meridian/Avatar";
 import { Icon } from "@/components/meridian/Icon";
 import { CardHelp } from "@/components/meridian/CardHelp";
 import RepDefinitions from "@/components/sales/RepDefinitions";
@@ -73,7 +74,7 @@ export default async function RepsPage({
         <CardHelp id="card.reps" />
       </div>
       <div className="kblock__body overflow-x-auto">
-        <CardTable className="w-full border-collapse text-[length:var(--text-sm)]">
+        <CardTable className="people-directory">
           <thead>
             <tr className="text-[var(--muted)]">
               <th className="border-b border-[var(--border)] py-2 text-right font-medium">کد / نام</th>
@@ -87,8 +88,9 @@ export default async function RepsPage({
             {reps.map((r) => (
               <tr key={r.representative_id}>
                 <td className="border-b border-[var(--border)] py-2 text-[var(--foreground)]">
-                  <Link href={`/sales/reps/${r.representative_id}`} className="text-[var(--foreground)] no-underline hover:text-[var(--accent)]">
-                    {r.rep_code} · {r.business_name}
+                  <Link href={`/sales/reps/${r.representative_id}`} className="people-directory__profile">
+                    <Avatar name={r.business_name} size={36} />
+                    <span><strong>{r.business_name}</strong><small><bdi>{r.rep_code}</bdi></small></span>
                   </Link>
                 </td>
                 <td className="border-b border-[var(--border)] py-2 text-left text-[var(--muted)]">{REP_STAGE_LABEL[r.stage as RepStage] ?? "نامشخص"}</td>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@heroui/react";
+import CardTable from "@/components/CardTable";
 import RoleHierarchy from "@/components/admin/RoleHierarchy";
 import UserGroupField from "@/components/admin/UserGroupField";
 import UserRoleField from "@/components/admin/UserRoleField";
@@ -258,9 +259,12 @@ export default function AdminUsersPage() {
   const [edits, setEdits] = useState<Record<number, { roles: Role[]; group_ids: number[]; saving?: boolean }>>({});
   const [identityDraft, setIdentityDraft] = useState<{ id: number; display_name: string; username: string } | null>(null);
   const [savingIdentity, setSavingIdentity] = useState(false);
+  const [identityError, setIdentityError] = useState<{ message: string; field?: "display_name" | "username" } | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   function closeEditor() {
     if (savingIdentity) return;
     setIdentityDraft(null);
+    setIdentityError(null);
     setAccessReason("");
     setExpiryDraft({});
     setEdits((current) => {
@@ -287,14 +291,22 @@ export default function AdminUsersPage() {
   const [addFlow, setAddFlow] = useState({ key: 0, open: false });
 
   const load = useCallback(async () => {
-    const [uRes, gRes] = await Promise.all([fetch("/api/admin/users"), fetch("/api/admin/groups")]);
-    const uData = await uRes.json();
-    const gData = await gRes.json();
-    setUsers(uData.users ?? []);
-    setGroups(gData.groups ?? []);
-    /* A company with no accounts yet (made before «مدیر اول» was part of the form) needs an owner first:
-       offer the role and a strong password, so only the username is left to type. */
-    if ((uData.users ?? []).length === 0) setForm((f) => (f.password || f.username ? f : { ...f, roles: ["owner"], group_ids: [], password: generatePassword(undefined, 14) }));
+    setLoadFailed(false);
+    try {
+      const [uRes, gRes] = await Promise.all([
+        fetch("/api/admin/users", { cache: "no-store" }), fetch("/api/admin/groups", { cache: "no-store" }),
+      ]);
+      const [uData, gData] = await Promise.all([uRes.json(), gRes.json()]);
+      if (!uRes.ok || !gRes.ok || !Array.isArray(uData.users) || !Array.isArray(gData.groups)) {
+        throw new Error("User directory unavailable");
+      }
+      setUsers(uData.users);
+      setGroups(gData.groups);
+      /* Prepare the first owner only after observing an empty company. */
+      if (uData.users.length === 0) setForm((f) => (f.password || f.username ? f : { ...f, roles: ["owner"], group_ids: [], password: generatePassword(undefined, 14) }));
+    } catch {
+      setLoadFailed(true);
+    }
   }, []);
 
   useRunAfterMount(load);
@@ -342,10 +354,23 @@ export default function AdminUsersPage() {
       return;
     }
     setSavingIdentity(true);
+    setIdentityError(null);
     try {
-      if (await send(`/api/admin/users/${editingUser.id}`, "PATCH", patch)) setIdentityDraft(null);
+      const response = await fetch(`/api/admin/users/${editingUser.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) {
+        setIdentityError({
+          message: friendlyError(data.error, "نام و نام کاربری ذخیره نشد؛ دوباره تلاش کنید"),
+          field: data.field === "username" || data.field === "display_name" ? data.field : undefined,
+        });
+        return;
+      }
+      setUsers((current) => current?.map((user) => user.id === editingUser.id ? { ...user, ...patch } : user) ?? null);
+      setIdentityDraft(null);
     } catch {
-      setError("کاربر ذخیره نشد؛ دوباره تلاش کنید");
+      setIdentityError({ message: "نام و نام کاربری ذخیره نشد؛ دوباره تلاش کنید." });
     } finally {
       setSavingIdentity(false);
     }
@@ -571,33 +596,53 @@ export default function AdminUsersPage() {
             items={[{ id: "active", label: "فعال" }, { id: "inactive", label: "غیرفعال" }]}
             onChange={(value) => setFilter("status", value)} clearLabel="همهٔ وضعیت‌ها" placeholder="همهٔ وضعیت‌ها" />
         </div>
+        {loadFailed && <div className="mb-2 flex flex-wrap items-center gap-2">
+          <p role="alert">فهرست حساب‌ها بارگذاری نشد.</p>
+          <Button variant="secondary" className="touch" onPress={() => void load()}>
+            <Icon name="refresh" size="sm" /> تلاش دوباره
+          </Button>
+        </div>}
         {visibleUsers === undefined ? (
-          <p className="text-sm text-text-muted">در حال بارگذاری…</p>
+          !loadFailed && <p className="text-sm text-text-muted" role="status">در حال بارگذاری…</p>
         ) : visibleUsers.length === 0 ? (
-          <p className="text-sm text-text-muted">حسابی یافت نشد.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm text-text-muted" role="status">
+              {query || roleFilter || groupFilter || statusFilter ? "حسابی با این فیلترها پیدا نشد." : "حسابی ثبت نشده است."}
+            </p>
+            {(query || roleFilter || groupFilter || statusFilter) && <Button variant="ghost" className="touch" onPress={() => {
+              const url = new URL(window.location.href);
+              for (const key of ["q", "role", "group", "status"]) url.searchParams.delete(key);
+              window.history.replaceState(null, "", url);
+            }}><Icon name="x" size="sm" /> پاک کردن فیلترها</Button>}
+          </div>
         ) : (
-          <ul className="divide-y divide-border">
+          <CardTable className="people-directory">
+            <thead><tr><th scope="col">حساب</th><th scope="col">نقش‌ها</th><th scope="col">گروه‌ها</th><th scope="col">وضعیت</th><th scope="col"><span className="sr-only">عملیات</span></th></tr></thead>
+            <tbody>
             {visibleUsers.map((user) => {
               const names = userGroupIds(user).flatMap((id) => groups.find((group) => group.id === id)?.name ?? []);
               const companyWide = user.roles.some(hasAllGroups);
               return (
-                <li key={user.id} className="flex flex-wrap items-center gap-3 py-3">
-                  <Link className="flex min-h-11 min-w-0 flex-1 items-center gap-2" href={`/people/users/${user.id}?back=${encodeURIComponent(returnQuery.toString())}`}>
-                    <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} size={36} />
-                    <div className="min-w-0 break-words">
-                      <p className="font-medium">{user.display_name}</p>
-                    <p className="text-sm text-text-muted">{user.roles.map(roleLabel).join("، ")}</p>
-                    <p className="text-xs text-text-muted">{[companyWide ? "همه گروه‌ها" : "", ...names].filter(Boolean).join("، ") || "بدون گروه"}</p>
-                    </div>
-                  </Link>
-                  <span className={user.active ? "text-xs text-good" : "text-xs text-text-muted"}>{user.active ? "فعال" : "غیرفعال"}</span>
+                <tr key={user.id}>
+                  <td>
+                    <Link className="people-directory__profile" href={`/people/users/${user.id}?back=${encodeURIComponent(returnQuery.toString())}`}>
+                      <Avatar userId={user.id} name={user.display_name} src={user.avatar_url} size={36} />
+                      <span><strong>{user.display_name}</strong><small><bdi>{user.username}</bdi></small></span>
+                    </Link>
+                  </td>
+                  <td>{user.roles.map(roleLabel).join("، ")}</td>
+                  <td>{[companyWide ? "همه گروه‌ها" : "", ...names].filter(Boolean).join("، ") || "بدون گروه"}</td>
+                  <td><span className={user.active ? "text-xs text-good" : "text-xs text-text-muted"}>{user.active ? "فعال" : "غیرفعال"}</span></td>
+                  <td>
                   <Button variant="ghost" className="touch min-h-11" aria-label={`ویرایش ${user.display_name}`} onPress={() => setFilter("edit", String(user.id))}>
                     <Icon name="edit" size="sm" /> ویرایش
                   </Button>
-                </li>
+                  </td>
+                </tr>
               );
             })}
-          </ul>
+            </tbody>
+          </CardTable>
         )}
       </section>
       {editingUser && <BottomSheet open title={`ویرایش ${editingUser.display_name}`} closeLabel="بستن ویرایش حساب" dirty={!!edits[editingId] || identityDraft?.id === editingId} onClose={closeEditor}>
@@ -630,18 +675,25 @@ export default function AdminUsersPage() {
               <label className="grid gap-1 text-sm">
                 نام نمایشی
                 <FieldInput value={identity.display_name} dir="rtl" disabled={savingIdentity}
-                  onChange={(e) => setIdentityDraft({ id: u.id, username: identity.username, display_name: e.target.value })} />
+                  aria-invalid={identityError?.field === "display_name" || undefined}
+                  aria-describedby={identityError?.field === "display_name" ? "user-display-name-error" : undefined}
+                  onChange={(e) => { setIdentityError(null); setIdentityDraft({ id: u.id, username: identity.username, display_name: e.target.value }); }} />
+                {identityError?.field === "display_name" && <span id="user-display-name-error" role="alert" className="text-crit">{identityError.message}</span>}
               </label>
               <label className="grid gap-1 text-sm">
                 نام کاربری
                 <FieldInput value={identity.username} dir="ltr" disabled={savingIdentity}
-                  onChange={(e) => setIdentityDraft({ id: u.id, display_name: identity.display_name, username: e.target.value })} />
+                  aria-invalid={identityError?.field === "username" || undefined}
+                  aria-describedby={identityError?.field === "username" ? "user-username-error" : undefined}
+                  onChange={(e) => { setIdentityError(null); setIdentityDraft({ id: u.id, display_name: identity.display_name, username: e.target.value }); }} />
+                {identityError?.field === "username" && <span id="user-username-error" role="alert" className="text-crit">{identityError.message}</span>}
               </label>
+              {identityError && !identityError.field && <p role="alert" className="text-sm text-crit sm:col-span-2">{identityError.message}</p>}
               {identityDraft?.id === u.id && <div className="flex flex-wrap gap-2 sm:col-span-2">
                 <Button variant="primary" className="touch" isDisabled={savingIdentity || !identity.display_name.trim() || !identity.username.trim()} onPress={() => void saveIdentity()}>
                   <Icon name="save" size="sm" /> {savingIdentity ? "در حال ذخیره…" : "ذخیره نام و نام کاربری"}
                 </Button>
-                <Button variant="ghost" className="touch" isDisabled={savingIdentity} onPress={() => setIdentityDraft(null)}>
+                <Button variant="ghost" className="touch" isDisabled={savingIdentity} onPress={() => { setIdentityDraft(null); setIdentityError(null); }}>
                   <Icon name="x" size="sm" /> انصراف از تغییر نام
                 </Button>
               </div>}
