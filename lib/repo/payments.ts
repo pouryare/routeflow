@@ -19,6 +19,7 @@ import { postReceipt, postReceiptReversal, receiptJournalIdFor } from "./ledgerP
 import { round } from "@/lib/database/dialect";
 import { SELF_UNDO_METHODS, withinUndoWindow } from "@/lib/undoWindow";
 import { thresholdsFor } from "@/lib/repo/thresholds";
+import { escapeLike, normalisePersian } from "@/lib/persian";
 export type { CustomerDebt };
 
 /** A refusal the caller shows the user, not a bug. */
@@ -404,6 +405,7 @@ export type PaymentScope = { groupIds?: number[]; salespersonId?: number } | nul
 /** The filters the payments screen offers. Dates are Tehran calendar days, YYYY-MM-DD. */
 export interface PaymentFilter {
   customer_id?: number;
+  query?: string;
   method?: string;
   from?: string;
   to?: string;
@@ -432,6 +434,13 @@ function paymentWhere(organizationId: number, scope: PaymentScope, f: PaymentFil
       `(p.received_by = ? OR EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = p.customer_id AND o.organization_id = p.organization_id AND o.salesperson_user_id = ?))`
     );
     params.push(scope.salespersonId, scope.salespersonId);
+  }
+  const search = normalisePersian(f.query ?? "");
+  if (search) {
+    const fields = "c.business_name || ' ' || c.customer_code || ' ' || COALESCE(p.reference, '')";
+    const normalized = `LOWER(regexp_replace(translate(${fields}, 'يىكةأإآ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩‌‍ـ', 'ییکهااا01234567890123456789'), '[ً-ْ]', '', 'g'))`;
+    clauses.push(`${normalized} LIKE ? ESCAPE '\\'`);
+    params.push(`%${escapeLike(search)}%`);
   }
   if (f.method) {
     clauses.push("p.method = ?");
@@ -462,7 +471,11 @@ export async function listPaymentsScoped(
   scope: { groupIds?: number[]; salespersonId?: number; customer_id?: number }
 ): Promise<PaymentRow[]> {
   const { customer_id, ...who } = scope;
-  const w = paymentWhere(organizationId, who, { customer_id, voided: "all" });
+  return await listFilteredPayments(organizationId, who, { customer_id, voided: "all" });
+}
+
+export async function listFilteredPayments(organizationId: number, scope: PaymentScope, filter: PaymentFilter): Promise<PaymentRow[]> {
+  const w = paymentWhere(organizationId, scope, filter);
   return await paymentsRepo
     .db()
     .prepare(

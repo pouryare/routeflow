@@ -19,6 +19,7 @@ const {
   allocationsOfPayment,
   PaymentError,
   pagePayments,
+  listFilteredPayments,
 } = await import("@/lib/repo/payments");
 
 afterAll(() => {
@@ -243,6 +244,15 @@ describe("voidPayment", () => {
 });
 
 describe("pagePayments", () => {
+  it("shares normalized reference and date filters between the page and the export", async () => {
+    const first = await recordPayment(1, { customer_id: custId, amount_toman: 1000, method: "POS", received_at: "2026-02-01", received_by: userId, reference: "پيگيري ۱۲۳_۱" });
+    await recordPayment(1, { customer_id: custId, amount_toman: 1000, method: "POS", received_at: "2026-02-02", received_by: userId, reference: "پیگیری ۱۲۳۴۱" });
+    const filters = { query: "پیگیری 123_1", from: "2026-02-01", to: "2026-02-02" };
+    const page = await pagePayments(1, null, filters, 1, 1);
+    expect(page.total).toBe(1);
+    expect(page.rows.map((row) => row.id)).toEqual([first]);
+    expect((await listFilteredPayments(1, null, filters)).map((row) => row.id)).toEqual([first]);
+  });
   it("returns one page, newest first, with the total of the filtered set", async () => {
     for (const [d, m] of [["2026-02-01", "CASH"], ["2026-02-03", "POS"], ["2026-02-05", "CASH"], ["2026-02-07", "CASH"]] as const) {
       await recordPayment(1, { customer_id: custId, amount_toman: 1_000, method: m, received_at: d, received_by: userId });

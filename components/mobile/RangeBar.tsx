@@ -20,7 +20,7 @@ export default function RangeBar({
   value: [number, number];
   format: (n: number) => string;
   onChange: (v: [number, number]) => void;
-  onCommit: (v: [number, number]) => void;
+  onCommit?: (v: [number, number]) => void;
   /** How many items sit in each equal slice of the bounds (lib/rangeBar histogram): drawn as small bars
    *  above the track, lit inside the chosen range, so a person sees where the amounts bunch up. */
   bars?: number[];
@@ -35,7 +35,7 @@ export default function RangeBar({
       step={niceStep(bounds.max - bounds.min)}
       value={value}
       onChange={(v) => onChange(v as [number, number])}
-      onChangeEnd={(v) => onCommit(v as [number, number])}
+      onChangeEnd={onCommit ? (v) => onCommit(v as [number, number]) : undefined}
       className="w-full"
     >
       <div className={`${bars ? "mb-[40px]" : "mb-[var(--space-1)]"} flex items-center justify-between gap-[var(--space-2)] text-[length:var(--text-xs)] text-[var(--muted)]`}>

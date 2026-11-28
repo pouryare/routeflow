@@ -3,21 +3,23 @@ import { once } from "@/lib/repo/idempotency";
 import { NextRequest, NextResponse } from "next/server";
 import { parsePlace } from "@/lib/entryPlace";
 import { entryPlacesFor, saveEntryPlace } from "@/lib/repo/entryPlaces";
-import { isId } from "@/lib/inputChecks";
+import { isId, isIsoDay } from "@/lib/inputChecks";
 import { assignedGroupIds, canReachGroup, requireRole } from "@/lib/session";
 import {
   recordPayment,
   listPayments,
   listPaymentsScoped,
+  listFilteredPayments,
   pagePayments,
   customerGroupOf,
   type PaymentScope,
+  type PaymentFilter,
   PaymentError,
   type PaymentMethod,
   type AllocationInput,
 } from "@/lib/repo/payments";
 import { isOwner, MANAGE_ROLES } from "@/lib/roles";
-import { PAYMENTS_PAGE_SIZE, paymentTotals } from "@/lib/paymentsView";
+import { METHOD_LABEL, PAYMENTS_PAGE_SIZE, paymentTotals } from "@/lib/paymentsView";
 import { tehranTodayIso } from "@/lib/jalali";
 
 
@@ -44,22 +46,27 @@ export async function GET(req: NextRequest) {
   /* ?page=N: one page of the list and the receipts the totals cards need, instead of all of them
      (the CSV export still asks without a page). */
   const pageParam = req.nextUrl.searchParams.get("page");
+  const q = req.nextUrl.searchParams;
+  const day = (value: string | null) => isIsoDay(value) ? value.slice(0, 10) : undefined;
+  const method = q.get("method") ?? "";
+  const voided = q.get("voided");
+  const filters: PaymentFilter = {
+    customer_id,
+    method: Object.hasOwn(METHOD_LABEL, method) ? method : undefined,
+    query: q.get("q")?.slice(0, 100),
+    from: day(q.get("from")),
+    to: day(q.get("to")),
+    voided: voided === "only" || voided === "all" ? voided : "hide",
+  };
+  if (q.get("export") === "1") {
+    return compressedJson(req, { ok: true, payments: await listFilteredPayments(session.organizationId, scope, filters) });
+  }
   if (pageParam !== null) {
-    const q = req.nextUrl.searchParams;
-    const day = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
-    const method = q.get("method") ?? "";
-    const voided = q.get("voided");
     const page = /^\d{1,6}$/.test(pageParam) ? Math.max(1, Number(pageParam)) : 1;
     const { rows, total } = await pagePayments(
       session.organizationId,
       scope,
-      {
-        customer_id,
-        method: METHODS.includes(method as PaymentMethod) ? method : undefined,
-        from: day(q.get("from")),
-        to: day(q.get("to")),
-        voided: voided === "only" || voided === "all" ? voided : "hide",
-      },
+      filters,
       page,
       PAYMENTS_PAGE_SIZE
     );

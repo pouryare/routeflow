@@ -1859,6 +1859,10 @@ body {
 .meridian .search-page__results li + li { border-top: 1px solid var(--border); }
 .meridian .search-page__results a:hover { background: var(--surface-tertiary); }
 .meridian .search-page__results small { display: block; color: var(--muted); }
+.meridian .search-date-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.meridian .search-date-toolbar > .fieldinput { min-width: min(100%, 13rem); flex: 1 1 13rem; }
+.meridian .search-date-toolbar__dates { display: flex; flex-wrap: wrap; gap: 6px; }
+.meridian .search-date-toolbar__error { flex-basis: 100%; color: var(--danger); }
 .meridian .people-directory { width: 100%; border-collapse: collapse; font-size: .875rem; }
 .meridian .people-directory__profile {
   display: flex; align-items: center; gap: 8px; min-block-size: 44px;

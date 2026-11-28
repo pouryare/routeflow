@@ -10,6 +10,7 @@ import { useRunAfterMount } from "@/lib/useRunAfterMount";
 import { friendlyError } from "@/lib/userMessage";
 import FilterChips from "@/components/mobile/FilterChips";
 import FilteredEmpty from "@/components/FilteredEmpty";
+import SearchDateToolbar from "@/components/SearchDateToolbar";
 import { PERIODS, PERIOD_LABEL, periodRange, type Period } from "@/lib/periods";
 import { Icon } from "@/components/meridian/Icon";
 import BusyIcon from "@/components/meridian/BusyIcon";
@@ -25,7 +26,7 @@ import { isToman, toToman } from "@/lib/money";
 import PaymentTotalsCards from "@/components/sales/PaymentTotalsCards";
 import AllocationEditor from "@/components/sales/AllocationEditor";
 import ListPager from "@/components/mobile/ListPager";
-import { METHOD_LABEL, filterPayments, groupByMonth, paymentTotals, paymentsCsv, type AllocationDraft, type Customer, type OpenOrder, type Payment } from "@/lib/paymentsView";
+import { METHOD_LABEL, groupByMonth, paymentTotals, paymentsCsv, type AllocationDraft, type Customer, type OpenOrder, type Payment } from "@/lib/paymentsView";
 import CustomerName from "@/components/CustomerName";
 import SmartPicker from "@/components/mobile/SmartPicker";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
@@ -50,6 +51,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, flash] = useDoneFlash();
   /* The tap flow remounts per opening (the key) so each recording starts on its first
@@ -64,6 +66,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
   /* Filters, page and the allocation editor are separate pieces of state rather than one
      blob, so clearing one does not reset the others. */
   const [fMethod, setFMethod] = useState("");
+  const [fQuery, setFQuery] = useState("");
   const [fFrom, setFFrom] = useState("");
   const [fTo, setFTo] = useState("");
   const [fVoided, setFVoided] = useState<"hide" | "only" | "all">("hide");
@@ -77,6 +80,19 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
     setPage(1);
   }
   const [page, setPage] = useState(1);
+  const [loadedKey, setLoadedKey] = useState("");
+  const [failedKey, setFailedKey] = useState("");
+  const listRequest = useRef(0);
+  const filters = new URLSearchParams({ voided: fVoided });
+  if (fMethod) filters.set("method", fMethod);
+  if (fQuery) filters.set("q", fQuery);
+  if (fFrom) filters.set("from", fFrom);
+  if (fTo) filters.set("to", fTo);
+  const filterQuery = filters.toString();
+  const listKey = `${filterQuery}&page=${page}`;
+  const listFailed = failedKey === listKey;
+  const listPending = loadedKey !== listKey && !listFailed;
+  const isFiltered = Boolean(fMethod || fFrom || fTo || fQuery || fVoided !== "hide");
   const [editing, setEditing] = useState<Payment | null>(null);
   const [allocLoading, setAllocLoading] = useState<number | null>(null);
   const [allocSaving, setAllocSaving] = useState(false);
@@ -96,20 +112,22 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
      a story. The grouping is derived at render, never stored. */
   const months = useMemo(() => groupByMonth(payments ?? []), [payments]);
 
-  /* The export is every matching receipt, not the page on screen: it asks for the whole list
-     and filters it here, as the screen did before it paged. */
   const exportCsv = useCallback(async () => {
-    const res = await fetch("/api/payments");
-    const body = await res.json().catch(() => null);
-    if (!res.ok || !body) return setError(friendlyError(body?.error, "خروجی ساخته نشد؛ دوباره تلاش کنید"));
-    const filtered = filterPayments(body.payments as Payment[], { method: fMethod, from: fFrom, to: fTo, voided: fVoided });
-    const blob = new Blob([paymentsCsv(filtered, customerName)], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "payments.csv";
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }, [customerName, fMethod, fFrom, fTo, fVoided]);
+    setListError(null);
+    try {
+      const response = await fetch(`/api/payments?${filterQuery}&export=1`);
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(body?.payments)) throw new Error("Export unavailable");
+      const blob = new Blob([paymentsCsv(body.payments as Payment[], customerName)], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "payments.csv";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch {
+      setListError("خروجی ساخته نشد؛ دوباره تلاش کنید.");
+    }
+  }, [customerName, filterQuery]);
 
   function closeAllocation() {
     if (savingAllocation.current) return;
@@ -171,24 +189,25 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
   }
 
   const load = useCallback(async () => {
-    const q = new URLSearchParams({ page: String(page), voided: fVoided });
-    if (fMethod) q.set("method", fMethod);
-    if (fFrom) q.set("from", fFrom);
-    if (fTo) q.set("to", fTo);
-    const res = await fetch(`/api/payments?${q}`);
-    const body = await res.json().catch(() => null);
-    if (!res.ok || !body) {
-      setPayments([]);
-      return;
+    const ticket = ++listRequest.current;
+    setFailedKey("");
+    try {
+      const res = await fetch(`/api/payments?${listKey}`, { cache: "no-store" });
+      const body = await res.json();
+      if (ticket !== listRequest.current) return;
+      if (!res.ok || !Array.isArray(body?.payments)) throw new Error("Payments unavailable");
+      const lastPage = Math.max(1, Math.ceil(body.total / body.pageSize));
+      if (page > lastPage) { setPage(lastPage); return; }
+      setPayments(body.payments);
+      if (body.totals) setTotals(body.totals);
+      setTotal(body.total);
+      setUnfiltered(body.unfiltered ?? 0);
+      setPageCount(lastPage);
+      setLoadedKey(listKey);
+    } catch {
+      if (ticket === listRequest.current) setFailedKey(listKey);
     }
-    setPayments(body.payments);
-    if (body.totals) setTotals(body.totals);
-    setTotal(body.total);
-    setUnfiltered(body.unfiltered ?? 0);
-    setPageCount(Math.max(1, Math.ceil(body.total / body.pageSize)));
-    // A page past the end (a void emptied the last one) steps back to the real last page.
-    if (body.payments.length === 0 && page > 1 && body.total > 0) setPage(Math.ceil(body.total / body.pageSize));
-  }, [page, fMethod, fFrom, fTo, fVoided, setPage]);
+  }, [listKey, page]);
 
   useRunAfterMount(load);
 
@@ -246,6 +265,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
   const [voiding, setVoiding] = useState<{ id: number; reason: string } | null>(null);
 
   async function voidPayment(id: number, reason: string) {
+    setListError(null);
     const res = await fetch(`/api/payments/${id}?action=void`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -254,13 +274,11 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
     if (res.ok) {
       setVoiding(null);
       void load();
-    } else setError(friendlyError((await res.json().catch(() => null))?.error, "دریافت ابطال نشد؛ دوباره تلاش کنید"));
+    } else setListError(friendlyError((await res.json().catch(() => null))?.error, "دریافت ابطال نشد؛ دوباره تلاش کنید"));
   }
 
   return (
     <div dir="rtl" className="mx-auto flex max-w-3xl flex-col gap-6 p-4">
-      <h1 className="text-lg font-bold text-text">دریافت وجه</h1>
-
       {/* On a phone the form is replaced by the tap flow; the full form stays from md up,
           where backdating a receipt or typing a note is comfortable. */}
       <button data-tour="open:payment"
@@ -328,7 +346,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
           مبلغ به‌صورت خودکار روی قدیمی‌ترین سفارش‌های تسویه‌نشده تخصیص می‌یابد؛ باقی‌مانده به حساب مشتری می‌نشیند.
         </p>
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && <p className="text-sm text-danger" role="alert">{error}</p>}
         <button
           type="submit"
           disabled={busy}
@@ -345,6 +363,15 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
             so counting it would be the most misleading number this screen could print. */}
 <PaymentTotalsCards totals={totals} />
         <h2 className="sechead__title">دریافت‌ها</h2>
+        <SearchDateToolbar key={JSON.stringify([fQuery, fFrom, fTo])} query={{ q: fQuery, from: fFrom, to: fTo }}
+          label="جستجوی دریافت‌ها" placeholder="نام یا کد مشتری، شمارهٔ پیگیری" maxLength={100}
+          onApply={(draft) => {
+            setFQuery(draft.q);
+            if (draft.from !== fFrom || draft.to !== fTo) setPeriod("");
+            setFFrom(draft.from); setFTo(draft.to); setPage(1);
+          }} />
+        <details className="card p-2">
+          <summary className="touch cursor-pointer gap-2"><Icon name="filter" size="sm" /> فیلترهای دریافت</summary>
         <FilterChips
           groups={[
             {
@@ -375,25 +402,35 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
             },
           ]}
         />
+        </details>
+        {listError && <p className="text-sm text-danger" role="alert">{listError}</p>}
         <div className="flex flex-wrap items-end gap-2 text-sm">
-          <button type="button" className="rounded border border-border px-2 py-1 text-xs"
+          <button type="button" disabled={listPending || listFailed || total === 0} className="btn ghost touch"
             onClick={() => void exportCsv()}>
             <Icon name="download" size="sm" />
             خروجی CSV
           </button>
+          {isFiltered && <button type="button" className="btn ghost touch" onClick={() => {
+            choosePeriod(""); setFMethod(""); setFVoided("hide"); setFQuery("");
+          }}><Icon name="x" size="sm" /> پاک کردن فیلترها</button>}
           <span className="ms-auto text-xs text-text-muted">
-            {total.toLocaleString("fa-IR")} ردیف
+            {!listPending && !listFailed && `${total.toLocaleString("fa-IR")} ردیف`}
           </span>
         </div>
 
-        {payments === null ? (
-          <p className="text-sm text-text-muted">در حال بارگذاری…</p>
+        {listFailed ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert">دریافت‌ها بارگذاری نشدند.</p>
+            <button type="button" className="btn ghost touch" onClick={() => void load()}><Icon name="refresh" size="sm" /> تلاش دوباره</button>
+          </div>
+        ) : listPending || payments === null ? (
+          <p role="status" className="text-sm text-text-muted">در حال بارگذاری…</p>
         ) : total === 0 ? (
-          <FilteredEmpty
+          isFiltered ? <FilteredEmpty
             title="دریافتی با این فیلترها یافت نشد."
             hidden={unfiltered}
-            onClear={() => { choosePeriod(""); setFMethod(""); setFVoided("hide"); }}
-          />
+            onClear={() => { choosePeriod(""); setFMethod(""); setFVoided("hide"); setFQuery(""); }}
+          /> : <p role="status" className="text-sm text-text-muted">هنوز دریافتی ثبت نشده است.</p>
         ) : (
           <>
             {months.map(([key, rows]) => (
