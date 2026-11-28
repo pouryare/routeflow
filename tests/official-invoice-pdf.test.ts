@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { faToman } from "@/lib/format";
 import { officialInvoicePdf } from "@/lib/officialInvoicePdf";
 import type { InvoiceView } from "@/lib/repo/invoice";
@@ -20,6 +21,7 @@ function reuseCanvas() {
   const fillText = vi.fn();
   const ctx = { measureText: (text: string) => ({ width: text.length * 12 }), fillText, fillRect: vi.fn() };
   const deleteFont = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(readFileSync("public/fonts/Vazirmatn-Regular.ttf")))));
   vi.stubGlobal("FontFace", class { async load() { return this; } });
   vi.stubGlobal("document", {
     fonts: { add: vi.fn(), delete: deleteFont },
@@ -40,6 +42,9 @@ describe("official invoice download", () => {
     expect(pdf).toMatch(/^%PDF-1\.4/);
     expect(pdf).toContain("/MediaBox [0 0 595.28 841.89]");
     expect(pdf).toContain("/Count 1");
+    expect(pdf).toContain("/FontFile2");
+    expect(pdf).toContain("/ToUnicode");
+    expect(pdf).toContain("/ActualText <feff06420627062806440020067e0631062f0627062e062a");
     expect(fillText.mock.calls.map(([value]) => value)).toContain(`قابل پرداخت  ${faToman(190)}`);
     expect(deleteFont).toHaveBeenCalledOnce();
   });

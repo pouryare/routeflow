@@ -38,7 +38,7 @@ const MARGIN_PT = 8;
 
 const latin1 = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 0xff);
 
-async function deflate(bytes: Uint8Array): Promise<Uint8Array> {
+export async function deflatePdfStream(bytes: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([bytes as BlobPart])
     .stream()
     .pipeThrough(new CompressionStream("deflate"));
@@ -61,7 +61,7 @@ export async function receiptPdf(
   const pageHeightPt = imageHeightPt + MARGIN_PT * 2;
   const imageX = (PAPER_WIDTH_PT - IMAGE_WIDTH_PT) / 2;
 
-  const compressed = await deflate(packed);
+  const compressed = await deflatePdfStream(packed);
   const content = `q ${IMAGE_WIDTH_PT.toFixed(2)} 0 0 ${imageHeightPt.toFixed(
     2
   )} ${imageX.toFixed(2)} ${MARGIN_PT} cm /Im0 Do Q\n`;
