@@ -1,0 +1,190 @@
+name: Release
+
+# A version tag (v0.1.0) builds the app once and publishes one tarball per machine type on the
+# GitHub release: linux-x64 for normal servers, linux-arm64 for ARM machines such as the Pi. Each
+# comes with a .sha256 that `routeflow upgrade` checks before it unpacks anything.
+#
+# "Run workflow" on the Actions tab builds the same tarballs without a tag and keeps them as a
+# workflow artifact for 7 days, to try a build before tagging it.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      # The build reads no data; these only satisfy modules that check them at import.
+      SESSION_SECRET: release-build-not-a-real-secret-0123456789
+      DATABASE_URL: postgres://unused@localhost/unused
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          check-latest: true
+          cache: npm
+
+      - name: The tag matches package.json
+        if: github.ref_type == 'tag'
+        run: |
+          want="v$(node -p 'require("./package.json").version')"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "tag $GITHUB_REF_NAME but package.json says $want"; exit 1; }
+
+      - name: Every migration is marked expand-only or contract
+        run: node scripts/check-migrations.mjs
+
+      - run: npm ci
+
+      # Only trusted default-branch rehearsals populate release caches. Tag builds
+      # can restore them, and still compile and package the checked-out commit.
+      - name: Restore release compiler cache
+        id: compiler-cache
+        if: github.ref_type == 'tag' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache/turbopack
+          key: release-turbopack-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-${{ github.sha }}
+          restore-keys: |
+            release-turbopack-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json', 'next.config.ts') }}-
+
+      - name: Restore Node distribution archives
+        id: node-cache
+        if: github.ref_type == 'tag' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/node
+          key: release-node-archives-v1-${{ steps.node.outputs.node-version }}
+
+      - name: Build and prefetch verified Node archives
+        run: |
+          bash scripts/release/fetch-node.sh x64 arm64 &
+          fetch_pid=$!
+          trap 'kill "$fetch_pid" 2>/dev/null || true' EXIT
+          npx next build
+          wait "$fetch_pid"
+          trap - EXIT
+
+      - name: Pack x64 and arm64
+        run: |
+          bash scripts/release/pack.sh x64
+          bash scripts/release/pack.sh arm64
+          ls -l dist
+
+      - name: The x64 tarball starts and answers /api/health
+        run: |
+          mkdir -p /tmp/rel && tar -xzf dist/routeflow-*-linux-x64.tar.gz -C /tmp/rel --strip-components=1
+          cd /tmp/rel && PORT=3999 HOSTNAME=127.0.0.1 NODE_ENV=production ./node/bin/node server.js > /tmp/rel.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3999/login >/dev/null 2>&1 && break; sleep 1; done
+          # No database here, so health must answer 503 with the version, not crash.
+          code=$(curl -s -o /tmp/health.json -w '%{http_code}' http://127.0.0.1:3999/api/health)
+          cat /tmp/health.json; echo
+          [ "$code" = 503 ] && grep -q "\"version\":\"$(cat /tmp/rel/VERSION)\"" /tmp/health.json || { cat /tmp/rel.log; exit 1; }
+
+      - name: Store the checked release packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: routeflow-release
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
+
+      - name: Save release compiler cache
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.compiler-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache/turbopack
+          key: ${{ steps.compiler-cache.outputs.cache-primary-key }}
+
+      - name: Save Node distribution archives
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.node-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/node
+          key: ${{ steps.node-cache.outputs.cache-primary-key }}
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: routeflow-release
+          path: dist
+
+      - name: Verify package checksums
+        working-directory: dist
+        run: sha256sum -c -- *.sha256
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A release made on the GitHub website before the build finished already exists: add the files to it.
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" dist/*.tar.gz dist/*.sha256 dist/install.sh --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag dist/*.tar.gz dist/*.sha256 dist/install.sh --title "RouteFlow $GITHUB_REF_NAME" --generate-notes
+          fi
+
+  # Drops the new tarball in the server's incoming/ folder; the server applies it at UPGRADE_AT
+  # (03:30 Tehran) with `routeflow upgrade-scheduled` (or earlier, on a question, with `routeflow update`). Runs only when the "production" environment
+  # has its SSH settings (see docs/release-and-deploy.md); otherwise the release is just published.
+  deploy:
+    needs: publish
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+    steps:
+      - name: Skip when the server is not set up yet
+        id: ready
+        run: '[ -n "$DEPLOY_HOST" ] && echo go=1 >> "$GITHUB_OUTPUT" || echo "DEPLOY_HOST not set; nothing to send"'
+
+      - name: Copy the tarball to the server
+        if: steps.ready.outputs.go == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_ARCH: ${{ vars.DEPLOY_ARCH || 'x64' }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          # Pinned host key: a server that changed its key (or an impostor) is refused, never trusted.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          name="routeflow-${GITHUB_REF_NAME#v}-linux-$DEPLOY_ARCH.tar.gz"
+          gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" -p "$name" -p "$name.sha256" -D out
+          (cd out && sha256sum -c "$name.sha256")
+          ssh_opts=(-i ~/.ssh/id_deploy -o Port="${DEPLOY_PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes)
+          # The .sha256 goes last: the server ignores a tarball until its sum file is there.
+          scp "${ssh_opts[@]}" "out/$name" "$DEPLOY_USER@$DEPLOY_HOST:/opt/routeflow/incoming/$name.part"
+          ssh "${ssh_opts[@]}" "$DEPLOY_USER@$DEPLOY_HOST" "mv /opt/routeflow/incoming/$name.part /opt/routeflow/incoming/$name"
+          scp "${ssh_opts[@]}" "out/$name.sha256" "$DEPLOY_USER@$DEPLOY_HOST:/opt/routeflow/incoming/"
+          echo "Sent $name; the server applies it at its scheduled hour (or when you choose: sudo routeflow update)."
