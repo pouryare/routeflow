@@ -1,12 +1,15 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
+import { Radio, RadioGroup } from "@heroui/react";
+import { FocusScope } from "react-aria";
 import MapButton from "@/components/map/MapButton";
 import {
   BASEMAPS,
   OVERLAYS,
   OVERLAY_GROUPS,
   basemapDef,
-  changedFromDefault,
+  isBasemapId,
   type BasemapId,
   type LayerPrefs,
   type OverlayId,
@@ -17,13 +20,21 @@ import type { IconName } from "@/components/meridian/icon-map";
 import { Icon } from "@/components/meridian/Icon";
 import CheckField from "@/components/CheckField";
 
+const MOBILE = "(max-width: 767px)";
+function subscribeMobile(change: () => void) {
+  const mq = window.matchMedia?.(MOBILE);
+  if (!mq) return () => {};
+  mq.addEventListener("change", change);
+  return () => mq.removeEventListener("change", change);
+}
+
 /** The layers button, sitting with the map's own controls. The panel it opens is
  *  ordinary React rendered outside the map, so it can be a bottom sheet on a phone like
  *  every other panel in this app. No count badge: the number of layers that differ from
  *  their defaults is not something anyone keeps in their head. */
-export function LayersControl({ open, onClick }: { open: boolean; count: number; onClick: () => void }) {
+export function LayersControl({ open, onClick }: { open: boolean; onClick: () => void }) {
   return (
-    <MapButton label={open ? "بستن لایه‌ها" : "لایه‌های نقشه"} expanded={open} className={`layers-toggle${open ? " is-open" : ""}`} onClick={onClick}>
+    <MapButton label="لایه‌های نقشه" expanded={open} controls="coverage-layers" className={`layers-toggle${open ? " is-open" : ""}`} onClick={onClick}>
       <Icon name="layers" size="md" />
     </MapButton>
   );
@@ -51,13 +62,11 @@ function Row({
       checked={checked}
       disabled={disabled}
       onChange={onChange}
-      className={`items-start gap-2.5 rounded-[var(--radius-md)] px-2 py-2 transition-colors duration-[var(--dur-base)] ease-[var(--ease-out)] ${
-        disabled ? "opacity-45" : "hover:bg-white/5"
-      }`}
+      className={`coverage-layer-option${disabled ? " opacity-45" : ""}`}
     >
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-[length:var(--text-sm)] text-text">
-          <Icon name={icon} size="sm" />
+      <span className="grid min-w-0 flex-1 gap-1">
+        <span className="flex flex-wrap items-center gap-1.5 text-[length:var(--text-sm)] text-text">
+          <span className="coverage-layer-option__icon"><Icon name={icon} size="sm" /></span>
           <span>{label}</span>
           {suffix}
         </span>
@@ -118,23 +127,35 @@ export default function LayersPanel({
   /** Layers this viewer may not use at all (the hexagon grid is a manager's tool). */
   hidden?: OverlayId[];
 }) {
+  const mobile = useSyncExternalStore(subscribeMobile, () => window.matchMedia?.(MOBILE)?.matches ?? false, () => false);
   if (!open) return null;
 
   const base = basemapDef(basemap);
 
   return (
+    <FocusScope autoFocus restoreFocus contain={mobile}>
+    {mobile && <div onClick={onClose} className="coverage-layer-backdrop" aria-hidden="true" />}
     <div
+      id="coverage-layers"
       dir="rtl"
       role="dialog"
-      aria-label="لایه‌های نقشه"
+      aria-labelledby="coverage-layers-title"
+      aria-modal={mobile || undefined}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
       className="modal-card-enter sheet-on-mobile absolute bottom-4 left-4 top-20 z-[var(--z-panel)] flex w-80 flex-col overflow-y-auto rounded-[var(--radius-lg)] border border-border bg-surface-raised/97 backdrop-blur elevate-accent"
     >
       <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-border bg-surface-raised/97 px-3 py-2.5 backdrop-blur">
-        <h2 className="text-[length:var(--text-md)] font-bold text-text">لایه‌های نقشه</h2>
+        <h2 id="coverage-layers-title" className="text-[length:var(--text-md)] font-bold text-text">لایه‌های نقشه</h2>
         <button
+          type="button"
           onClick={onClose}
           aria-label="بستن لایه‌ها"
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--radius-sm)] px-2 py-1 text-text-muted transition-colors duration-[var(--dur-base)] ease-[var(--ease-out)] hover:bg-white/5 hover:text-text"
+          className="touch inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--radius-sm)] px-2 py-1 text-text-muted hover:bg-surface hover:text-text"
         >
           <Icon name="x" size="sm" />
           <span className="text-[length:var(--text-xs)]">بستن لایه‌ها</span>
@@ -143,50 +164,22 @@ export default function LayersPanel({
 
       <div className="flex flex-col gap-3 p-3">
         <section>
-          <h3 className="mb-1.5 font-mono text-[length:var(--text-xs)] uppercase tracking-[0.12em] text-text-faint">
+          <h3 id="coverage-basemap-title" className="mb-1.5 text-sm font-semibold text-text">
             نقشه پایه
           </h3>
-          <div className="opt-row third gap-1.5">
-            {BASEMAPS.map((b) => {
-              const on = basemap === b.id;
-              return (
-                <button
-                  key={b.id}
-                  onClick={() => onBasemap(b.id)}
-                  aria-pressed={on}
-                  title={b.hint}
-                  className={`group relative overflow-hidden rounded-[var(--radius-sm)] border text-right transition-[border-color,transform] duration-[var(--dur-base)] ease-[var(--ease-out)] active:scale-[0.97] ${
-                    on
-                      ? "border-accent ring-1 ring-accent"
-                      : "border-border hover:border-text-faint"
-                  }`}
-                >
-                  {/* Pre-rendered in public/basemap-thumbs by scripts/gen-basemap-thumbs.mjs.
-                      Wrapped in <picture> to match the codebase's other raster thumbs and
-                      keep next/lint's no-img-element rule quiet. */}
-                  <picture>
-                    <img
-                      src={`/basemap-thumbs/${b.id}.png`}
-                      alt=""
-                      aria-hidden="true"
-                      loading="lazy"
-                      decoding="async"
-                      className="h-12 w-full bg-surface object-cover"
-                    />
-                  </picture>
-                  <span
-                    className={`flex items-center gap-1 px-1.5 py-1 text-[length:var(--text-xs)] leading-4 ${
-                      on ? "bg-accent font-medium text-accent-ink" : "bg-surface text-text-muted"
-                    }`}
-                  >
-                    <Icon name={b.icon} size="sm" />
-                    <span className="truncate">{b.label}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-1.5 px-1 text-[length:var(--text-xs)] leading-5 text-text-faint">{base.hint}</p>
+          <RadioGroup aria-labelledby="coverage-basemap-title" aria-describedby="coverage-basemap-hint"
+            value={basemap} className="coverage-basemap" onChange={(value) => { if (isBasemapId(value)) onBasemap(value); }}>
+            {BASEMAPS.map((b) => (
+              <Radio key={b.id} value={b.id}>
+                <Radio.Content className="coverage-basemap__option" title={b.hint}>
+                  <Icon name={b.icon} size="sm" />
+                  <span>{b.label}</span>
+                  <Radio.Control><Radio.Indicator /></Radio.Control>
+                </Radio.Content>
+              </Radio>
+            ))}
+          </RadioGroup>
+          <p id="coverage-basemap-hint" className="mt-1.5 text-xs leading-5 text-text-muted">{base.hint}</p>
         </section>
 
         {OVERLAY_GROUPS.map((group) => {
@@ -227,6 +220,7 @@ export default function LayersPanel({
         </p>
       </div>
     </div>
+    </FocusScope>
   );
 }
 
@@ -257,5 +251,3 @@ export function LayerHint({
     </button>
   );
 }
-
-export { changedFromDefault };

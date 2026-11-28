@@ -59,7 +59,6 @@ import {
   type BasemapBySkin,
   LAYERS_KEY,
   basemapDef,
-  changedFromDefault,
   parseLayerPrefs,
   type BasemapId,
   type LayerPrefs,
@@ -1202,7 +1201,7 @@ export default function CoverageMap({
         </SectionFilterContext.Provider>
       </aside>
 
-      <div className="absolute inset-0">
+      <div className="absolute inset-0" data-map-control-shell>
         <AppMap
           ref={mapRef}
           basemap={basemap}
@@ -1286,7 +1285,7 @@ export default function CoverageMap({
           <MyLocationMarker />
           <LocateControl />
           <FullscreenControl />
-          <LayersControl open={layersOpen} count={changedFromDefault(layers)} onClick={() => setLayersOpen((v) => !v)} />
+          <LayersControl open={layersOpen} onClick={() => setLayersOpen((v) => !v)} />
         </AppMap>
 
         {selectedCustomer && (
@@ -1302,19 +1301,18 @@ export default function CoverageMap({
             leftover={limits?.leftoverLimit !== undefined && MANAGE_ROLES.includes(role) ? { limit: limits.leftoverLimit, owner: isOwner(role), refundLimit: limits.refundLimit ?? 0 } : undefined}
           />
         )}
+        <LayersPanel
+          open={layersOpen}
+          onClose={() => setLayersOpen(false)}
+          basemap={basemap}
+          onBasemap={chooseBasemap}
+          layers={layers}
+          onLayer={setLayer}
+          zoneStatus={zoneStatus}
+          hasCorridor={corridorEnds !== null}
+          hidden={canHex ? [] : ["hex"]}
+        />
       </div>
-
-      <LayersPanel
-        open={layersOpen}
-        onClose={() => setLayersOpen(false)}
-        basemap={basemap}
-        onBasemap={chooseBasemap}
-        layers={layers}
-        onLayer={setLayer}
-        zoneStatus={zoneStatus}
-        hasCorridor={corridorEnds !== null}
-        hidden={canHex ? [] : ["hex"]}
-      />
 
       {selectedDistrict && (
         <DistrictEditor

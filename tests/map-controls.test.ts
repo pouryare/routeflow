@@ -91,7 +91,7 @@ it("layers: opens and closes the panel once per click after Strict Mode replay",
   function Harness() {
     const [open, setOpen] = useState(false);
     return createElement(Fragment, null,
-      createElement(LayersControl, { open, count: 0, onClick: () => { clicks(); setOpen((v) => !v); } }),
+      createElement(LayersControl, { open, onClick: () => { clicks(); setOpen((v) => !v); } }),
       createElement(LayersPanel, {
         open, onClose: () => setOpen(false), basemap: "white",
         onBasemap: () => {}, layers: parseLayerPrefs(null), onLayer: () => {},
@@ -106,7 +106,9 @@ it("layers: opens and closes the panel once per click after Strict Mode replay",
   await act(async () => { button.click(); });
   expect(clicks).toHaveBeenCalledTimes(1);
   expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(button.getAttribute("aria-controls")).toBe("coverage-layers");
   expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  expect(document.querySelectorAll('#coverage-layers input[type="radio"]')).toHaveLength(7);
   await act(async () => { button.click(); });
   expect(clicks).toHaveBeenCalledTimes(2);
   expect(button.getAttribute("aria-expanded")).toBe("false");

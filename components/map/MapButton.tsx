@@ -12,6 +12,7 @@ export default function MapButton({
   onClick,
   className,
   expanded,
+  controls,
   position = "top-left",
   children,
 }: {
@@ -20,6 +21,7 @@ export default function MapButton({
   className?: string;
   /** For a button that opens a panel. */
   expanded?: boolean;
+  controls?: string;
   position?: ControlPosition;
   children: ReactNode;
 }) {
@@ -30,7 +32,8 @@ export default function MapButton({
   });
   useControl(() => ({ onAdd: () => host, onRemove: () => host.remove() }), { position });
   return createPortal(
-    <button type="button" className={`map-button ${className ?? ""}`} title={label} aria-label={label} aria-expanded={expanded} onClick={onClick}>
+    <button type="button" className={`map-button ${className ?? ""}`} title={label} aria-label={label}
+      aria-expanded={expanded} aria-haspopup={controls ? "dialog" : undefined} aria-controls={expanded ? controls : undefined} onClick={onClick}>
       {/* No icon here: every caller passes its own <Icon> as the children. */}
       {children}
     </button>,

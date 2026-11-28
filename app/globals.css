@@ -818,8 +818,19 @@ body {
   border-color: var(--danger);
 }
 .map-button.layers-toggle.is-open {
-  color: var(--accent);
+  border-color: var(--accent);
 }
+.map-button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.coverage-layer-backdrop { position: absolute; inset: 0; z-index: calc(var(--z-panel) - 1); background: #0006; }
+.coverage-basemap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.coverage-basemap__option, .coverage-layer-option {
+  display: flex; align-items: center; gap: 6px; min-height: 44px;
+  border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px;
+}
+.coverage-basemap__option .radio__control { margin-inline-start: auto; }
+.coverage-basemap__option:hover, .coverage-layer-option:hover { background: var(--surface-secondary); }
+.coverage-layer-option { margin-block-start: 4px; }
+.coverage-layer-option__icon { display: inline-grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: var(--radius-sm); background: var(--surface-secondary); }
 /* Fullscreen where the browser has no Fullscreen API (iPhone Safari): pin the box over
    the page. */
 .map-pseudo-fullscreen {
