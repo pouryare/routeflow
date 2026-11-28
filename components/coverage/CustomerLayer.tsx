@@ -1,5 +1,7 @@
 "use client";
 
+import { pulsePin } from "@/components/map/pulsePin";
+
 import { useEffect, useMemo, useState } from "react";
 import { Layer, Popup, Source, useMap } from "@vis.gl/react-maplibre";
 import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
@@ -83,7 +85,10 @@ export default function CustomerLayer({
       if (!f) return;
       if (f.layer.id === CUSTOMER_LAYER) {
         const c = byId.get(Number(f.properties.id));
-        if (c) onOpen(c);
+        if (c) {
+          pulsePin(e.originalEvent);
+          onOpen(c);
+        }
         return;
       }
       const source = map.getSource("customers") as GeoJSONSource | undefined;

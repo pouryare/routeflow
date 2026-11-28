@@ -1,18 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { revealCircle } from "@/lib/theme";
+import { circleFrames, pressPoint, revealFrames, returnPoint } from "@/lib/pressReveal";
 
-describe("revealCircle", () => {
-  it("centres on the button and reaches the farthest corner", () => {
-    // A 44px button in the top-right corner of a 390x844 phone (the RTL header's start side).
-    const c = revealCircle({ left: 330, top: 10, width: 44, height: 44 }, 390, 844);
-    expect(c.x).toBe(352);
-    expect(c.y).toBe(32);
-    // Farthest corner is bottom-left: (0, 844).
-    expect(c.r).toBeCloseTo(Math.hypot(352, 812));
+const viewport = { left: 0, top: 0, width: 390, height: 844 };
+
+describe("press reveals", () => {
+  it("keeps a real press at (0,0) and fades for keyboard activation", () => {
+    expect(pressPoint({ detail: 1, clientX: 0, clientY: 0 })).toEqual({ x: 0, y: 0 });
+    const key = pressPoint({ detail: 0, clientX: 0, clientY: 0 });
+    expect(revealFrames(key, viewport)).toEqual([{ opacity: 0 }, { opacity: 1 }]);
   });
 
-  it("picks the far side when the button is on the left", () => {
-    const c = revealCircle({ left: 0, top: 800, width: 40, height: 40 }, 390, 844);
-    expect(c.r).toBeCloseTo(Math.hypot(370, 820));
+  it("uses the precise point, including outside a scrolled content region", () => {
+    const bounds = { left: 10, top: 50, width: 300, height: 200 };
+    const point = { x: 8, y: 12 };
+    const frames = circleFrames(point, bounds);
+    expect(frames).toEqual([
+      { clipPath: "circle(0px at -2px -38px)" },
+      { clipPath: `circle(${Math.hypot(302, 238)}px at -2px -38px)` },
+    ]);
+    expect(circleFrames(point, bounds, true)).toEqual(frames.reverse());
+  });
+
+  it("fades when the thumbnail has been removed", () => {
+    expect(returnPoint({ point: { x: 1, y: 1 }, dx: 1, dy: 1, element: { isConnected: false } as HTMLElement })).toBeNull();
   });
 });

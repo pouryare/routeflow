@@ -28,7 +28,7 @@ export default function PageSkeleton({ shape = "rows", route }: { shape?: PageSh
   return (
     <>
       <SkeletonLabel />
-      <div aria-hidden="true">{capture ? <Captured capture={capture} /> : body(shape)}</div>
+      <div data-route-loading="" aria-hidden="true">{capture ? <Captured capture={capture} /> : body(shape)}</div>
     </>
   );
 }

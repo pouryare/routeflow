@@ -1,5 +1,7 @@
 "use client";
 
+import { photoOrigin, type PhotoOrigin } from "@/lib/pressReveal";
+
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Icon } from "@/components/meridian/Icon";
@@ -57,6 +59,7 @@ function ShowMe({ id }: { id: string }) {
 export default function LessonBody({ text }: { text: string }) {
   const blocks = useMemo(() => parseLesson(text), [text]);
   const photos = useMemo(() => blocks.flatMap((b) => (b.kind === "img" ? [{ id: b.id }] : [])), [blocks]);
+  const [origin, setOrigin] = useState<PhotoOrigin>(null);
   const [open, setOpen] = useState(-1);
   return (
     <div className="lesson" dir="rtl">
@@ -67,13 +70,16 @@ export default function LessonBody({ text }: { text: string }) {
         if (b.kind === "li") return <ul key={i}>{b.items.map((t, j) => <li key={j}>{t}</li>)}</ul>;
         const at = photos.findIndex((p) => p.id === b.id);
         return (
-          <button key={i} type="button" className="lesson__img" aria-label="بزرگ‌نمایی تصویر" onClick={() => setOpen(at)}>
+          <button key={i} type="button" className="lesson__img" aria-label="بزرگ‌نمایی تصویر" onClick={(event) => {
+            setOrigin(photoOrigin(event));
+            setOpen(at);
+          }}>
             <img src={`/api/content-images/${b.id}/file`} alt="" loading="lazy" />
             <Icon name="maximize" size="sm" className="lesson__zoom" />
           </button>
         );
       })}
-      {photos.length > 0 && <PhotoLightbox photos={photos} index={open} onClose={() => setOpen(-1)} srcOf={(id) => `/api/content-images/${id}/file`} />}
+      {photos.length > 0 && <PhotoLightbox origin={origin} photos={photos} index={open} onClose={() => setOpen(-1)} srcOf={(id) => `/api/content-images/${id}/file`} />}
     </div>
   );
 }

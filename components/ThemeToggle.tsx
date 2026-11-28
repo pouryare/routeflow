@@ -50,7 +50,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
   return (
     <button
       type="button"
-      onClick={(e) => switchTheme(next, e.currentTarget)}
+      onClick={(e) => switchTheme(next, e)}
       aria-pressed={theme === "light"}
       // The icon shows the mode you are in; only the label says what pressing does. An
       // icon alone is genuinely ambiguous here -- a moon can as easily mean "you are in

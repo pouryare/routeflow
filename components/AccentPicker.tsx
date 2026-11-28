@@ -12,8 +12,9 @@
  *  both that list and the stylesheet are written by the same generator run.
  */
 
+import { motionAllowed, pressPoint, revealFrames } from "@/lib/pressReveal";
 import { Button, Popover } from "@heroui/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ACCENT_CHANGE_EVENT,
   applyAccent,
@@ -58,6 +59,9 @@ export default function AccentPicker({
   const [accent, setAccent] = useAccent();
   const [theme] = useTheme();
   const [open, setOpen] = useState(false);
+
+  const preview = useRef<HTMLSpanElement>(null);
+  const running = useRef<Animation | undefined>(undefined);
 
   const current = ACCENT_THEMES.find((t) => t.id === accent) ?? ACCENT_THEMES[0];
 
@@ -104,7 +108,19 @@ export default function AccentPicker({
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setAccent(t.id)}
+                  onClick={(event) => {
+                    if (on) return;
+                    const point = pressPoint(event);
+                    const band = preview.current;
+                    running.current?.cancel();
+                    if (band && motionAllowed()) {
+                      band.parentElement!.style.backgroundColor = getComputedStyle(band).backgroundColor;
+                      running.current = band.animate(revealFrames(point, band.getBoundingClientRect()), {
+                        duration: 220, easing: "ease-out",
+                      });
+                    }
+                    setAccent(t.id);
+                  }}
                   aria-pressed={on}
                   title={t.label}
                   className={`group flex flex-col items-center gap-1 rounded-[var(--radius-sm)] border px-1 py-1.5 transition-[border-color,transform] duration-[var(--dur-base)] ease-[var(--ease-out)] active:scale-[0.95] ${
@@ -131,6 +147,9 @@ export default function AccentPicker({
                 </button>
               );
             })}
+          </div>
+          <div aria-hidden="true" className="mt-2 overflow-hidden rounded-full">
+            <span ref={preview} className="block h-2 bg-accent" />
           </div>
           <p className="mt-2 px-1 text-[length:var(--text-xs)] leading-5 text-text-faint">
             رنگ‌های وضعیت (سبز، کهربایی، قرمز) تغییر نمی‌کنند — معنایشان همه‌جا یکی است.

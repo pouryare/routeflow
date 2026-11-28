@@ -1,5 +1,7 @@
 "use client";
 
+import { pulsePin } from "@/components/map/pulsePin";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import { Layer, Marker, Popup, Source, useMap } from "@vis.gl/react-maplibre";
@@ -145,7 +147,10 @@ export default function LeadsMap({
                   if (selecting) {
                     if (l.runIndex === null) onAddToRun(l.id);
                     else onRemoveFromRun(l.id);
-                  } else onSelect(l.id);
+                  } else {
+                    pulsePin(e.originalEvent);
+                    onSelect(l.id);
+                  }
                 }}
               >
                 <button
