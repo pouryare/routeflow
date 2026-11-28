@@ -1824,13 +1824,17 @@ body {
   width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center;
 }
 .meridian .sov__close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.meridian .sov__close.sov__close--labelled { width: auto; height: 32px; padding: 0 12px; gap: 6px; font-size: 13px; white-space: nowrap; grid-auto-flow: column; }
+.meridian .sov__close.sov__close--labelled { width: auto; min-height: 44px; padding: 0 12px; gap: 6px; font-size: 13px; white-space: nowrap; grid-auto-flow: column; }
+.meridian .sov__topics { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.meridian .sov__topics [aria-pressed="true"] { background: var(--surface-tertiary); color: var(--foreground); }
+.meridian .sov__feedback { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 4px 12px 12px; }
+.meridian .sov__feedback p { margin: 0; color: var(--muted); }
 .meridian .sov__list { overflow-y: auto; padding: 8px; }
 .meridian .sov__section + .sov__section { margin-top: 6px; }
 .meridian .sov__heading { padding: 8px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 .meridian .sov__opt {
   display: flex; align-items: center; gap: 10px;
-  padding: 10px; border-radius: var(--r-sm);
+  min-height: 44px; padding: 10px; border-radius: var(--r-sm);
   color: var(--ink-2); text-decoration: none; font-size: 13.5px;
 }
 .meridian .sov__opt[aria-selected="true"] { background: var(--surface-tertiary); color: var(--foreground); }

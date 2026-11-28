@@ -258,6 +258,39 @@ describe("search overlay", () => {
     await dialog.waitFor({ state: "detached", timeout: 5000 });
     await close();
   }, 90_000);
+
+  it("keeps page shortcuts usable after a record search fails and returns focus on close", async () => {
+    const { page, close } = await open("/reports/sales", { width: 1280, height: 800 });
+    try {
+      let attempts = 0;
+      await page.route("**/api/search?*", async (route) => {
+        attempts += 1;
+        await route.fulfill(attempts === 1 ? { status: 503 } : {
+          json: { customers: [], orders: [], users: [], districts: [], notes: [] },
+        });
+      });
+      const trigger = page.locator(".searchslot[data-ready]");
+      await trigger.click();
+      const dialog = page.getByRole("dialog", { name: "جستجو", exact: true });
+      const input = dialog.getByRole("combobox");
+      await dialog.getByRole("button", { name: "صفحه‌ها", exact: true }).click();
+      const shortcuts = dialog.getByRole("option");
+      expect(await shortcuts.count()).toBeGreaterThan(0);
+      await input.press("ArrowDown");
+      expect(await input.getAttribute("aria-activedescendant")).toBe(await shortcuts.first().getAttribute("id"));
+      await dialog.getByRole("button", { name: "رکوردها", exact: true }).click();
+      await input.fill("جستجوی آزمایشی");
+      await dialog.getByRole("alert").filter({ hasText: "جستجوی رکوردها انجام نشد." }).waitFor();
+      await dialog.getByRole("button", { name: "تلاش دوباره", exact: true }).click();
+      await dialog.getByRole("button", { name: "پاک کردن جستجو", exact: true }).waitFor();
+      expect(attempts).toBe(2);
+      await input.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+      await page.waitForFunction(() => document.activeElement?.classList.contains("searchslot"));
+    } finally {
+      await close();
+    }
+  }, 90_000);
 });
 
 describe("layout", () => {

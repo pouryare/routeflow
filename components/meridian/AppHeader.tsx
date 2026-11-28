@@ -53,6 +53,7 @@ export default async function AppHeader() {
   if (!session) return <HeaderSkeleton />;
 
   const tabs = appTabs(session);
+  const searchScope = [session.organizationId, session.user.id, session.role, session.actorId ?? ""].join(":");
   const mobileNavigation = bottomTabs(session);
   const sections = APP_GROUPS.flatMap((group) => {
     const links = tabs.filter((tab) => tab.ready && tab.group === group.id);
@@ -92,7 +93,7 @@ export default async function AppHeader() {
           {/* A shareholder has one page and no inbox: search finds nothing else and the bell's API refuses them. */}
           {session.role !== "shareholder" && (
             <>
-              <WidgetBoundary label="جستجو" compact><SearchSlot tabs={tabs} /></WidgetBoundary>
+              <WidgetBoundary label="جستجو" compact><SearchSlot key={searchScope} scope={searchScope} tabs={tabs} /></WidgetBoundary>
               <WidgetBoundary label="اعلان‌ها" compact><NotificationBell placement="header" /></WidgetBoundary>
             </>
           )}
