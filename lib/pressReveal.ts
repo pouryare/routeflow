@@ -25,6 +25,17 @@ export function circleClips(point: Point, bounds: Bounds, visible = bounds) {
   return { closed: `circle(0px ${at})`, open: `circle(${radius}px ${at})` };
 }
 
+export function routeCircleClips(point: Point, page: Bounds, strip: Bounds) {
+  const left = Math.max(page.left, strip.left);
+  const top = Math.max(page.top, strip.top);
+  const right = Math.max(left, Math.min(page.left + page.width, strip.left + strip.width));
+  const bottom = Math.max(top, Math.min(page.top + page.height, strip.top + strip.height));
+  return circleClips({
+    x: Math.max(left, Math.min(right, point.x)),
+    y: Math.max(top, Math.min(bottom, point.y)),
+  }, page, { left, top, width: right - left, height: bottom - top });
+}
+
 export function circleFrames(point: Point, bounds: Bounds, closing = false): Keyframe[] {
   const { closed, open } = circleClips(point, bounds);
   const frames = [{ clipPath: closed }, { clipPath: open }];

@@ -1675,31 +1675,6 @@ body {
    mismatch on every sales screen). Opacity and transform only, capped, and the lift is
    dropped for a plain fade where cards are many -- see RevealRoute for the numbers.     */
 
-/* React snapshots only the changing page. Chrome stays live during a navigation. */
-::view-transition-group(route-content),
-::view-transition-old(route-content),
-::view-transition-new(route-content) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-:root[data-route-reveal]:not([data-theme-reveal])::view-transition {
-  clip-path: var(--route-reveal-inset);
-}
-:root[data-route-reveal="circle"]::view-transition-new(route-content) {
-  animation: route-circle 220ms ease-out both;
-}
-:root[data-route-reveal="fade"]::view-transition-new(route-content) {
-  animation: snapshot-fade 150ms ease-out both;
-}
-:root[data-route-reveal-waiting]::view-transition-new(route-content) {
-  animation-play-state: paused;
-}
-
-@keyframes route-circle {
-  from { clip-path: var(--route-reveal-closed); }
-  to { clip-path: var(--route-reveal-open); }
-}
-
 .meridian .route-fade { background: var(--bg); }
 ::view-transition { pointer-events: none; }
 

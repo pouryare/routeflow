@@ -21,7 +21,7 @@ export default function FxSync() {
           company: isCompanyFx(data.effects) ? data.effects : "auto",
           person: p === "on" || p === "off" ? p : null,
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-          weak: isWeakPhone(nav.deviceMemory, nav.hardwareConcurrency),
+          weak: matchMedia("(pointer: coarse)").matches && isWeakPhone(nav.deviceMemory, nav.hardwareConcurrency),
         });
         document.documentElement.dataset.fx = on ? "on" : "off";
       })
