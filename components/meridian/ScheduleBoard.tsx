@@ -15,6 +15,8 @@ import { tripPurpose } from "@/lib/tripPurpose";
 import { Icon } from "@/components/meridian/Icon";
 import type { IconName } from "@/components/meridian/icon-map";
 import { AIR_BAND_LABEL_FA, type AirBand } from "@/lib/weather/openMeteoAir";
+import { FieldInput } from "@/components/FieldInput";
+import { matchesQuery } from "@/lib/persian";
 
 export interface ScheduleRun {
   id: number;
@@ -81,7 +83,8 @@ export default function ScheduleBoard({
 }) {
   const router = useRouter();
   const [agendaOpen, setAgendaOpen] = useState(false);
-  const [agendaMode, setAgendaMode] = useState<"day" | "week">("day");
+  const [agendaMode, setAgendaMode] = useState<"day" | "week" | "search">("day");
+  const [eventQuery, setEventQuery] = useState("");
   const [editing, setEditing] = useState<ScheduleVisit | null>(null);
   const [createFlow, setCreateFlow] = useState({ key: 0, open: false });
   const [sel, setSel] = useState(Math.max(1, Math.min(days, initialDay ?? today)));
@@ -129,6 +132,10 @@ export default function ScheduleBoard({
         aria-pressed={agendaMode === "week"} onPress={() => setAgendaMode("week")}>
         <Icon name="list" size="sm" /> نمای هفته
       </Button>
+      <Button variant={agendaMode === "search" ? "primary" : "secondary"} className="touch"
+        aria-pressed={agendaMode === "search"} onPress={() => setAgendaMode("search")}>
+        <Icon name="search" size="sm" /> جستجوی برنامه
+      </Button>
       {canEdit && customers.length > 0 && (
         <Button variant="secondary" className="touch" onPress={() => {
           setAgendaOpen(false);
@@ -140,7 +147,9 @@ export default function ScheduleBoard({
     </div>
   );
 
-  const agenda = agendaMode === "week" ? (
+  const agenda = agendaMode === "search" ? (
+    <ScheduleEventSearch query={eventQuery} onQuery={setEventQuery} visits={visits} runs={runs} onChooseDay={showDay} />
+  ) : agendaMode === "week" ? (
     <ul className="m-0 grid list-none gap-2 p-0">
       {weekDates.map((date) => {
         const visitCount = visits.filter((visit) => visit.planned_date === date).length;
@@ -360,5 +369,50 @@ export default function ScheduleBoard({
           onAdded={saved} />
       )}
     </div>
+  );
+}
+
+function ScheduleEventSearch({ query, onQuery, visits, runs, onChooseDay }: {
+  query: string;
+  onQuery: (value: string) => void;
+  visits: ScheduleVisit[];
+  runs: ScheduleRun[];
+  onChooseDay: (iso: string) => void;
+}) {
+  const rows = [
+    ...visits.map((visit) => ({
+      key: `visit:${visit.id}`, date: visit.planned_date, label: visit.who, icon: "map-pin" as const,
+      detail: [tripPurpose(visit.purpose)?.label ?? "بازدید", visit.where_].filter(Boolean).join(" · "),
+    })),
+    ...runs.map((run) => ({
+      key: `run:${run.id}`, date: run.run_date, label: `مسیر ${run.driver}`, icon: "truck" as const,
+      detail: `${faNum(run.stops)} توقف`,
+    })),
+  ].filter((row) => query.trim() && matchesQuery(`${row.label} ${row.detail}`, query))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
+
+  return (
+    <section aria-label="جستجوی برنامهٔ ماه" className="grid min-w-0 gap-2">
+      <FieldInput value={query} onChange={(event) => onQuery(event.target.value)}
+        aria-label="نام مشتری، محل بازدید یا راننده" placeholder="نام مشتری، محل بازدید یا راننده" maxLength={80} />
+      {query.trim() && (
+        <p role="status" className="text-sm text-text-muted">{rows.length ? `${faNum(rows.length)} رویداد` : "رویدادی پیدا نشد."}</p>
+      )}
+      {rows.length > 0 && (
+        <ul className="m-0 grid list-none gap-2 p-0">
+          {rows.map((row) => (
+            <li key={row.key}>
+              <Button variant="secondary" className="touch h-auto w-full justify-start gap-2 whitespace-normal text-start"
+                onPress={() => onChooseDay(row.date)}>
+                <Icon name={row.icon} size="sm" />
+                <span className="min-w-0 break-words"><strong className="block">{row.label}</strong>
+                  <small className="block">{faJalaliDate(row.date)} · {row.detail}</small>
+                </span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
