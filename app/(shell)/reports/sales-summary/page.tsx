@@ -79,7 +79,7 @@ export default async function SalesHomePage() {
     <PageHeader route="/reports/sales-summary" />
     {MANAGE_ROLES.includes(session.role) && <SalePings />}
     <>
-      <div className="statrow">
+      <div className="statrow" data-preline-demo>
         <GradientStat
           tone="peach"
           label="فروش امروز"

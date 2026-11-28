@@ -24,6 +24,8 @@ Read [CLAUDE.md](CLAUDE.md) for Routeflow's live project rules. Its opening `@AG
 
 Use the selected Preline blocks and demo background and accent colors on migrated routes. Use native elements first, and consult the [WAI-ARIA 1.3 Working Draft](https://www.w3.org/TR/wai-aria-1.3/) and [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/) for semantics and keyboard behavior. Verify focus and announcements in the running app.
 
+Use the [migration source index](docs/preline-migration.md) to find the demo, its Routeflow consumer and the component that owns overlay focus. Keep the pilot palette scoped with `data-preline-demo`.
+
 ## Project history
 
 Start with `docs/decisions.md` for product decisions and `docs/roadmap.md` for current status. For older context, consult `docs/roadmap-archive.md` and the relevant topic in `docs/archive/handoffs/`, then verify it against the current code. ZooCode's archived pocket-content plan is `docs/archive/zoocode-plan-2026-10-05-pocket-content.md`. Its implementation notes are historical and its tool restrictions and dependency pins are superseded.

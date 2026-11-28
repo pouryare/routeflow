@@ -493,7 +493,7 @@ export default function AdminUsersPage() {
 
   return (
     <>
-    <div className="flex flex-col gap-[var(--space-4)]" data-preline-users>
+    <div className="flex flex-col gap-[var(--space-4)]" data-preline-demo>
 
       {error && (
         <p role="alert" className="rounded-md border border-crit/40 bg-crit/10 px-3 py-2 text-sm text-crit">

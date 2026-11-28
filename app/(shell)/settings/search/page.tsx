@@ -76,7 +76,7 @@ export default async function SearchPage({ searchParams }: {
   return (
     <>
       <PageHeader route={ROUTE} />
-      <div className="search-page">
+      <div className="search-page" data-preline-demo>
         <form method="get" action={ROUTE} role="search" className="search-page__form">
           <FieldInput key={q} name="q" aria-label="عبارت جستجو" defaultValue={q} maxLength={MAX_SEARCH_QUERY} />
           <input type="hidden" name="kind" value={kind} />

@@ -6036,21 +6036,21 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   .meridian .preline-header__menu { display: inline-flex; }
 }
 
-.meridian .app:has([data-preline-users]) { min-height: 100dvh; }
+.meridian .app:has([data-preline-demo]) { min-height: 100dvh; background: var(--background); }
 :root[data-contrast="high"] .meridian .preline-header {
   --preline-navbar: var(--surface);
   --preline-line: var(--border);
   --preline-primary: var(--accent-text);
 }
-:root:not([data-contrast="high"]) .meridian .app:has([data-preline-users]) {
+:root:not([data-contrast="high"]) .meridian:has([data-preline-demo]) {
   --background: #fff;
   --accent: var(--color-blue-700);
   --accent-text: var(--color-blue-700);
   --accent-foreground: #fff;
+  --accent-ink: var(--accent-foreground);
   --focus: var(--accent);
-  background: var(--background);
 }
-:root[data-skin="dark"]:not([data-contrast="high"]) .meridian .app:has([data-preline-users]) {
+:root[data-skin="dark"]:not([data-contrast="high"]) .meridian:has([data-preline-demo]) {
   --background: var(--color-neutral-800);
   --accent: var(--color-blue-500);
   --accent-text: var(--color-blue-400);

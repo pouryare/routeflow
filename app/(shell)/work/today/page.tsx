@@ -75,7 +75,7 @@ export default async function SalesTodayPage() {
   return (
     <>
     <PageHeader route="/work/today" />
-    <div style={{ marginTop: 14 }}>
+    <div style={{ marginTop: 14 }} data-preline-demo>
       <div
         className="bhead"
         style={{
