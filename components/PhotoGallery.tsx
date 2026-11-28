@@ -127,20 +127,7 @@ export default function PhotoGallery({
         <h3 className="sechead__title sechead__title--minor">
           گالری تصاویر{photos && photos.length > 0 ? ` (${faNum(photos.length)})` : ""}
         </h3>
-        <label className="cursor-pointer rounded-[var(--radius-sm)] border border-border px-2 py-1 text-[length:var(--text-xs)] text-text-muted transition-colors duration-[var(--dur-base)] ease-[var(--ease-out)] hover:border-accent hover:text-accent">
-          {uploading ? "در حال بارگذاری…" : "+ عکس"}
-          <input
-            ref={inputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) choose(f);
-            }}
-          />
-        </label>
+        <PhotoUploadInput inputRef={inputRef} uploading={uploading} choose={choose} />
       </div>
 
       {sending ? (
@@ -180,5 +167,28 @@ export default function PhotoGallery({
         />
       )}
     </div>
+  );
+}
+
+function PhotoUploadInput({ inputRef, uploading, choose }: {
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  uploading: boolean;
+  choose: (file: File) => void;
+}) {
+  return (
+    <label className="cursor-pointer rounded-[var(--radius-sm)] border border-border px-2 py-1 text-[length:var(--text-xs)] text-text-muted transition-colors duration-[var(--dur-base)] ease-[var(--ease-out)] hover:border-accent hover:text-accent">
+      {uploading ? "در حال بارگذاری…" : "+ عکس"}
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) choose(f);
+        }}
+      />
+    </label>
   );
 }

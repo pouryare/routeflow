@@ -113,19 +113,7 @@ export default function CustomerLayer({
 
   return (
     <>
-      {fan && (
-        <Popup longitude={fan.lng} latitude={fan.lat} offset={18} closeOnClick onClose={() => setFan(null)} maxWidth="260px">
-          <div dir="rtl" className="flex flex-col gap-1" aria-label={`کارهای سریع ${fan.business_name}`}>
-            <strong className="px-2 text-[length:var(--text-sm)] text-text">{fan.business_name}</strong>
-            {pinActions(fan, { canOrder, navAppId }).map((a) => (
-              <a key={a.id} href={a.href} className="touch flex min-h-[44px] items-center gap-2 rounded-[var(--radius-md)] px-2 text-[length:var(--text-sm)] text-text no-underline" onClick={() => setFan(null)}>
-                <Icon name={a.icon} size="sm" />
-                {a.label}
-              </a>
-            ))}
-          </div>
-        </Popup>
-      )}
+      {fan && <CustomerActions fan={fan} canOrder={canOrder} navAppId={navAppId} close={() => setFan(null)} />}
       <Source id="customers" type="geojson" data={data} cluster clusterRadius={50} clusterMaxZoom={17}>
         <Layer
           id={CLUSTER_LAYER}
@@ -171,5 +159,26 @@ export default function CustomerLayer({
         </Popup>
       )}
     </>
+  );
+}
+
+function CustomerActions({ fan, canOrder, navAppId, close }: {
+  fan: MapCustomer & { lat: number; lng: number };
+  canOrder: boolean;
+  navAppId: NavAppId;
+  close: () => void;
+}) {
+  return (
+    <Popup longitude={fan.lng} latitude={fan.lat} offset={18} closeOnClick onClose={close} maxWidth="260px">
+      <div dir="rtl" className="flex flex-col gap-1" aria-label={`کارهای سریع ${fan.business_name}`}>
+        <strong className="px-2 text-[length:var(--text-sm)] text-text">{fan.business_name}</strong>
+        {pinActions(fan, { canOrder, navAppId }).map((a) => (
+          <a key={a.id} href={a.href} className="touch flex min-h-[44px] items-center gap-2 rounded-[var(--radius-md)] px-2 text-[length:var(--text-sm)] text-text no-underline" onClick={close}>
+            <Icon name={a.icon} size="sm" />
+            {a.label}
+          </a>
+        ))}
+      </div>
+    </Popup>
   );
 }
