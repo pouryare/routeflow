@@ -8,8 +8,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/meridian/Icon";
 import { PasswordInput, TextInput } from "@/components/TextInput";
 import OtpInput from "@/components/mobile/OtpInput";
-import LeanTitle from "@/components/meridian/LeanTitle";
-import WordReveal from "@/components/meridian/WordReveal";
 import BusyIcon from "@/components/meridian/BusyIcon";
 import { useDoneFlash } from "@/lib/useDoneFlash";
 import { useShakeOn } from "@/lib/useShake";
@@ -20,7 +18,7 @@ function SubmitButton({ loading, done, disabled, label }: { loading: boolean; do
     <button
       type="submit"
       disabled={disabled}
-      className="inline-flex items-center justify-center gap-[var(--space-2)] w-full cursor-pointer rounded-[var(--radius-md)] border border-[var(--accent)] bg-[var(--accent)] py-[var(--space-2)] font-medium text-[var(--accent-foreground)] transition-[filter,transform,opacity] duration-[var(--dur-base)] ease-[var(--ease-out)] hover:enabled:scale-[1.03] hover:enabled:brightness-110 active:enabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+      className="inline-flex min-h-11 items-center justify-center gap-[var(--space-2)] w-full cursor-pointer rounded-[var(--radius-md)] border border-[var(--accent)] bg-[var(--accent)] py-[var(--space-2)] font-medium text-[var(--accent-foreground)] transition-[filter,transform,opacity] duration-[var(--dur-base)] ease-[var(--ease-out)] hover:enabled:scale-[1.03] hover:enabled:brightness-110 active:enabled:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
     >
       <BusyIcon busy={loading && !done} done={done} name="login" />
       {done ? "وارد شدید" : loading ? "در حال ورود…" : label}
@@ -40,42 +38,22 @@ function CredentialFields({ username, setUsername, password, setPassword, failed
   const ref = useShakeOn<HTMLDivElement>(failed);
   return (
     <div ref={ref}>
-      <TextInput label="نام کاربری" autoFocus autoComplete="username" value={username} onChange={setUsername} />
+      <TextInput label="نام کاربری" autoComplete="username" value={username} onChange={setUsername} />
       <PasswordInput label="رمز عبور" autoComplete="current-password" value={password} onChange={setPassword} className="mb-[var(--space-4)]" />
     </div>
-  );
-}
-
-/** The name and logo of the company whose address this is (from /api/login/brand); RouteFlow's own on the main address. */
-function LoginBrand() {
-  const [brand, setBrand] = useState<{ kind: string; name?: string; logo?: string | null } | null>(null);
-  useEffect(() => {
-    fetch("/api/login/brand").then((r) => r.json()).then((d) => d?.ok && setBrand(d)).catch(() => null);
-  }, []);
-  return (
-    <>
-      <div className="mb-[var(--space-4)] flex items-center justify-center gap-[var(--space-2)]">
-        {brand?.kind === "company" && brand.logo ? (
-          <span role="img" aria-label={brand.name ?? ""} className="block h-12 w-40 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${brand.logo})` }} />
-        ) : (
-          <Icon name="map" size="lg" className="text-[var(--accent)]" />
-        )}
-        <div className="font-mono text-xs tracking-[0.12em] text-[var(--accent)] uppercase">
-          {brand?.kind === "company" ? brand.name : "RouteFlow"}
-        </div>
-      </div>
-      {brand?.kind === "unknown" && (
-        <p role="alert" className="mb-[var(--space-4)] text-center text-[length:var(--text-sm)] text-[var(--danger)]">
-          این نشانی در سامانه ثبت نشده است.
-        </p>
-      )}
-    </>
   );
 }
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
+  const [brand, setBrand] = useState<{ kind: string; name?: string; logo?: string | null } | null>(null);
+  useEffect(() => {
+    fetch("/api/login/brand").then((r) => r.json()).then((data) => {
+      if (data?.ok) setBrand(data);
+    }).catch(() => {});
+  }, []);
+
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +64,11 @@ function LoginForm() {
   const [code, setCode] = useState("");
   const [useRecovery, setUseRecovery] = useState(false);
   const [done, flash] = useDoneFlash();
+  const submitArea = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) submitArea.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
+
   const nextPathRef = useRef<string | null>(null);
   const clearedRef = useRef(false);
   // proxy.ts only sets ?next= when it turned someone away from a page they asked for, so
@@ -151,16 +134,28 @@ function LoginForm() {
   }
 
   return (
-    <div className="meridian min-h-screen flex items-center justify-center p-[var(--space-4)]">
+    <div className="meridian min-h-dvh flex items-center justify-center p-[var(--space-4)]">
       <main className="w-full max-w-sm">
         <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-[var(--space-6)]">
-          <LoginBrand />
-          <h1 className="mb-[var(--space-1)] text-center text-[length:var(--text-xl)] font-bold text-[var(--foreground)]">
-            <LeanTitle><WordReveal text="نقشه پوشش مشتریان" /></LeanTitle>
+          {!challenge && (
+            <div aria-hidden="true" className="mb-[var(--space-4)] flex justify-center">
+              {brand?.kind === "company" && brand.logo ? (
+                <span className="block h-12 w-40 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${brand.logo})` }} />
+              ) : (
+                <Icon name="map" size="lg" className="text-[var(--accent)]" />
+              )}
+            </div>
+          )}
+          <h1 className="mb-[var(--space-5)] break-words text-center text-[length:var(--text-xl)] font-bold text-[var(--foreground)]">
+            {challenge ? "تأیید ورود" : brand?.kind === "company" && brand.name
+              ? <>ورود به سامانهٔ <bdi>{brand.name}</bdi></>
+              : brand?.kind === "main" ? <>ورود به <bdi>RouteFlow</bdi></> : "ورود به حساب کاربری"}
           </h1>
-          <p className="mb-[var(--space-5)] text-center text-[length:var(--text-sm)] text-[var(--muted)]">
-            با نام کاربری و رمز عبور خودتان وارد شوید.
-          </p>
+          {brand?.kind === "unknown" && (
+            <p role="alert" className="mb-[var(--space-4)] text-center text-[length:var(--text-sm)] text-[var(--danger)]">
+              این نشانی در سامانه ثبت نشده است.
+            </p>
+          )}
 
           {bounced && (
             <p
@@ -190,7 +185,7 @@ function LoginForm() {
                 </div>
               )
             ) : (
-            <CredentialFields username={username} setUsername={setUsername} password={password} setPassword={setPassword} failed={error !== null} />
+              <CredentialFields username={username} setUsername={setUsername} password={password} setPassword={setPassword} failed={error !== null} />
             )}
             {challenge && (
               <button
@@ -202,13 +197,15 @@ function LoginForm() {
                 {useRecovery ? "برگشت به کد برنامه" : "کد بازیابی دارم"}
               </button>
             )}
-            {error && <p className="mb-[var(--space-4)] text-[length:var(--text-sm)] text-[var(--danger)]">{error}</p>}
-            <SubmitButton
-              loading={loading}
-              done={done}
-              disabled={loading || (challenge ? code.trim().length < (useRecovery ? 8 : 6) : !username.trim() || !password)}
-              label={challenge ? "تأیید و ورود" : "ورود به برنامه"}
-            />
+            <div ref={submitArea} className="scroll-mb-4">
+              {error && <p role="alert" className="mb-[var(--space-4)] text-[length:var(--text-sm)] text-[var(--danger)]">{error}</p>}
+              <SubmitButton
+                loading={loading}
+                done={done}
+                disabled={loading || (challenge ? code.trim().length < (useRecovery ? 8 : 6) : !username.trim() || !password)}
+                label={challenge ? "تأیید و ورود" : "ورود"}
+              />
+            </div>
           </form>
         </div>
       </main>
