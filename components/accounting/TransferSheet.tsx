@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Button, Card } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
@@ -11,7 +12,8 @@ import { Icon } from "@/components/meridian/Icon";
 import { GoButton } from "@/components/tapflow/Answer";
 import { idemKeeper } from "@/lib/idemKey";
 import { friendlyError } from "@/lib/userMessage";
-import { tehranTodayIso } from "@/lib/jalali";
+import { faJalaliDate, tehranTodayIso } from "@/lib/jalali";
+import { faToman } from "@/lib/format";
 import { toToman } from "@/lib/money";
 import { TRANSFER_ACCOUNTS } from "@/lib/transferAccounts";
 
@@ -27,23 +29,40 @@ export default function TransferSheet() {
   const [date, setDate] = useState(tehranTodayIso);
   const [tracking, setTracking] = useState("");
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const [step, setStep] = useState<"edit" | "review" | "done">("edit");
   const [error, setError] = useState<string | null>(null);
   const opts = TRANSFER_ACCOUNTS.map((a) => ({ id: a.code, label: a.label }));
   const amountN = toToman(amount);
   const feeN = fee === "" ? 0 : toToman(fee);
 
+  const valid = amountN !== null && amountN > 0 && feeN !== null && feeN >= 0 && from !== to;
+  const fromLabel = opts.find(({ id }) => id === from)?.label ?? from;
+  const toLabel = opts.find(({ id }) => id === to)?.label ?? to;
+  function close() {
+    if (inFlight.current) return;
+    if (step === "done") {
+      setAmount("");
+      setFee("");
+      setTracking("");
+    }
+    setStep("edit");
+    setError(null);
+    setOpen(false);
+  }
+
   async function save() {
+    if (inFlight.current || !valid || step !== "review") return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     const res = await fetch("/api/accounting/transfers", { method: "POST", headers: { "Content-Type": "application/json", ...idem.headers() }, body: JSON.stringify({ from, to, amount_toman: amountN, fee_toman: feeN, date, tracking }) }).catch(() => null);
     const j = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
+    inFlight.current = false;
     setBusy(false);
     if (res?.ok) {
       idem.renew();
-      setOpen(false);
-      setAmount("");
-      setFee("");
-      setTracking("");
+      setStep("done");
       router.refresh();
     } else setError(friendlyError(j?.error, "انتقال ثبت نشد؛ دوباره تلاش کنید"));
   }
@@ -54,7 +73,8 @@ export default function TransferSheet() {
         <Icon name="repeat" size="md" />
         انتقال وجه
       </button>
-      <BottomSheet open={open} title="انتقال وجه" subtitle="بین صندوق، بانک و تنخواه" onClose={() => setOpen(false)} closeLabel="بستن فرم انتقال وجه">
+      <BottomSheet open={open} title="انتقال وجه" subtitle="بین صندوق، بانک و تنخواه" onClose={close} closeLabel="بستن فرم انتقال وجه">
+        {step === "edit" ? (
         <div className="flex flex-col gap-[var(--space-3)]" dir="rtl">
           <ChipGroup wrap group={{ id: "from", label: "از", mode: "single", neutral: "__none", value: from, onChange: (v) => { if (v !== "__none") setFrom(v as string); }, options: opts }} />
           <ChipGroup wrap group={{ id: "to", label: "به", mode: "single", neutral: "__none", value: to, onChange: (v) => { if (v !== "__none") setTo(v as string); }, options: opts }} />
@@ -62,9 +82,41 @@ export default function TransferSheet() {
           <JalaliDatePicker id="transfer-date" label="تاریخ" value={date} onChange={setDate} />
           <FieldInput value={tracking} onChange={(e) => setTracking(e.target.value)} aria-label="شمارهٔ پیگیری بانک" placeholder="شمارهٔ پیگیری بانک (اختیاری)" className="min-h-[44px] w-full" />
           <KeypadField label="کارمزد (اختیاری)" value={fee} onChange={setFee} unit="تومان" />
-          {error ? <p className="m-0 text-[length:var(--text-sm)]" style={{ color: "var(--danger)" }}>{error}</p> : null}
-          <GoButton icon="repeat" isDisabled={busy || amountN === null || amountN <= 0 || feeN === null || from === to} onPress={() => void save()}>ثبت انتقال</GoButton>
+          <GoButton icon="eye" isDisabled={!valid} onPress={() => setStep("review")}>بازبینی انتقال</GoButton>
         </div>
+        ) : (
+          <Card className="gap-4" aria-busy={busy}>
+            <h2 className="text-base font-semibold">{step === "done" ? "انتقال ثبت شد" : "بازبینی انتقال وجه"}</h2>
+            {step === "done" && <p className="sr-only" role="status">انتقال وجه با موفقیت ثبت شد.</p>}
+            <dl className="grid gap-2 text-sm">
+              {[
+                ["حساب مبدأ", fromLabel], ["حساب مقصد", toLabel],
+                ["مبلغ انتقال", amountN === null ? "—" : faToman(amountN)],
+                ["کارمزد", feeN === null ? "—" : faToman(feeN)], ["تاریخ", faJalaliDate(date)],
+                ...(tracking.trim() ? [["شمارهٔ پیگیری بانک", tracking.trim()]] : []),
+              ].map(([label, value]) => (
+                <div className="flex flex-wrap justify-between gap-2" key={label}>
+                  <dt className="text-text-muted">{label}</dt><dd className="m-0">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {error && <p className="text-sm text-crit" role="alert">{error}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              {step === "done" ? (
+                <GoButton icon="check" onPress={close}>پایان انتقال</GoButton>
+              ) : (
+                <>
+                  <GoButton icon="repeat" isDisabled={busy} onPress={() => void save()}>
+                    {busy ? "در حال ثبت انتقال…" : "ثبت انتقال"}
+                  </GoButton>
+                  <Button variant="secondary" className="touch" isDisabled={busy} onPress={() => { setError(null); setStep("edit"); }}>
+                    <Icon name="edit" size="sm" /> ویرایش انتقال
+                  </Button>
+                </>
+              )}
+            </div>
+          </Card>
+        )}
       </BottomSheet>
     </>
   );

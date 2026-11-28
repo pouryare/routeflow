@@ -82,6 +82,11 @@ export async function receiptPdf(
     { head: `<< /Length ${content.length} >>`, body: latin1(content) },
   ];
 
+  return writePdf(objects);
+}
+
+/** Serialize page, resource, and stream objects with byte-accurate cross references. */
+export function writePdf(objects: (string | { head: string; body: Uint8Array })[]): Uint8Array {
   const parts: Uint8Array[] = [];
   const offsets: number[] = [];
   let cursor = 0;

@@ -11,6 +11,7 @@ import { faJalaliDate } from "@/lib/jalali";
 import { faNum, faToman } from "@/lib/format";
 import CardTable from "@/components/CardTable";
 import { Icon } from "@/components/meridian/Icon";
+import OfficialInvoiceActions from "@/components/sales/OfficialInvoiceActions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "فاکتور رسمی" };
@@ -27,12 +28,13 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const cell = "border-b border-[var(--border)] py-[var(--space-2)]";
   return (
     <div className="flex flex-col gap-[var(--space-4)]" dir="rtl">
-      <div className="flex flex-wrap items-baseline justify-between gap-[var(--space-2)]">
-        <h2 className="sechead__title tabular-nums">فاکتور رسمی {invoiceNumberText(inv.invoice_year, inv.invoice_no)}</h2>
+      <div className="card flex flex-wrap items-baseline justify-between gap-[var(--space-2)] p-[var(--space-4)]">
+        <h1 className="sechead__title tabular-nums">فاکتور رسمی {invoiceNumberText(inv.invoice_year, inv.invoice_no)}</h1>
         <Link href={`/sales/orders/${id}`} className="inline-flex min-h-11 items-center gap-2 text-[length:var(--text-sm)] text-[var(--muted)] no-underline">
           <Icon name="arrow-right" size="sm" />
           سفارش {inv.order_no}
         </Link>
+        <div className="basis-full"><OfficialInvoiceActions key={id} invoice={inv} /></div>
       </div>
       <section className="card grid gap-[var(--space-3)] p-[var(--space-4)] text-[length:var(--text-sm)]" aria-label="طرف‌های فاکتور">
         <p className="m-0"><b>فروشنده:</b> {inv.seller.name} · کد اقتصادی <span dir="ltr">{inv.seller.taxId ?? "—"}</span></p>
