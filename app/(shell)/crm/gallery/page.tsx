@@ -1,5 +1,7 @@
 "use client";
 
+import { photoOrigin, type PhotoOrigin } from "@/lib/pressReveal";
+
 import { useUndoableAction } from "@/components/tapflow/useUndoableAction";
 import { useRunAfterMount } from "@/lib/useRunAfterMount";
 import { Icon } from "@/components/meridian/Icon";
@@ -28,6 +30,7 @@ interface PhotoItem {
 
 export default function GalleryPage() {
   const [photos, setPhotos] = useState<PhotoItem[] | null>(null);
+  const [origin, setOrigin] = useState<PhotoOrigin>(null);
   const [lightbox, setLightbox] = useState<PhotoItem | null>(null);
   // The viewer's code loads with the first photo opened and then stays, so it can animate out.
   const [viewerUsed, setViewerUsed] = useState(false);
@@ -107,7 +110,10 @@ export default function GalleryPage() {
             {photos.map((p) => (
               <button
                 key={p.id}
-                onClick={() => setLightbox(p)}
+                onClick={(event) => {
+                  setOrigin(photoOrigin(event));
+                  setLightbox(p);
+                }}
                 className="group flex flex-col overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface-raised text-right transition-[border-color] duration-[var(--dur-base)] ease-[var(--ease-out)] hover:border-accent"
               >
                 <div className="relative aspect-square w-full overflow-hidden">
@@ -135,6 +141,7 @@ export default function GalleryPage() {
 
       {viewerUsed && (
         <PhotoLightbox
+          origin={origin}
           photos={photos ?? []}
           index={lightbox && photos ? photos.indexOf(lightbox) : -1}
           onClose={() => setLightbox(null)}

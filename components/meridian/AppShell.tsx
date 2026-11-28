@@ -23,9 +23,7 @@ import WidgetBoundary from "@/components/WidgetBoundary";
  * which means cookies(), which this file must never await. It renders null for the vendor,
  * who has no offline client, so the browser never asks a question the routes would refuse.
  *
- *  RevealRoute and RouteFade are unchanged: RouteFade fades the whole view in on
- *  navigation (a key={pathname} remount plus a CSS keyframe) and RevealRoute layers the
- *  per-card stagger on top. Both are pure CSS and deliberately stay that way.
+ *  RouteFade owns page-to-page motion. RevealRoute handles the initial entrance.
  */
 export default function AppShell({ children }: { children: ReactNode }) {
   return (

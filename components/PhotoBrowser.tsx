@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import PhotoThumbs from "@/components/PhotoAccordion";
 import PhotoCompare from "@/components/PhotoCompare";
@@ -12,14 +12,14 @@ export default function PhotoBrowser({
   onView,
 }: {
   photos: { id: number; caption: string | null }[];
-  onView: (id: number) => void;
+  onView: (id: number, event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   /* `picked` while choosing (null = not choosing); `pair` once two are chosen. */
   const [picked, setPicked] = useState<number[] | null>(null);
   const [pair, setPair] = useState<[number, number] | null>(null);
 
-  function tap(id: number) {
-    if (!picked) return onView(id);
+  function tap(id: number, event: MouseEvent<HTMLButtonElement>) {
+    if (!picked) return onView(id, event);
     const next = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
     if (next.length === 2) {
       setPair([next[0], next[1]]);

@@ -24,7 +24,7 @@ export default function SkinToggle() {
       type="button"
       aria-label="تغییر پوستهٔ روشن و تاریک"
       aria-pressed={theme === "dark"}
-      onClick={(e) => switchTheme(theme === "dark" ? "light" : "dark", e.currentTarget)}
+      onClick={(e) => switchTheme(theme === "dark" ? "light" : "dark", e)}
     >
       <svg className="sun" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="4.2" />

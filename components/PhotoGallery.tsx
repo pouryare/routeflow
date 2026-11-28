@@ -1,5 +1,7 @@
 "use client";
 
+import { photoOrigin, type PhotoOrigin } from "@/lib/pressReveal";
+
 import { useUndoableAction } from "@/components/tapflow/useUndoableAction";
 import { useRunAfterMount } from "@/lib/useRunAfterMount";
 import { friendlyError } from "@/lib/userMessage";
@@ -36,6 +38,7 @@ export default function PhotoGallery({
 }) {
   const [photos, setPhotos] = useState<PhotoItem[] | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [origin, setOrigin] = useState<PhotoOrigin>(null);
   const [lightbox, setLightbox] = useState<PhotoItem | null>(null);
   // The viewer's code loads with the first photo opened and then stays, so it can animate out.
   const [viewerUsed, setViewerUsed] = useState(false);
@@ -154,13 +157,17 @@ export default function PhotoGallery({
       ) : photos.length === 0 ? (
         <EmptyState icon="image" title="هنوز عکسی ثبت نشده" className="py-4" />
       ) : (
-        <PhotoBrowser photos={photos} onView={(id) => setLightbox(photos.find((p) => p.id === id) ?? null)} />
+        <PhotoBrowser photos={photos} onView={(id, event) => {
+          setOrigin(photoOrigin(event));
+          setLightbox(photos.find((p) => p.id === id) ?? null);
+        }} />
       )}
 
       <PhotoCropSheet file={framing} onCancel={() => setFraming(null)} onDone={(f) => { setFraming(null); void handleFile(f); }} />
 
       {viewerUsed && (
         <PhotoLightbox
+          origin={origin}
           photos={photos ?? []}
           index={lightbox && photos ? photos.indexOf(lightbox) : -1}
           onClose={() => setLightbox(null)}

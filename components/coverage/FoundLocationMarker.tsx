@@ -1,5 +1,6 @@
 "use client";
 
+import { pulsePin } from "@/components/map/pulsePin";
 import { useState } from "react";
 import { Marker, Popup } from "@vis.gl/react-maplibre";
 import { coordText } from "@/lib/clipboard";
@@ -16,7 +17,11 @@ export default function FoundLocationMarker({ foundLocation, onClear }: {
   return (
     <>
       <Marker longitude={foundLocation.lng} latitude={foundLocation.lat} anchor="bottom" style={{ zIndex: 2 }}
-        onClick={(e) => { e.originalEvent.stopPropagation(); setOpen(true); }}>
+        onClick={(e) => {
+            e.originalEvent.stopPropagation();
+            pulsePin(e.originalEvent);
+            setOpen(true);
+          }}>
         <div className="found-location-marker" role="button" aria-label={foundLocation.label} title={foundLocation.label}
           dangerouslySetInnerHTML={{ __html: MAP_PIN_SVG }} />
       </Marker>

@@ -1,5 +1,6 @@
 "use client";
 
+import { pulsePin } from "@/components/map/pulsePin";
 import type { ReactNode } from "react";
 import { Marker } from "@vis.gl/react-maplibre";
 import type { FacilityKind } from "@/lib/facilityTypes";
@@ -32,7 +33,11 @@ export default function FacilityMarker({
       latitude={lat}
       offset={[size[0] / 2 - anchor[0], size[1] / 2 - anchor[1]]}
       style={{ zIndex: 1 }}
-      onClick={onClick ? (e) => { e.originalEvent.stopPropagation(); onClick(); } : undefined}
+      onClick={onClick ? (e) => {
+        e.originalEvent.stopPropagation();
+        pulsePin(e.originalEvent);
+        onClick();
+      } : undefined}
     >
       <div title={name} role={onClick ? "button" : "img"} aria-label={name}
         dangerouslySetInnerHTML={{ __html: facilityMarkerHtml(iconKey, kind) }} />

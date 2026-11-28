@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 /** What counts as "a card" differs per screen, so they are NAMED rather than guessed at
  *  with one selector.
@@ -75,7 +75,14 @@ export function selectorsFor(pathname: string): string[] {
 export default function RevealRoute() {
   const pathname = usePathname();
 
+  const initialPath = useRef<string | null>(pathname);
+
   useEffect(() => {
+    if (initialPath.current !== pathname) {
+      initialPath.current = null;
+      return;
+    }
+    if (document.documentElement.dataset.fx === "off") return;
     const selectors = selectorsFor(pathname);
     if (!selectors.length) return;
     if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;

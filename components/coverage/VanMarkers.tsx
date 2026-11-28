@@ -1,5 +1,6 @@
 "use client";
 
+import { pulsePin } from "@/components/map/pulsePin";
 import { useCallback, useEffect, useState } from "react";
 import { Marker, Popup } from "@vis.gl/react-maplibre";
 import { useRunAfterMount } from "@/lib/useRunAfterMount";
@@ -48,7 +49,11 @@ export default function VanMarkers() {
       {dots.map((d) => {
         const stale = isStale(now - Date.parse(d.at));
         return (
-          <Marker key={d.id} longitude={d.lng} latitude={d.lat} style={{ zIndex: 3 }} onClick={(e) => { e.originalEvent.stopPropagation(); setOpenId(d.id); }}>
+          <Marker key={d.id} longitude={d.lng} latitude={d.lat} style={{ zIndex: 3 }} onClick={(e) => {
+            e.originalEvent.stopPropagation();
+            pulsePin(e.originalEvent);
+            setOpenId(d.id);
+          }}>
             <button type="button" aria-label={`${d.name}، ${ageLabel(now - Date.parse(d.at))}`} className="flex h-11 w-11 items-center justify-center bg-transparent p-0">
               <span
                 className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-white shadow"

@@ -1,5 +1,6 @@
 "use client";
 
+import { pulsePin } from "@/components/map/pulsePin";
 import { useState } from "react";
 import { Marker, Popup } from "@vis.gl/react-maplibre";
 import { useNavApp } from "@/components/NavAppSetting";
@@ -17,7 +18,11 @@ export default function LeadMarkers({ initialLeads, navAppId }: {
     <>
       {initialLeads.map((l) => (
         <Marker key={l.id} longitude={l.lng} latitude={l.lat} style={{ zIndex: 1 }}
-          onClick={(e) => { e.originalEvent.stopPropagation(); setOpenId(l.id); }}>
+          onClick={(e) => {
+            e.originalEvent.stopPropagation();
+            pulsePin(e.originalEvent);
+            setOpenId(l.id);
+          }}>
           <div className="prospect-marker" role="button" aria-label={l.name} title={l.name} />
         </Marker>
       ))}

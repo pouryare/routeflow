@@ -1655,23 +1655,26 @@ body {
    mismatch on every sales screen). Opacity and transform only, capped, and the lift is
    dropped for a plain fade where cards are many -- see RevealRoute for the numbers.     */
 
-/* Route transition: the whole sales view fades + rises on every path change, driven by a
-   key={pathname} remount of the .route-fade wrapper (components/meridian/RouteFade.tsx) so
-   it is a pure CSS keyframe -- deterministic, replays every navigation, no rAF.
-   `backwards` holds the from-state on the first frame, masking the flash of cards
-   RevealRoute has not yet hidden. The per-card spring cascade layers over this.
-
-   `backwards`, never `both`/`forwards`: a transform animation that keeps filling after it
-   ends makes this wrapper the containing block for every position:fixed descendant, even
-   though the held value is `none`. The closed customer sheet (translateY(102%) off the
-   bottom of the viewport) then sat at the bottom of the page instead, visibly open with
-   a dead close button. tests/routeFade.test.ts guards it. */
-@keyframes meridian-route-in {
-  from { opacity: 0; transform: translateY(8px); filter: blur(5px); }
-  to   { opacity: 1; transform: none; filter: none; }
+/* React snapshots only the changing page. Chrome stays live during a navigation. */
+::view-transition-group(route-content),
+::view-transition-old(route-content),
+::view-transition-new(route-content) {
+  animation: none;
+  mix-blend-mode: normal;
 }
-.meridian .route-fade { animation: meridian-route-in 240ms var(--ease) backwards; }
-@media (prefers-reduced-motion: reduce) { .meridian .route-fade { animation: none; } }
+.meridian .route-fade { background: var(--bg); }
+::view-transition { pointer-events: none; }
+
+.pin-press-ring {
+  position: absolute;
+  z-index: 4;
+  width: 40px;
+  height: 40px;
+  translate: -50% -50%;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
 
 /* Chart draw-in: SVG bars rise from their baseline and the gauge arc draws itself on
    mount. Pure CSS so BarChart / BentoStrip stay server components. .meridian-scoped -- the
