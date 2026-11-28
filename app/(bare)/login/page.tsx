@@ -44,9 +44,7 @@ function CredentialFields({ username, setUsername, password, setPassword, failed
   );
 }
 
-function LoginForm() {
-  const router = useRouter();
-  const params = useSearchParams();
+function LoginHeading({ verifying }: { verifying: boolean }) {
   const [brand, setBrand] = useState<{ kind: string; name?: string; logo?: string | null } | null>(null);
   useEffect(() => {
     fetch("/api/login/brand").then((r) => r.json()).then((data) => {
@@ -54,6 +52,34 @@ function LoginForm() {
     }).catch(() => {});
   }, []);
 
+  return (
+    <>
+      {!verifying && (
+        <div aria-hidden="true" className="mb-[var(--space-4)] flex justify-center">
+          {brand?.kind === "company" && brand.logo ? (
+            <span className="block h-12 w-40 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${brand.logo})` }} />
+          ) : (
+            <Icon name="map" size="lg" className="text-[var(--accent)]" />
+          )}
+        </div>
+      )}
+      <h1 className="mb-[var(--space-5)] break-words text-center text-[length:var(--text-xl)] font-bold text-[var(--foreground)]">
+        {verifying ? "تأیید ورود" : brand?.kind === "company" && brand.name
+          ? <>ورود به سامانهٔ <bdi>{brand.name}</bdi></>
+          : brand?.kind === "main" ? <>ورود به <bdi>RouteFlow</bdi></> : "ورود به حساب کاربری"}
+      </h1>
+      {brand?.kind === "unknown" && (
+        <p role="alert" className="mb-[var(--space-4)] text-center text-[length:var(--text-sm)] text-[var(--danger)]">
+          این نشانی در سامانه ثبت نشده است.
+        </p>
+      )}
+    </>
+  );
+}
+
+function LoginForm() {
+  const router = useRouter();
+  const params = useSearchParams();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -137,25 +163,7 @@ function LoginForm() {
     <div className="meridian min-h-dvh flex items-center justify-center p-[var(--space-4)]">
       <main className="w-full max-w-sm">
         <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-raised)] p-[var(--space-6)]">
-          {!challenge && (
-            <div aria-hidden="true" className="mb-[var(--space-4)] flex justify-center">
-              {brand?.kind === "company" && brand.logo ? (
-                <span className="block h-12 w-40 bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url(${brand.logo})` }} />
-              ) : (
-                <Icon name="map" size="lg" className="text-[var(--accent)]" />
-              )}
-            </div>
-          )}
-          <h1 className="mb-[var(--space-5)] break-words text-center text-[length:var(--text-xl)] font-bold text-[var(--foreground)]">
-            {challenge ? "تأیید ورود" : brand?.kind === "company" && brand.name
-              ? <>ورود به سامانهٔ <bdi>{brand.name}</bdi></>
-              : brand?.kind === "main" ? <>ورود به <bdi>RouteFlow</bdi></> : "ورود به حساب کاربری"}
-          </h1>
-          {brand?.kind === "unknown" && (
-            <p role="alert" className="mb-[var(--space-4)] text-center text-[length:var(--text-sm)] text-[var(--danger)]">
-              این نشانی در سامانه ثبت نشده است.
-            </p>
-          )}
+          <LoginHeading verifying={challenge !== null} />
 
           {bounced && (
             <p
