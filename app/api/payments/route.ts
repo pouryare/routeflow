@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parsePlace } from "@/lib/entryPlace";
 import { entryPlacesFor, saveEntryPlace } from "@/lib/repo/entryPlaces";
 import { isId, isIsoDay } from "@/lib/inputChecks";
-import { assignedGroupIds, canReachGroup, requireRole } from "@/lib/session";
+import { canReachGroup, requireRole } from "@/lib/session";
 import {
   recordPayment,
   listPayments,
@@ -12,13 +12,13 @@ import {
   listFilteredPayments,
   pagePayments,
   customerGroupOf,
-  type PaymentScope,
+  paymentScopeFor,
   type PaymentFilter,
   PaymentError,
   type PaymentMethod,
   type AllocationInput,
 } from "@/lib/repo/payments";
-import { isOwner, MANAGE_ROLES } from "@/lib/roles";
+import { MANAGE_ROLES } from "@/lib/roles";
 import { METHOD_LABEL, PAYMENTS_PAGE_SIZE, paymentTotals } from "@/lib/paymentsView";
 import { tehranTodayIso } from "@/lib/jalali";
 
@@ -37,11 +37,7 @@ export async function GET(req: NextRequest) {
   const customer_id = customerId ? Number(customerId) : undefined;
   // Owners and the platform key see the organisation's receipts; a group manager their group's;
   // a salesperson the ones they took or whose customer they sold to.
-  const scope: PaymentScope = isOwner(session.role)
-    ? null
-    : session.role === "group_manager"
-      ? { groupIds: assignedGroupIds(session) }
-      : { salespersonId: session.user.id };
+  const scope = paymentScopeFor(session);
 
   /* ?page=N: one page of the list and the receipts the totals cards need, instead of all of them
      (the CSV export still asks without a page). */

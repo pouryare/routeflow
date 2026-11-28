@@ -25,6 +25,7 @@ import { autoOpenFlow, currentSearch } from "@/lib/flows/autoOpen";
 import { isToman, toToman } from "@/lib/money";
 import PaymentTotalsCards from "@/components/sales/PaymentTotalsCards";
 import AllocationEditor from "@/components/sales/AllocationEditor";
+import PaymentDetails from "@/components/sales/PaymentDetails";
 import ListPager from "@/components/mobile/ListPager";
 import { METHOD_LABEL, groupByMonth, paymentTotals, paymentsCsv, type AllocationDraft, type Customer, type OpenOrder, type Payment } from "@/lib/paymentsView";
 import CustomerName from "@/components/CustomerName";
@@ -94,6 +95,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
   const listPending = loadedKey !== listKey && !listFailed;
   const isFiltered = Boolean(fMethod || fFrom || fTo || fQuery || fVoided !== "hide");
   const [editing, setEditing] = useState<Payment | null>(null);
+  const [detail, setDetail] = useState<Payment | null>(null);
   const [allocLoading, setAllocLoading] = useState<number | null>(null);
   const [allocSaving, setAllocSaving] = useState(false);
   const allocationRequest = useRef(0);
@@ -472,6 +474,10 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
                           ) : null}
                         </td>
                         <td className="p-2 text-left">
+                          <button type="button" className="btn ghost touch" aria-haspopup="dialog"
+                            onClick={() => setDetail(p)} aria-label={`جزئیات دریافت ${faToman(p.amount_toman)}`}>
+                            <Icon name="eye" size="sm" /> جزئیات
+                          </button>
                           {/* B3: a voided payment still has its books (the receipt and its reversal). */}
                           {canSeeBooks && p.voided_at ? <BooksButton doc="payment" id={p.id} /> : null}
                           {p.voided_at ? null : (
@@ -550,6 +556,8 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
           openOrders={openOrders} error={allocError} saving={allocSaving || allocLoading !== null}
           onSave={() => void saveAllocation()} onCancel={closeAllocation} /> }
       </div>
+      {detail && <PaymentDetails key={detail.id} paymentId={detail.id} customer={customerName(detail.customer_id)}
+        canAllocate={canAllocate} onClose={() => setDetail(null)} />}
       {flow.key > 0 && (
         <PaymentFlow
           key={flow.key}

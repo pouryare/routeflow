@@ -7,7 +7,11 @@ type JsonUpload = { fields: Record<string, unknown>; attachment: string };
 
 async function sendPart(url: string, request: RequestInit): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url, { ...request, signal: AbortSignal.timeout(60_000) }).catch(() => null);
+    request.signal?.throwIfAborted();
+    const timeout = AbortSignal.timeout(60_000);
+    const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
+    const response = await fetch(url, { ...request, signal }).catch(() => null);
+    request.signal?.throwIfAborted();
     if (response && (response.ok || (response.status < 500 && response.status !== 408))) return response;
     if (attempt === RETRIES) {
       if (response) return response;
@@ -22,7 +26,9 @@ async function sendPart(url: string, request: RequestInit): Promise<Response> {
 export async function sendUpload(url: string, body: FormData | JsonUpload, {
   method = "POST",
   onPercent,
-}: { method?: "POST" | "PATCH"; onPercent?: (percent: number) => void } = {}): Promise<Response> {
+  signal,
+}: { method?: "POST" | "PATCH"; onPercent?: (percent: number) => void; signal?: AbortSignal } = {}): Promise<Response> {
+  signal?.throwIfAborted();
   const multipart = body instanceof FormData;
   const file = multipart ? body.get("file") : null;
   if (file instanceof File && file.size > MAX_FILE_BYTES) {
@@ -35,7 +41,7 @@ export async function sendUpload(url: string, body: FormData | JsonUpload, {
   const bytes = await encoded.blob();
 
   if (bytes.size <= MIN_CHUNK_BYTES) {
-    return fetch(url, { method, headers: originalHeaders, body: multipart ? body : JSON.stringify(body.fields) });
+    return fetch(url, { method, headers: originalHeaders, body: multipart ? body : JSON.stringify(body.fields), signal });
   }
 
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -57,7 +63,7 @@ export async function sendUpload(url: string, body: FormData | JsonUpload, {
         const index = next++;
         const part = bytes.slice(index * step, (index + 1) * step);
         const response = await sendPart(url, {
-          method, headers: { ...headers, "Content-Type": "application/octet-stream", [UPLOAD_PART]: String(index) }, body: part,
+          method, headers: { ...headers, "Content-Type": "application/octet-stream", [UPLOAD_PART]: String(index) }, body: part, signal,
         });
         if (!response.ok) {
           failure ??= response;
@@ -72,9 +78,10 @@ export async function sendUpload(url: string, body: FormData | JsonUpload, {
   }
 
   await Promise.all(Array.from({ length: Math.min(CONNECTIONS, count) }, worker));
+  signal?.throwIfAborted();
   if (failure) return failure;
   if (interrupted) throw new Error("Upload connection lost");
   // The normal fetch path preserves the app's step-up confirmation and response handling.
   const finalBody = multipart ? undefined : JSON.stringify({ ...body.fields, [body.attachment]: undefined });
-  return fetch(url, { method, headers: { ...headers, ...originalHeaders }, body: finalBody });
+  return fetch(url, { method, headers: { ...headers, ...originalHeaders }, body: finalBody, signal });
 }

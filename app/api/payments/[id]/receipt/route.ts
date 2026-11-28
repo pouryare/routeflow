@@ -5,7 +5,7 @@ import { isId } from "@/lib/inputChecks";
 import crypto from "node:crypto";
 import sharp from "sharp";
 import { requireRole } from "@/lib/session";
-import { getPayment, attachReceiptPhoto, PaymentError } from "@/lib/repo/payments";
+import { paymentVisibleTo, attachReceiptPhoto, PaymentError } from "@/lib/repo/payments";
 import { discardFile, readFile, saveFile, storageRefusal } from "@/lib/storage/files";
 import { MANAGE_ROLES } from "@/lib/roles";
 
@@ -16,14 +16,14 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/payments/[id
 
   const { id } = await ctx.params;
   if (!isId(id)) return NextResponse.json({ ok: false, error: "شناسه نامعتبر است" }, { status: 400 });
-  const payment = await getPayment(guard.session.organizationId, Number(id));
+  const payment = await paymentVisibleTo(guard.session, Number(id));
   if (!payment || !payment.receipt_photo_stem) {
     return NextResponse.json({ ok: false, error: "رسیدی ثبت نشده است" }, { status: 404 });
   }
   const bytes = await readFile(payment.receipt_photo_stem, "webp", "receipt");
   if (!bytes) return NextResponse.json({ ok: false, error: "فایل رسید پیدا نشد" }, { status: 404 });
   return new NextResponse(new Uint8Array(bytes), {
-    headers: { "Content-Type": "image/webp", "Cache-Control": "private, max-age=86400" },
+    headers: { "Content-Type": "image/webp", "Cache-Control": "private, no-cache" },
   });
 }
 
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/payments/[i
 
   const { id } = await ctx.params;
   if (!isId(id)) return NextResponse.json({ ok: false, error: "شناسه نامعتبر است" }, { status: 400 });
-  if (!await getPayment(guard.session.organizationId, Number(id))) {
+  if (!await paymentVisibleTo(guard.session, Number(id))) {
     return NextResponse.json({ ok: false, error: "یافت نشد" }, { status: 404 });
   }
 

@@ -79,6 +79,12 @@ export default function TransferSheet() {
           <ChipGroup wrap group={{ id: "from", label: "از", mode: "single", neutral: "__none", value: from, onChange: (v) => { if (v !== "__none") setFrom(v as string); }, options: opts }} />
           <ChipGroup wrap group={{ id: "to", label: "به", mode: "single", neutral: "__none", value: to, onChange: (v) => { if (v !== "__none") setTo(v as string); }, options: opts }} />
           <KeypadField label="مبلغ انتقال" value={amount} onChange={setAmount} unit="تومان" />
+          <div className="flex flex-wrap gap-2" role="group" aria-label="مبلغ‌های پیشنهادی">
+            {[1_000_000, 5_000_000, 10_000_000].map((value) => (
+              <Button key={value} type="button" variant="secondary" className="touch" aria-pressed={amountN === value}
+                onPress={() => setAmount(String(value))}>{faToman(value)}</Button>
+            ))}
+          </div>
           <JalaliDatePicker id="transfer-date" label="تاریخ" value={date} onChange={setDate} />
           <FieldInput value={tracking} onChange={(e) => setTracking(e.target.value)} aria-label="شمارهٔ پیگیری بانک" placeholder="شمارهٔ پیگیری بانک (اختیاری)" className="min-h-[44px] w-full" />
           <KeypadField label="کارمزد (اختیاری)" value={fee} onChange={setFee} unit="تومان" />

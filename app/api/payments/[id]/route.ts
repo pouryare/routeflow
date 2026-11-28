@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { isId } from "@/lib/inputChecks";
 import { requireRole } from "@/lib/session";
 import {
-  getPayment,
+  paymentVisibleTo,
   allocationsOfPayment,
+  paymentAllocationEvents,
   replaceAllocations,
   voidPayment,
   selfVoidProblem,
@@ -19,8 +20,13 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/payments/[id
 
   const { id } = await ctx.params;
   if (!isId(id)) return NextResponse.json({ ok: false, error: "شناسه نامعتبر است" }, { status: 400 });
-  const payment = await getPayment(guard.session.organizationId, Number(id));
+  const payment = await paymentVisibleTo(guard.session, Number(id));
   if (!payment) return NextResponse.json({ ok: false, error: "یافت نشد" }, { status: 404 });
+
+  if (req.nextUrl.searchParams.get("view") === "detail") {
+    return NextResponse.json({ ok: true, payment, allocations: await paymentAllocationEvents(payment.id) },
+      { headers: { "Cache-Control": "no-store" } });
+  }
 
   return NextResponse.json({
     ok: true,
@@ -29,10 +35,10 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/payments/[id
     /* The customer's open orders, so the allocation picker has something to offer. Sent
        with the payment rather than as its own endpoint: the editor always needs both, and
        two round trips that could disagree about the payment's customer are worse than one. */
-    openOrders: await openOrdersOf(
+    openOrders: MANAGE_ROLES.includes(guard.session.role) ? await openOrdersOf(
       guard.session.organizationId,
       payment.customer_id
-    ),
+    ) : [],
   });
 }
 
@@ -45,7 +51,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/payments/[
   const { id } = await ctx.params;
   if (!isId(id)) return NextResponse.json({ ok: false, error: "شناسه نامعتبر است" }, { status: 400 });
   const paymentId = Number(id);
-  if (!await getPayment(guard.session.organizationId, paymentId)) {
+  if (!await paymentVisibleTo(guard.session, paymentId)) {
     return NextResponse.json({ ok: false, error: "یافت نشد" }, { status: 404 });
   }
 
@@ -96,7 +102,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/payments/[i
   // A payment in another org reads as not found -- but we only learn that from the
   // repo, which throws the same PaymentError for "gone" and "already void". Check
   // existence first so a genuine 404 is not reported as 409.
-  if (!await getPayment(guard.session.organizationId, Number(id))) {
+  if (!await paymentVisibleTo(guard.session, Number(id))) {
     return NextResponse.json({ ok: false, error: "یافت نشد" }, { status: 404 });
   }
 
