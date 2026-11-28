@@ -40,9 +40,17 @@ const MANUAL_MOVES: BatchStatus[] = ["active", "quarantined", "recalled"];
 
 /** The column titles, which a phone card repeats in front of each value (lib/tableCards). */
 const HEAD = ["کالا", "کد", "انقضا", "موجودی", "وضعیت", ""];
+const BATCH_COLORS: Record<BatchStatus, string> = {
+  active: "var(--success)",
+  quarantined: "var(--warning)",
+  recalled: "var(--danger)",
+  expired: "var(--text-faint)",
+  depleted: "var(--border-strong)",
+};
 
 export default function BatchesPanel({ products, canManageProducts = false }: { products: Product[]; canManageProducts?: boolean }) {
   const [batches, setBatches] = useState<Batch[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [traceFor, setTraceFor] = useState<number | null>(null);
   /* The batch whose «فراخوان» button has been pressed once: that row's buttons turn into the
@@ -64,9 +72,15 @@ export default function BatchesPanel({ products, canManageProducts = false }: { 
   }, [products]);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/sales/batches");
-    const body = await res.json().catch(() => null);
-    setBatches(res.ok ? body.batches : []);
+    setLoadFailed(false);
+    try {
+      const res = await fetch("/api/sales/batches", { cache: "no-store" });
+      const body = await res.json();
+      if (!res.ok || !Array.isArray(body?.batches)) throw new Error("Batches unavailable");
+      setBatches(body.batches);
+    } catch {
+      setLoadFailed(true);
+    }
   }, []);
 
   useRunAfterMount(load);
@@ -131,8 +145,6 @@ export default function BatchesPanel({ products, canManageProducts = false }: { 
 
   return (
     <div dir="rtl" className="mx-auto flex max-w-4xl flex-col gap-6 p-4">
-      <h1 className="text-lg font-bold text-text">سری‌های ساخت</h1>
-
       <form onSubmit={create} className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-surface p-4 md:grid-cols-3">
         <SmartPicker
           scope="batch-products"
@@ -160,9 +172,19 @@ export default function BatchesPanel({ products, canManageProducts = false }: { 
         {error && <p className="col-span-full text-sm text-danger">{error}</p>}
       </form>
 
-      {batches === null ? (
-        <p className="text-sm text-text-muted">در حال بارگذاری…</p>
-      ) : (
+      {loadFailed && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert">سری‌های ساخت بارگذاری نشدند.</p>
+          <button type="button" onClick={() => void load()} className="btn ghost touch">
+            <Icon name="refresh" size="sm" /> تلاش دوباره
+          </button>
+        </div>
+      )}
+      {batches === null && !loadFailed && <p role="status" className="text-sm text-text-muted">در حال بارگذاری…</p>}
+      {batches?.length === 0 && !loadFailed && <p className="text-sm text-text-muted">هنوز سری ساخت ثبت نشده است.</p>}
+      {batches && batches.length > 0 && (
+        <>
+        <BatchComposition batches={batches} />
         <table className="acct-cards acct-cards--tiles w-full text-sm">
           <thead className="text-text-faint">
             <tr>
@@ -248,7 +270,32 @@ export default function BatchesPanel({ products, canManageProducts = false }: { 
             }), HEAD)}
           </tbody>
         </table>
+        </>
       )}
     </div>
+  );
+}
+
+function BatchComposition({ batches }: { batches: Batch[] }) {
+  const counts = { active: 0, quarantined: 0, recalled: 0, expired: 0, depleted: 0 };
+  for (const batch of batches) counts[batch.status] += 1;
+  const statuses = Object.keys(counts) as BatchStatus[];
+  return (
+    <figure className="card batch-composition">
+      <figcaption><strong>وضعیت سری‌های ساخت</strong> · {faNum(batches.length)} سری</figcaption>
+      <div className="batch-composition__track" aria-hidden="true">
+        {statuses.filter((status) => counts[status] > 0).map((status) => (
+          <span key={status} style={{ flexGrow: counts[status], background: BATCH_COLORS[status] }} />
+        ))}
+      </div>
+      <dl className="batch-composition__legend">
+        {statuses.map((status) => (
+          <div key={status}>
+            <dt><span aria-hidden="true" style={{ background: BATCH_COLORS[status] }} />{BATCH_STATUS_LABEL[status]}</dt>
+            <dd>{faNum(counts[status])}</dd>
+          </div>
+        ))}
+      </dl>
+    </figure>
   );
 }

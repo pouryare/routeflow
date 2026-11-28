@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ACTION_LABEL, needsAsk } from "@/lib/flows/orderAction";
 import { useUndoableAction } from "@/components/tapflow/useUndoableAction";
 import OrderActionFlow from "@/components/flows/OrderActionFlow";
+import ActivityTimeline from "@/components/ActivityTimeline";
 import {
   legalOrderActions,
   withinReopenWindow,
@@ -30,7 +31,6 @@ interface OrderEvent {
   action: string;
   actor_name: string | null;
   reason_label: string | null;
-  note: string | null;
   created_at: string;
 }
 
@@ -44,7 +44,11 @@ export default function OrderStatusPanel({
   role: OrderRole;
 }) {
   const router = useRouter();
-  const [events, setEvents] = useState<OrderEvent[]>([]);
+  const [attempt, setAttempt] = useState(0);
+  const requestKey = `${orderId}:${status}:${attempt}`;
+  const [history, setHistory] = useState<{ key: string; events: OrderEvent[]; failed: boolean } | null>(null);
+  const recentHistory = history?.key === requestKey ? history : null;
+  const events = recentHistory?.events ?? [];
   /* An action that ends something asks why first, in a sheet that remounts per opening (the
      key) and stays mounted after it closes so the undo can reopen it. Every other action is one
      tap with the 5 s undo and no "are you sure?". */
@@ -52,17 +56,21 @@ export default function OrderStatusPanel({
   const [ask, setAsk] = useState<{ key: number; open: boolean; action: OrderAction } | null>(null);
 
   useEffect(() => {
-    let live = true;
-    fetch(`/api/sales/orders/${orderId}/events`)
-      .then((r) => r.json())
-      .then((j) => {
-        if (live && j.ok) setEvents(j.events);
+    const controller = new AbortController();
+    fetch(`/api/sales/orders/${orderId}/events`, { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || !data.ok || !Array.isArray(data.events)) throw new Error("Order history unavailable");
+        if (!controller.signal.aborted) {
+          const events = (data.events as OrderEvent[]).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id);
+          setHistory({ key: requestKey, events, failed: false });
+        }
       })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [orderId, status]);
+      .catch(() => {
+        if (!controller.signal.aborted) setHistory({ key: requestKey, events: [], failed: true });
+      });
+    return () => controller.abort();
+  }, [orderId, requestKey]);
 
   const actions = legalOrderActions(status as OrderStatus, role).filter(
     (a) => a !== "flagCredit" && (a !== "reopen" || canStillReopen(events)),
@@ -92,6 +100,7 @@ export default function OrderStatusPanel({
 
   return (
     <section className="flex flex-col gap-[var(--space-3)]">
+      <OrderTracker status={status} />
       <div className="flex flex-wrap items-center gap-[var(--space-2)]">
         <span className="text-[length:var(--text-sm)] font-medium text-[var(--foreground)]">
           وضعیت: {ORDER_STATUS_LABEL[status as OrderStatus] ?? status}
@@ -120,19 +129,55 @@ export default function OrderStatusPanel({
           onReopen={() => setAsk((a) => (a ? { ...a, open: true } : a))}
         />
       )}
-      {events.length > 0 && (
-        <ol className="m-0 flex list-none flex-col gap-[var(--space-1)] p-0 text-[length:var(--text-xs)] text-[var(--muted)]">
-          {events.map((e) => (
-            <li key={e.id}>
-              <span className="tabular-nums">{new Date(e.created_at).toLocaleString("fa-IR")}</span>
-              {" — "}
-              {e.action === "create"
-                ? "ثبت سفارش"
-                : `${ORDER_STATUS_LABEL[(e.from_status ?? "") as OrderStatus] ?? e.from_status} ← ${
-                    ORDER_STATUS_LABEL[e.to_status as OrderStatus] ?? e.to_status
-                  }`}
-              {e.actor_name ? ` · ${e.actor_name}` : ""}
-              {e.reason_label ? ` · ${e.reason_label}` : ""}
+      <details className="card p-3">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2">
+          <Icon name="clock" size="sm" /> سابقهٔ وضعیت سفارش
+        </summary>
+        {recentHistory === null ? (
+          <p role="status">در حال بارگذاری سابقه…</p>
+        ) : recentHistory.failed ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert">بارگذاری سابقه انجام نشد.</p>
+            <button type="button" className="btn ghost touch" onClick={() => setAttempt((n) => n + 1)}>
+              <Icon name="refresh" size="sm" /> تلاش دوباره
+            </button>
+          </div>
+        ) : (
+          <ActivityTimeline label="تاریخچهٔ وضعیت سفارش" entries={events.map((event) => ({
+            id: event.id,
+            at: event.created_at,
+            title: event.action === "create" ? "ثبت سفارش" : ORDER_STATUS_LABEL[event.to_status as OrderStatus] ?? event.to_status,
+            actor: event.actor_name,
+            detail: [event.from_status && ORDER_STATUS_LABEL[event.from_status as OrderStatus], event.reason_label].filter(Boolean).join(" · "),
+          }))} />
+        )}
+      </details>
+    </section>
+  );
+}
+
+const checkpoints = [
+  { label: "ثبت و بررسی", states: ["DRAFT", "PENDING_REVIEW", "PENDING_CREDIT", "ON_HOLD"] },
+  { label: "آماده‌سازی", states: ["CONFIRMED", "PLANNED", "READY"] },
+  { label: "ارسال", states: ["OUT_FOR_DELIVERY"] },
+  { label: "تحویل", states: ["DELIVERED", "PARTIALLY_DELIVERED", "CLOSED"] },
+];
+
+function OrderTracker({ status }: { status: string }) {
+  const current = checkpoints.findIndex((step) => step.states.includes(status));
+  const label = ORDER_STATUS_LABEL[status as OrderStatus];
+  return (
+    <section className="card p-3" aria-labelledby="order-tracker-title">
+      <h3 id="order-tracker-title" className="sechead__title">پیشرفت سفارش</h3>
+      {current < 0 ? (
+        <p className="mt-2 flex items-center gap-2"><Icon name="warn" size="sm" />{label ?? "وضعیت نامشخص"}</p>
+      ) : (
+        <ol className="order-tracker">
+          {checkpoints.map((step, index) => (
+            <li key={step.label} aria-current={index === current ? "step" : undefined} data-done={index < current || undefined}>
+              <Icon name={index < current ? "check" : index === current ? "flag" : "circle"} size="sm" />
+              <span>{step.label}</span>
+              {index === current && label !== step.label && <small>{label}</small>}
             </li>
           ))}
         </ol>

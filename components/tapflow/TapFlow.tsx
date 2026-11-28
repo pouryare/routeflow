@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@heroui/react";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import { Icon } from "@/components/meridian/Icon";
+import { faNum } from "@/lib/format";
 import { PersianCalendar } from "@/components/PersianDateField";
 import { answerStep, backStep, SKIP, viewStep } from "@/lib/crm/flows/machine";
 import type { FlowConfig, FlowContext, FlowState, ResolvedOption, ResolvedStep } from "@/lib/crm/flows/types";
@@ -84,7 +85,11 @@ export default function TapFlow(p: TapFlowProps) {
                     <Icon name="chevron-right" size="sm" /> سؤال قبلی
                   </Button>
                 ) : <span />}
-                <FlowProgress done={p.state.stack.length} total={totalSteps} />
+                {p.config.fixedSteps && totalSteps > 1 ? (
+                  <span className="text-sm text-text-muted">مرحلهٔ {faNum(Math.min(totalSteps, p.state.stack.length + 1))} از {faNum(totalSteps)}</span>
+                ) : (
+                  <FlowProgress done={p.state.stack.length} total={totalSteps} />
+                )}
               </div>
               <p className="tf-q">{view.q}</p>
               {view.sub ? <p className="tf-sub">{view.sub}</p> : null}

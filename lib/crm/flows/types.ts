@@ -108,6 +108,7 @@ export interface FlowConfig {
   start: (ctx: FlowContext) => string;
   steps: Record<string, FlowStep>;
   skipStep?: string;
+  fixedSteps?: boolean;
   budget: { common: number; longest: number };
 }
 

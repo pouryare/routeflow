@@ -149,4 +149,12 @@ describe("POST /api/sales/orders/[id]/transition", () => {
     const evs = (await res.json()).events as { action: string }[];
     expect(evs.map((e) => e.action)).toContain("submit");
   });
+
+  it("hides another salesperson's order history from a seller in the same organisation", async () => {
+    const id = await makeOrder("DRAFT");
+    const res = await EVENTS(new NextRequest(`http://localhost/api/sales/orders/${id}/events`, {
+      headers: { cookie: cookie(seller, "phone_sales") },
+    }), ctxFor(id));
+    expect(res.status).toBe(404);
+  });
 });

@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { Icon } from "@/components/meridian/Icon";
 import TaskRow from "./TaskRow";
 import CallSnapshotRow from "./CallSnapshotRow";
 import BriefingCardTile from "./BriefingCardTile";
 import { cardFor, type BriefingCard } from "@/lib/repo/briefingCards";
 import type { Briefing as BriefingData, BriefingItem } from "@/lib/repo/briefing";
+import { faToman } from "@/lib/format";
 
 /** "plain" is the driver's standalone /start (generic tokens, phone-width column).
  *  "meridian" is the /work/today tab — the same panels dressed in the workshop skin so it
@@ -102,9 +104,22 @@ function Summary({ summary, variant }: { summary?: BriefingItem[]; variant: Vari
     </div>
   );
 }
-/** The panels that are a FIGURE rather than a list. `target` and `credit_waiting` answer a
- *  reader's question with a number; the rest are worklists and stay panels. */
-const CARD_KEYS = ["target", "credit_waiting"] as const;
+
+function GoalIndicator({ actual, target, href }: { actual: number; target: number; href?: string }) {
+  const limit = Math.max(1, target * 1.2, actual);
+  const filled = Math.max(0, actual * 100 / limit);
+  return (
+    <figure className="goal-indicator">
+      <div className="goal-indicator__track" aria-hidden="true">
+        <span className="goal-indicator__fill" style={{ inlineSize: `${filled}%` }} />
+        <span className="goal-indicator__marker" style={{ insetInlineStart: `${target * 100 / limit}%` }} />
+      </div>
+      <figcaption><span>فروش ثبت‌شده {faToman(actual)}</span><span>هدف {faToman(target)}</span></figcaption>
+      {href && <Link href={href} className="btn ghost touch"><Icon name="wallet" size="sm" /> مشاهدهٔ پورسانت</Link>}
+    </figure>
+  );
+}
+const CARD_KEYS = ["credit_waiting"] as const;
 
 export default function Briefing({
   data,
@@ -169,11 +184,11 @@ export default function Briefing({
                 {p.more ? <div className="n">+ {p.more} مورد بیشتر</div> : null}
               </div>
             </div>
-            <ul className="kblock__body m-0 list-none">
+            {p.monthlyGoal ? <GoalIndicator {...p.monthlyGoal} href={p.items[0]?.href} /> : <ul className="kblock__body m-0 list-none">
               {p.items.map((it, i) => (
                 <Item key={itemKey(it, i)} item={it} variant="meridian" />
               ))}
-            </ul>
+            </ul>}
           </div>
         ))}
       </div>
@@ -190,11 +205,11 @@ export default function Briefing({
             {p.title}
           </h3>
           <Summary summary={p.summary} variant="plain" />
-          <ul className="m-0 list-none p-0">
+          {p.monthlyGoal ? <GoalIndicator {...p.monthlyGoal} href={p.items[0]?.href} /> : <ul className="m-0 list-none p-0">
             {p.items.map((it, i) => (
               <Item key={itemKey(it, i)} item={it} variant="plain" />
             ))}
-          </ul>
+          </ul>}
           {p.more ? (
             <p className="m-0 mt-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
               + {p.more} مورد بیشتر
