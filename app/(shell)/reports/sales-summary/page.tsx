@@ -9,7 +9,7 @@ import CountUp from "@/components/meridian/CountUp";
 import { faJalaliDate, tehranTodayIso } from "@/lib/jalali";
 import GradientStat from "@/components/meridian/GradientStat";
 import SalesSpark, { type SparkPoint } from "@/components/meridian/SalesSpark";
-import CarvedCard from "@/components/meridian/CarvedCard";
+import SalesTeamCard from "@/components/meridian/SalesTeamCard";
 import Avatar from "@/components/meridian/Avatar";
 import PageHeader from "@/components/meridian/PageHeader";
 import { isVanRole, MANAGE_ROLES } from "@/lib/roles";
@@ -150,7 +150,7 @@ export default async function SalesHomePage() {
           )}
         </div>
 
-        <CarvedCard
+        <SalesTeamCard
           shoulder={<>امروز <b className="mono">{faNum(todayOrders)}</b> سفارش</>}
           avatars={
             team.length === 0 ? null : (
@@ -180,7 +180,7 @@ export default async function SalesHomePage() {
               ))}
             </div>
           )}
-        </CarvedCard>
+        </SalesTeamCard>
       </div>
     </>    </>
   );

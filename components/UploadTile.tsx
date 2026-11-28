@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { Button, ProgressCircle } from "@heroui/react";
 import { Icon } from "@/components/meridian/Icon";
 import { faDigits } from "@/lib/format";
 
@@ -14,31 +15,36 @@ export default function UploadTile({ src, percent, state, onRetry, onDismiss }: 
   onRetry: () => void;
   onDismiss: () => void;
 }) {
-  const r = 20;
-  const len = 2 * Math.PI * r;
+  const progress = Math.max(0, Math.min(100, percent));
   return (
     <div className="uploadtile" data-state={state}>
       <Image unoptimized loading="eager" width={96} height={96} src={src} alt="" />
-      <div className="uploadtile__veil" role="status" aria-live="polite">
+      <span className="sr-only" role="status">
+        {state === "failed" ? "بارگذاری عکس ناموفق بود" : state === "done" ? "عکس بارگذاری شد" : "در حال بارگذاری عکس"}
+      </span>
+      <div className="uploadtile__veil">
         {state === "failed" ? (
           <>
-            <span className="sr-only">بارگذاری عکس ناموفق بود</span>
-            <button type="button" className="uploadtile__retry" onClick={onRetry}>
+            <Button variant="secondary" className="uploadtile__retry touch" onPress={onRetry}>
               <Icon name="refresh" size="sm" />
               دوباره
-            </button>
-            <button type="button" className="uploadtile__drop" aria-label="کنار گذاشتن این عکس" onClick={onDismiss}>
+            </Button>
+            <Button variant="ghost" className="uploadtile__drop touch" aria-label="کنار گذاشتن این عکس" onPress={onDismiss}>
               <Icon name="x" size="sm" />
-            </button>
+            </Button>
           </>
+        ) : state === "done" ? (
+          <Icon name="check" size="md" className="done-check" />
         ) : (
-          <span className="uploadtile__ring">
-            <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true">
-              <circle cx="24" cy="24" r={r} className="uploadtile__track" />
-              <circle cx="24" cy="24" r={r} className="uploadtile__fill" strokeDasharray={len} strokeDashoffset={len * (1 - percent / 100)} />
-            </svg>
-            {state === "done" ? <Icon name="check" size="md" className="done-check" /> : <b>{faDigits(String(percent))}٪</b>}
-          </span>
+          <div className="uploadtile__ring">
+            <ProgressCircle aria-label="پیشرفت بارگذاری عکس" value={progress} size="lg">
+              <ProgressCircle.Track>
+                <ProgressCircle.TrackCircle />
+                <ProgressCircle.FillCircle />
+              </ProgressCircle.Track>
+            </ProgressCircle>
+            <b aria-hidden="true">{faDigits(String(progress))}٪</b>
+          </div>
         )}
       </div>
     </div>

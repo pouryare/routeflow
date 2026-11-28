@@ -1,7 +1,9 @@
 "use client";
 
 import ScrollFade from "@/components/mobile/ScrollFade";
-import { FieldInput } from "@/components/FieldInput";
+import { Button } from "@heroui/react";
+import { AnswerSearch } from "@/components/tapflow/Answer";
+import EmptyState from "@/components/EmptyState";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import BusinessCard from "./BusinessCard";
@@ -32,6 +34,8 @@ const VIEW_LABEL: Record<CrmView, string> = {
 const VIEW_ORDER: CrmView[] = ["today", "hot", "my_leads", "my_customers", "at_risk", "unassigned", "all"];
 const NEXT_MODE: ReadonlySet<CrmView> = new Set<CrmView>(["today", "hot"]);
 
+const listKey = (view: CrmView, query: string, segment: number | null) => JSON.stringify([view, query, segment]);
+
 type CallFlow = { kind: "call"; customerId: number; entry: "call" | "talked_now"; open: boolean };
 type LeadFlow = { kind: "lead"; open: boolean; prefillPhone: string | null };
 
@@ -51,6 +55,9 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
   const [segmentId, setSegmentId] = useState<number | null>(null);
   const [rows, setRows] = useState(initialRows);
   const [counts, setCounts] = useState(initialCounts);
+  const [loadedKey, setLoadedKey] = useState(() => listKey(initialView, "", null));
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const latestRequest = useRef(0);
   const [highlight, setHighlight] = useState<number | null>(null);
   const [call, setCall] = useState<CallFlow | null>(null);
   const [lead, setLead] = useState<LeadFlow | null>(null);
@@ -80,25 +87,41 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
   // While a CRM tutorial runs the list shows its «نمونه» rows; the real ones come back after.
   const listed = useTutorialData("crm-rows", rows);
   const mapAction = actionsFor(role, "customer-selection").find((a) => a.id === "customers-on-map");
-  const shown = onlyFavs ? listed.filter((r) => favs.includes(r.id)) : listed;
+  const key = listKey(view, q, segmentId);
+  const failed = errorKey === key;
+  const loading = !failed && loadedKey !== key;
+  const shown = loadedKey !== key ? [] : onlyFavs ? listed.filter((r) => favs.includes(r.id)) : listed;
+  const filtered = view !== "all" || Boolean(q.trim() || segmentId || onlyFavs);
 
-  const load = useCallback(async (v: CrmView, query: string, segment: number | null) => {
-    const j = (await fetch(`/api/crm/businesses?view=${v}&q=${encodeURIComponent(query)}${segment ? `&segment=${segment}` : ""}`).then((r) => r.json()).catch(() => null)) as
-      { ok?: boolean; rows?: BusinessRow[]; counts?: Record<CrmView, number> } | null;
-    if (j?.ok) { setRows(j.rows ?? []); setCounts(j.counts ?? initialCounts); }
+  const load = useCallback(async (v: CrmView, query: string, segment: number | null, signal?: AbortSignal) => {
+    const request = ++latestRequest.current;
+    const requestedKey = listKey(v, query, segment);
+    setErrorKey((current) => current === requestedKey ? null : current);
+    try {
+      const response = await fetch(`/api/crm/businesses?view=${v}&q=${encodeURIComponent(query)}${segment ? `&segment=${segment}` : ""}`, { signal });
+      const data = await response.json() as { ok?: boolean; rows?: BusinessRow[]; counts?: Record<CrmView, number> };
+      if (!response.ok || !data.ok) throw new Error("CRM list unavailable");
+      if (signal?.aborted || request !== latestRequest.current) return;
+      setRows(data.rows ?? []);
+      setCounts(data.counts ?? initialCounts);
+      setLoadedKey(requestedKey);
+    } catch {
+      if (!signal?.aborted && request === latestRequest.current) setErrorKey(requestedKey);
+    }
   }, [initialCounts]);
 
-  /* The page already rendered `initialRows` for `initialView` on the server; asking the API for the same
-     list on mount cost a request at ~9 s on a slow phone for nothing. */
+  /* The initial list already came from the server. Later filter changes cancel obsolete requests. */
   const showingInitial = useRef(true);
   useEffect(() => {
-    if (showingInitial.current) {
-      showingInitial.current = false;
-      return;
-    }
-    const t = window.setTimeout(() => void load(view, q, segmentId), q ? 300 : 0);
-    return () => window.clearTimeout(t);
-  }, [view, q, segmentId, load]);
+    if (showingInitial.current && view === initialView && !q && segmentId === null) return;
+    showingInitial.current = false;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => void load(view, q, segmentId, controller.signal), q ? 300 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [view, q, segmentId, load, initialView]);
 
   const startCall = useCallReturn((customerId) => setCall({ kind: "call", customerId, entry: "call", open: true }));
   const finished = useCallback((id: number) => {
@@ -119,38 +142,12 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
   return (
     <div style={{ display: "grid", gap: 12, padding: "0 16px 96px" }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <div style={{ position: "relative", flex: 1 }}>
-          <FieldInput
-            style={{
-              flex: 1,
-              paddingLeft: 14,
-              paddingRight: 14,
-              paddingTop: 13,
-              paddingBottom: 13,
-              borderRadius: "var(--radius-md)",
-              border: "2px solid var(--border)",
-              background: "var(--surface)",
-              color: "var(--foreground)",
-              font: "inherit",
-              fontSize: "var(--text-sm)",
-              width: "100%",
-              boxSizing: "border-box",
-              outline: "none",
-              transition: "border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out)",
-            }}
-            onFocus={(e) => {
-              e.currentTarget.style.borderColor = "var(--accent)";
-              e.currentTarget.style.boxShadow = "0 0 0 1px var(--accent)";
-            }}
-            onBlur={(e) => {
-              e.currentTarget.style.borderColor = "var(--border)";
-              e.currentTarget.style.boxShadow = "none";
-            }}
+        <div className="min-w-0 flex-1" data-tour="crm:search">
+          <AnswerSearch
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={setQ}
+            label="جستجوی مشتری"
             placeholder="جستجو نام، تلفن، محله… یا شهر:تهران"
-            aria-label="جستجو"
-            data-tour="crm:search"
           />
         </div>
         <button data-tour="open:add_lead" type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" onClick={() => setLead({ kind: "lead", open: true, prefillPhone: null })}>
@@ -189,8 +186,22 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
         ) : null}
       </ScrollFade>
       <SegmentBar q={q} segments={segments} segmentId={segmentId} onSegment={setSegmentId} canSave={canPlan} />
-      <div className="crm-list" data-tour="crm:list">
-        {shown.length === 0 ? <p className="tf-sub" style={{ textAlign: "center", padding: 24 }}>در این نما موردی نیست. نما یا عبارت جستجو را تغییر دهید.</p> : null}
+      <div className="crm-list" data-tour="crm:list" aria-busy={loading}>
+        {failed ? (
+          <EmptyState icon="warn" title="فهرست مشتریان بارگذاری نشد"
+            action={<Button variant="secondary" className="touch" onPress={() => void load(view, q, segmentId)}>
+              <Icon name="refresh" size="sm" /> بارگذاری دوباره فهرست
+            </Button>} />
+        ) : loading ? (
+          <p className="tf-sub p-4" role="status">در حال بارگذاری فهرست مشتریان…</p>
+        ) : shown.length === 0 ? (
+          <EmptyState icon={filtered ? "filter" : "users"} title={filtered ? "مشتری مطابق فیلترها پیدا نشد" : "هنوز مشتری ثبت نشده است"}
+            action={filtered ? <Button variant="secondary" className="touch" onPress={() => {
+              setView("all"); setQ(""); setSegmentId(null); setOnlyFavs(false); stopSelecting();
+            }}>
+              <Icon name="x" size="sm" /> پاک کردن فیلترها
+            </Button> : undefined} />
+        ) : null}
         {shown.map((row) => (
           <BusinessCard key={row.id} row={row} favourite={favs.includes(row.id)} onFavourite={(r) => toggleFav(r.id)}
             selected={selecting ? picked.includes(row.id) : undefined} onSelect={selecting ? (r) => setPicked((cur) => toggleId(cur, r.id)) : undefined} mode={NEXT_MODE.has(view) ? "next" : "business"} highlight={highlight === row.id}
