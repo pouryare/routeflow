@@ -16,7 +16,7 @@ import BusyIcon from "@/components/meridian/BusyIcon";
 import { useDoneFlash } from "@/lib/useDoneFlash";
 import SectionHead from "@/components/meridian/SectionHead";
 import JalaliDateInput from "@/components/meridian/JalaliDateInput";
-import { Fragment, useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { idemKeeper } from "@/lib/idemKey";
 import { faToman } from "@/lib/format";
 import PaymentFlow from "@/components/flows/PaymentFlow";
@@ -30,7 +30,7 @@ import CustomerName from "@/components/CustomerName";
 import SmartPicker from "@/components/mobile/SmartPicker";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
 
-export default function PaymentsPanel({ customers, canSeeBooks = false }: { customers: Customer[]; canSeeBooks?: boolean }) {
+export default function PaymentsPanel({ customers, canSeeBooks = false, canAllocate = false }: { customers: Customer[]; canSeeBooks?: boolean; canAllocate?: boolean }) {
   const [idem] = useState(idemKeeper);
   /* The server pages the list (25 rows) and sends the totals cards' sums, so the screen no longer
      downloads every receipt ever taken. */
@@ -77,7 +77,11 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
     setPage(1);
   }
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<number | null>(null);
+  const [editing, setEditing] = useState<Payment | null>(null);
+  const [allocLoading, setAllocLoading] = useState<number | null>(null);
+  const [allocSaving, setAllocSaving] = useState(false);
+  const allocationRequest = useRef(0);
+  const savingAllocation = useRef(false);
   const [draft, setDraft] = useState<AllocationDraft[]>([]);
   const [openOrders, setOpenOrders] = useState<OpenOrder[]>([]);
   const [allocError, setAllocError] = useState<string | null>(null);
@@ -107,34 +111,63 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
     URL.revokeObjectURL(a.href);
   }, [customerName, fMethod, fFrom, fTo, fVoided]);
 
-  async function openAllocation(paymentId: number) {
+  function closeAllocation() {
+    if (savingAllocation.current) return;
+    const id = editing?.id;
+    setEditing(null);
+    setDraft([]);
     setAllocError(null);
-    const res = await fetch(`/api/payments/${paymentId}`);
-    const body = await res.json().catch(() => null);
-    if (!res.ok) {
-      setAllocError(friendlyError(body?.error, "تخصیص‌ها بارگذاری نشد؛ دوباره تلاش کنید"));
-      return;
+    if (id) document.getElementById(`payment-allocation-${id}`)?.focus();
+  }
+
+  async function openAllocation(paymentId: number) {
+    if (!canAllocate || savingAllocation.current) return;
+    const ticket = ++allocationRequest.current;
+    setAllocError(null);
+    setAllocLoading(paymentId);
+    try {
+      const res = await fetch(`/api/payments/${paymentId}`);
+      const body = await res.json().catch(() => null);
+      if (ticket !== allocationRequest.current) return;
+      if (!res.ok || !body?.payment) {
+        setAllocError(friendlyError(body?.error, "تخصیص‌ها بارگذاری نشد؛ دوباره تلاش کنید"));
+        return;
+      }
+      setOpenOrders(body.openOrders ?? []);
+      setDraft((body.allocations ?? []).map((row: AllocationDraft) => ({ order_id: row.order_id, amount_toman: Number(row.amount_toman) })));
+      setEditing(body.payment);
+    } catch {
+      if (ticket === allocationRequest.current) setAllocError("تخصیص‌ها بارگذاری نشد؛ دوباره تلاش کنید");
+    } finally {
+      if (ticket === allocationRequest.current) setAllocLoading(null);
     }
-    setOpenOrders(body.openOrders ?? []);
-    setDraft((body.allocations ?? []).map((a: AllocationDraft) => ({ ...a })));
-    setEditing(paymentId);
   }
 
   async function saveAllocation() {
-    if (editing === null) return;
+    if (!editing || savingAllocation.current || allocLoading !== null) return;
+    savingAllocation.current = true;
+    setAllocSaving(true);
     setAllocError(null);
-    const res = await fetch(`/api/payments/${editing}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ allocations: draft.filter((d) => d.amount_toman > 0) }),
-    });
-    const body = await res.json().catch(() => null);
-    if (!res.ok) {
-      setAllocError(friendlyError(body?.error, "تخصیص ذخیره نشد؛ دوباره تلاش کنید"));
-      return;
+    try {
+      const res = await fetch(`/api/payments/${editing.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ allocations: draft.filter((d) => d.amount_toman > 0) }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body?.ok) {
+        setAllocError(friendlyError(body?.error, "تخصیص ذخیره نشد؛ دوباره تلاش کنید"));
+        return;
+      }
+      savingAllocation.current = false;
+      closeAllocation();
+      void load();
+    } catch {
+      setAllocError("تخصیص ذخیره نشد؛ دوباره تلاش کنید");
+    } finally {
+      savingAllocation.current = false;
+      setAllocSaving(false);
     }
-    setEditing(null);
-    setDraft([]);
   }
 
   const load = useCallback(async () => {
@@ -414,14 +447,15 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
                                 <Icon name="undo" size="sm" />
                                 ابطال + ثبت معکوس
                               </button>
-                              <button
-                                type="button"
-                                className="inline-flex items-center gap-1 text-xs text-text-muted hover:text-accent max-md:min-h-11 max-md:min-w-11 max-md:justify-center"
-                                onClick={() => openAllocation(p.id)}
+                              {canAllocate && <button type="button" id={`payment-allocation-${p.id}`}
+                                className="touch inline-flex items-center gap-1 text-xs text-text-muted hover:text-accent"
+                                disabled={allocSaving || allocLoading !== null || (editing !== null && editing.id !== p.id)}
+                                aria-expanded={editing?.id === p.id}
+                                onClick={() => editing?.id === p.id ? closeAllocation() : void openAllocation(p.id)}
                               >
                                 <Icon name="link" size="sm" />
-                                تخصیص
-                              </button>
+                                {allocLoading === p.id ? "در حال خواندن تخصیص…" : "تخصیص"}
+                              </button>}
                               {canSeeBooks ? <BooksButton doc="payment" id={p.id} /> : null}
                             </span>
                           )}
@@ -474,7 +508,10 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
           </>
         )}
 
-        <AllocationEditor editing={editing} draft={draft} setDraft={setDraft} openOrders={openOrders} payments={payments} allocError={allocError} saveAllocation={saveAllocation} setEditing={setEditing} setAllocError={setAllocError} />
+        {!editing && allocError && <p role="alert" className="text-sm text-crit">{allocError}</p>}
+        {editing && <AllocationEditor key={editing.id} payment={editing} draft={draft} setDraft={setDraft}
+          openOrders={openOrders} error={allocError} saving={allocSaving || allocLoading !== null}
+          onSave={() => void saveAllocation()} onCancel={closeAllocation} /> }
       </div>
       {flow.key > 0 && (
         <PaymentFlow
