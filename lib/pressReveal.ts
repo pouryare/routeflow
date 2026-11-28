@@ -14,12 +14,20 @@ export function motionAllowed() {
 
 type Bounds = Pick<DOMRect, "left" | "top" | "width" | "height">;
 
-export function circleFrames(point: Point, bounds: Bounds, closing = false): Keyframe[] {
+export function circleClips(point: Point, bounds: Bounds, visible = bounds) {
   const x = point.x - bounds.left;
   const y = point.y - bounds.top;
-  const radius = Math.hypot(Math.max(x, bounds.width - x), Math.max(y, bounds.height - y));
+  const radius = Math.hypot(
+    Math.max(Math.abs(point.x - visible.left), Math.abs(point.x - visible.left - visible.width)),
+    Math.max(Math.abs(point.y - visible.top), Math.abs(point.y - visible.top - visible.height)),
+  );
   const at = `at ${x}px ${y}px`;
-  const frames = [{ clipPath: `circle(0px ${at})` }, { clipPath: `circle(${radius}px ${at})` }];
+  return { closed: `circle(0px ${at})`, open: `circle(${radius}px ${at})` };
+}
+
+export function circleFrames(point: Point, bounds: Bounds, closing = false): Keyframe[] {
+  const { closed, open } = circleClips(point, bounds);
+  const frames = [{ clipPath: closed }, { clipPath: open }];
   return closing ? frames.reverse() : frames;
 }
 
