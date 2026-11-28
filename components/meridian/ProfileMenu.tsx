@@ -94,8 +94,8 @@ export default function ProfileMenu({
 
             {showSync ? <SyncRow /> : null}
 
-            <div className="pm__row">
-              <span>پوسته</span>
+            <div className="pm__row pm__row--appearance">
+              <span aria-hidden="true">پوسته</span>
               <SkinToggle />
             </div>
             <div className="pm__row">

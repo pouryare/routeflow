@@ -1,9 +1,11 @@
 "use client";
 
+import { Button } from "@heroui/react";
+import CardTable from "@/components/CardTable";
 import { FieldInput } from "@/components/FieldInput";
 import ToggleSwitch from "@/components/ToggleSwitch";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { friendlyError } from "@/lib/userMessage";
 import { Icon } from "@/components/meridian/Icon";
 import { useToast } from "@/components/ToastProvider";
@@ -36,6 +38,8 @@ export interface PrefsMatrix {
   types: MatrixRow[];
 }
 
+const CHANNELS = ["push", "telegram"] as const;
+
 const CHANNEL_LABEL: Record<Channel, string> = { push: "اعلان مرورگر", telegram: "تلگرام" };
 
 /** Catalogue categories, in the order the settings screen shows them. An unknown category
@@ -53,6 +57,20 @@ export default function NotificationSettings({ initial }: { initial: PrefsMatrix
   const [channels, setChannels] = useState(initial.channels);
   const [types, setTypes] = useState(initial.types);
   const [busy, setBusy] = useState<string | null>(null);
+  const pending = useRef(new Set<string>());
+  const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
+  const [quietDrafts, setQuietDrafts] = useState<Partial<Record<Channel, { start: string; end: string }>>>({});
+  const trackSave = useCallback(async (key: string, task: () => Promise<boolean>) => {
+    if (pending.current.has(key)) return false;
+    pending.current.add(key);
+    setSaving(new Set(pending.current));
+    try {
+      return await task();
+    } finally {
+      pending.current.delete(key);
+      setSaving(new Set(pending.current));
+    }
+  }, []);
   const toast = useToast();
   const push = usePushSubscription();
 
@@ -81,24 +99,30 @@ export default function NotificationSettings({ initial }: { initial: PrefsMatrix
     [toast]
   );
 
-  const patchChannel = useCallback(
-    async (channel: Channel, patch: Partial<ChannelState>) => {
-      const before = channels[channel];
-      setChannels((c) => ({ ...c, [channel]: { ...c[channel], ...patch } }));
+  const patchChannel = (channel: Channel, patch: Partial<ChannelState>) =>
+    trackSave(channel, async () => {
+      const before = Object.fromEntries(Object.keys(patch).map((key) => [key, channels[channel][key as keyof ChannelState]]));
+      setChannels((current) => ({ ...current, [channel]: { ...current[channel], ...patch } }));
       const ok = await send("/api/notifications/channels", "PUT", { channel, ...patch });
-      if (!ok) setChannels((c) => ({ ...c, [channel]: before }));
-    },
-    [channels, send]
-  );
+      if (!ok) setChannels((current) => ({ ...current, [channel]: { ...current[channel], ...before } }));
+      return ok;
+    });
 
-  const togglePref = useCallback(
-    async (code: string, channel: Channel, next: boolean) => {
-      setTypes((rows) => rows.map((r) => (r.code === code ? { ...r, [channel]: next } : r)));
+  async function saveQuietHours(channel: Channel) {
+    const draft = quietDrafts[channel];
+    if (!draft) return;
+    if (await patchChannel(channel, { quiet_start: draft.start || null, quiet_end: draft.end || null })) {
+      setQuietDrafts((current) => ({ ...current, [channel]: undefined }));
+    }
+  }
+
+  const togglePref = (code: string, channel: Channel, next: boolean) =>
+    trackSave(`${code}:${channel}`, async () => {
+      setTypes((rows) => rows.map((row) => row.code === code ? { ...row, [channel]: next } : row));
       const ok = await send("/api/notifications/prefs", "PUT", { type_code: code, channel, enabled: next });
-      if (!ok) setTypes((rows) => rows.map((r) => (r.code === code ? { ...r, [channel]: !next } : r)));
-    },
-    [send]
-  );
+      if (!ok) setTypes((rows) => rows.map((row) => row.code === code ? { ...row, [channel]: !next } : row));
+      return ok;
+    });
 
   async function connectTelegram() {
     setBusy("tg-connect");
@@ -195,9 +219,15 @@ export default function NotificationSettings({ initial }: { initial: PrefsMatrix
 
   return (
     <div dir="rtl" className="flex flex-col gap-5">
-      {(["push", "telegram"] as const).map((ch) => {
+      {CHANNELS.map((ch) => {
         const s = channels[ch];
         const off = !s.configured;
+        const channelSaving = saving.has(ch);
+        const draft = quietDrafts[ch] ?? { start: s.quiet_start ?? "", end: s.quiet_end ?? "" };
+        const changed = draft.start !== (s.quiet_start ?? "") || draft.end !== (s.quiet_end ?? "");
+        const editQuiet = (field: "start" | "end", value: string) => {
+          setQuietDrafts((current) => ({ ...current, [ch]: { ...draft, ...current[ch], [field]: value } }));
+        };
         return (
           <section key={ch} className="card p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
@@ -209,7 +239,7 @@ export default function NotificationSettings({ initial }: { initial: PrefsMatrix
               </div>
               <ToggleSwitch
                 on={s.enabled}
-                disabled={off}
+                disabled={off || channelSaving}
                 label={`${CHANNEL_LABEL[ch]} — کلید اصلی`}
                 onChange={() => patchChannel(ch, { enabled: !s.enabled })}
               />
@@ -220,12 +250,9 @@ export default function NotificationSettings({ initial }: { initial: PrefsMatrix
                 <span className="text-[length:var(--text-xs)] text-text-muted">شروع سکوت</span>
                 <FieldInput
                   type="time"
-                  defaultValue={s.quiet_start ?? ""}
-                  disabled={off}
-                  onBlur={(e) => {
-                    const v = e.target.value || null;
-                    if (v !== s.quiet_start) patchChannel(ch, { quiet_start: v });
-                  }}
+                  value={draft.start}
+                  disabled={off || channelSaving}
+                  onChange={(event) => editQuiet("start", event.target.value)}
                   className="text-[length:var(--text-sm)] text-text"
                 />
               </label>
@@ -233,18 +260,19 @@ export default function NotificationSettings({ initial }: { initial: PrefsMatrix
                 <span className="text-[length:var(--text-xs)] text-text-muted">پایان سکوت</span>
                 <FieldInput
                   type="time"
-                  defaultValue={s.quiet_end ?? ""}
-                  disabled={off}
-                  onBlur={(e) => {
-                    const v = e.target.value || null;
-                    if (v !== s.quiet_end) patchChannel(ch, { quiet_end: v });
-                  }}
+                  value={draft.end}
+                  disabled={off || channelSaving}
+                  onChange={(event) => editQuiet("end", event.target.value)}
                   className="text-[length:var(--text-sm)] text-text"
                 />
               </label>
+              <Button variant="secondary" className="touch" isDisabled={off || channelSaving || !changed}
+                onPress={() => void saveQuietHours(ch)}>
+                <Icon name="check" size="sm" /> ذخیره ساعات سکوت
+              </Button>
               <CheckField
                 checked={s.critical_breaks_quiet}
-                disabled={off}
+                disabled={off || channelSaving}
                 onChange={() => patchChannel(ch, { critical_breaks_quiet: !s.critical_breaks_quiet })}
               >
                 <span className="text-[length:var(--text-xs)] text-text-muted">
@@ -312,39 +340,36 @@ export default function NotificationSettings({ initial }: { initial: PrefsMatrix
             <h3 className="sechead__title sechead__title--minor mb-2">
               {CATEGORY_LABEL[category] ?? category}
             </h3>
-            <ul className="flex flex-col gap-1">
-              {rows.map((t) => {
-                const isDefault = t.push === (t.default_push === 1) && t.telegram === (t.default_telegram === 1);
-                return (
-                  <li
-                    key={t.code}
-                    className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] px-2 py-1.5 odd:bg-[color:var(--surface-tertiary)]"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-[length:var(--text-sm)] text-text">{t.name_fa}</span>
-                      {isDefault && (
-                        <span className="shrink-0 rounded-full border border-border px-1.5 py-px text-[length:var(--text-xs)] text-text-faint">
-                          پیش‌فرض
-                        </span>
-                      )}
-                    </span>
-                    <span className="flex shrink-0 items-center gap-4">
-                      {(["push", "telegram"] as const).map((ch) => (
-                        <span key={ch} className="flex items-center gap-1.5">
-                          <span className="text-[length:var(--text-xs)] text-text-faint">{CHANNEL_LABEL[ch]}</span>
-                          <ToggleSwitch
-                            on={t[ch]}
-                            disabled={!channels[ch].configured}
-                            label={`${t.name_fa} — ${CHANNEL_LABEL[ch]}`}
-                            onChange={() => togglePref(t.code, ch, !t[ch])}
+            <CardTable className="notification-matrix w-full border-collapse text-sm">
+              <thead>
+                <tr>
+                  <th scope="col" className="py-2 text-start">نوع اعلان</th>
+                  {CHANNELS.map((channel) => <th key={channel} scope="col" className="py-2 text-start">{CHANNEL_LABEL[channel]}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const isDefault = row.push === (row.default_push === 1) && row.telegram === (row.default_telegram === 1);
+                  return (
+                    <tr key={row.code} className="border-t border-border">
+                      <th scope="row" className="py-2 text-start font-medium">
+                        {row.name_fa}
+                        {isDefault && <span className="ms-2 text-xs font-normal text-text-muted">پیش‌فرض</span>}
+                      </th>
+                      {CHANNELS.map((channel) => (
+                        <td key={channel} className="py-1">
+                          <ToggleSwitch on={row[channel]}
+                            disabled={!channels[channel].configured || saving.has(`${row.code}:${channel}`)}
+                            label={`${row.name_fa} — ${CHANNEL_LABEL[channel]}`}
+                            onChange={() => void togglePref(row.code, channel, !row[channel])}
                           />
-                        </span>
+                        </td>
                       ))}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </CardTable>
           </div>
         ))}
       </section>

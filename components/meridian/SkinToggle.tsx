@@ -1,38 +1,35 @@
 "use client";
 
+import { Radio, RadioGroup } from "@heroui/react";
 import { useTheme } from "@/components/ThemeToggle";
-import { switchTheme } from "@/lib/theme";
+import { isTheme, switchTheme } from "@/lib/theme";
 
-/** The artifact's sun/moon toggle: one disc, morphed.
- *
- *  Both glyphs are always in the DOM and cross-fade with a rotation, rather than one
- *  <svg> being swapped for another — a swap reads as a state change, this reads as a
- *  transition. Which one shows is decided entirely in CSS from :root[data-skin], so the
- *  button itself has no idea which icon is visible.
- *
- *  The page itself changes through a circle from this button (switchTheme).
- *
- *  Drives the SAME stored preference as the map's own toggle (lib/theme.ts writes
- *  data-theme and data-skin together), so flipping it here flips the map too.
- */
+const OPTIONS = [
+  { id: "light", label: "روشن" },
+  { id: "dark", label: "تاریک" },
+] as const;
+
 export default function SkinToggle() {
   const [theme] = useTheme();
 
   return (
-    <button
-      className="themeToggle"
-      type="button"
-      aria-label="تغییر پوستهٔ روشن و تاریک"
-      aria-pressed={theme === "dark"}
-      onClick={(e) => switchTheme(theme === "dark" ? "light" : "dark", e)}
-    >
-      <svg className="sun" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="12" r="4.2" />
-        <path d="M12 2.6v2.2M12 19.2v2.2M21.4 12h-2.2M4.8 12H2.6M18.6 5.4l-1.6 1.6M7 17l-1.6 1.6M18.6 18.6L17 17M7 7L5.4 5.4" />
-      </svg>
-      <svg className="moon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z" />
-      </svg>
-    </button>
+    <RadioGroup aria-label="پوستهٔ برنامه" orientation="horizontal" value={theme} className="appearance-picker"
+      onChange={(value) => {
+        if (isTheme(value) && value !== theme) switchTheme(value, { clientX: 0, clientY: 0, detail: 0 });
+      }}>
+      {OPTIONS.map(({ id, label }) => (
+        <Radio key={id} value={id} className="appearance-picker__option">
+          <Radio.Content className="touch appearance-picker__choice">
+            <span className="appearance-picker__preview" data-preview-skin={id} aria-hidden="true">
+              <span /><span />
+            </span>
+            <span className="flex items-center gap-2">
+              <Radio.Control><Radio.Indicator /></Radio.Control>
+              {label}
+            </span>
+          </Radio.Content>
+        </Radio>
+      ))}
+    </RadioGroup>
   );
 }
