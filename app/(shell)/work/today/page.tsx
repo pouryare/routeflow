@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import CreditDeckEntry from "@/components/flows/CreditDeckEntry";
 import ClaimsInboxEntry from "@/components/expenses/ClaimsInboxEntry";
 import { claimsToDecide } from "@/lib/repo/expenseClaims";
@@ -38,6 +39,14 @@ import SetupChecklistCard from "@/components/today/SetupChecklistCard";
 import { setupFor } from "@/lib/repo/setupChecklist";
 import WrapUpCard from "@/components/today/WrapUpCard";
 import { wrapUpFor, wrapUpEmpty } from "@/lib/repo/wrapUp";
+import { quickActionsFor, type QuickActionId } from "@/lib/mobileNav";
+import { Icon } from "@/components/meridian/Icon";
+
+const shortcutDetails: Partial<Record<QuickActionId, string>> = {
+  order: "برای مشتری ثبت کنید",
+  payment: "دریافت مشتری را ثبت کنید",
+  complaint: "مشکل مشتری را پیگیری کنید",
+};
 
 export const metadata = pageMetadata("/work/today");
 
@@ -128,6 +137,7 @@ export default async function SalesTodayPage() {
       {setup && setup.percent < 100 && <SetupChecklistCard steps={setup.steps} percent={setup.percent} minutesLeft={setup.minutesLeft} />}
       <FirstStepsCard />
 
+      <TodayShortcuts role={session.role} />
       <ActionCards cards={await suggestionsFor(session)} />
 
       {earnings && <EarningsCard e={earnings} />}
@@ -135,5 +145,26 @@ export default async function SalesTodayPage() {
 
       <Briefing data={data} variant="meridian" />
     </div>    </>
+  );
+}
+
+function TodayShortcuts({ role }: Parameters<typeof quickActionsFor>[0]) {
+  const shortcuts = quickActionsFor({ role }).flatMap((action) =>
+    action.href ? [{ ...action, href: action.href }] : []);
+  if (shortcuts.length === 0) return null;
+  return (
+    <section className="today-shortcuts" aria-labelledby="today-shortcuts-title">
+      <h2 id="today-shortcuts-title" className="sechead__title">دسترسی سریع</h2>
+      <div className="today-shortcuts__grid">
+        {shortcuts.map((action) => (
+          <Link key={action.id} href={action.href} className="card today-shortcuts__item">
+            <Icon name={action.icon} size="md" />
+            <span><strong>{action.label}</strong>
+              {shortcutDetails[action.id] && <small>{shortcutDetails[action.id]}</small>}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }

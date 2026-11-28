@@ -18,7 +18,6 @@ import type { BusinessRow, CrmView } from "@/lib/repo/crm/businesses";
 import { faDigits } from "@/lib/crm/vocab";
 import { useFavourites } from "@/lib/useFavourites";
 import { toggleFavourite as toggleId } from "@/lib/favourites";
-import StickyAction from "@/components/mobile/StickyAction";
 import { useToast } from "@/components/ToastProvider";
 import { tehranTodayIso } from "@/lib/jalali";
 import Link from "next/link";
@@ -71,6 +70,7 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
   const toast = useToast();
   const stopSelecting = () => { setSelecting(false); setPicked([]); };
   async function addPickedToPlan() {
+    if (adding) return;
     setAdding(true);
     const results = await Promise.all(picked.map((id) =>
       fetch("/api/visit-plans", {
@@ -82,7 +82,8 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
     const ok = results.filter(Boolean).length;
     toast(ok === picked.length ? `${faDigits(String(ok))} مشتری به برنامهٔ امروز اضافه شد.` : `${faDigits(String(ok))} از ${faDigits(String(picked.length))} مشتری اضافه شد؛ بقیه نشد.`, ok === picked.length ? "success" : "error");
     setAdding(false);
-    stopSelecting();
+    if (ok === picked.length) stopSelecting();
+    else setPicked(picked.filter((_, index) => !results[index]));
   }
   // While a CRM tutorial runs the list shows its «نمونه» rows; the real ones come back after.
   const listed = useTutorialData("crm-rows", rows);
@@ -92,6 +93,7 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
   const loading = !failed && loadedKey !== key;
   const shown = loadedKey !== key ? [] : onlyFavs ? listed.filter((r) => favs.includes(r.id)) : listed;
   const filtered = view !== "all" || Boolean(q.trim() || segmentId || onlyFavs);
+  const selectionOpen = selecting && picked.length > 0;
 
   const load = useCallback(async (v: CrmView, query: string, segment: number | null, signal?: AbortSignal) => {
     const request = ++latestRequest.current;
@@ -140,7 +142,7 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
   };
 
   return (
-    <div style={{ display: "grid", gap: 12, padding: "0 16px 96px" }}>
+    <div className={`crm-board${selectionOpen ? " crm-board--selecting" : ""}`}>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <div className="min-w-0 flex-1" data-tour="crm:search">
           <AnswerSearch
@@ -165,21 +167,14 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
           <Icon name="heart" size="md" filled={onlyFavs} />
           دلخواه‌ها<i>{faDigits(String(favs.length))}</i>
         </button>
-        {shown.length > 0 && mapAction ? (
-          // S14 + T14: the picked customers, or else the list as filtered, opened on the map; the action list says who may.
-          <Link href={mapAction.href!(selecting && picked.length > 0 ? picked : shown.map((r) => r.id))} prefetch={false} className="inline-flex items-center gap-[var(--space-2)]" data-tour="crm:on-map">
+        {shown.length > 0 && mapAction && !selectionOpen ? (
+          <Link href={mapAction.href!(shown.map((r) => r.id))} prefetch={false} className="inline-flex items-center gap-[var(--space-2)]" data-tour="crm:on-map">
             <Icon name={mapAction.icon} size="md" />
-            {selecting && picked.length > 0 ? `${faDigits(String(picked.length))} انتخاب‌شده روی نقشه` : "فهرست روی نقشه"}
+            فهرست روی نقشه
           </Link>
         ) : null}
-        {selecting && picked.length > 0 && bulk.reps.length > 0 ? (
-          <button type="button" onClick={() => setBulkOpen(true)} data-tour="crm:bulk">
-            <Icon name="user" size="md" />
-            تغییر گروهی
-          </button>
-        ) : null}
         {canPlan ? (
-          <button type="button" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+          <button type="button" aria-pressed={selecting} disabled={adding} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
             <Icon name={selecting ? "x" : "check"} size="md" />
             {selecting ? "لغو انتخاب" : "انتخاب"}
           </button>
@@ -204,7 +199,9 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
         ) : null}
         {shown.map((row) => (
           <BusinessCard key={row.id} row={row} favourite={favs.includes(row.id)} onFavourite={(r) => toggleFav(r.id)}
-            selected={selecting ? picked.includes(row.id) : undefined} onSelect={selecting ? (r) => setPicked((cur) => toggleId(cur, r.id)) : undefined} mode={NEXT_MODE.has(view) ? "next" : "business"} highlight={highlight === row.id}
+            selected={selecting ? picked.includes(row.id) : undefined} onSelect={selecting ? (r) => {
+              if (!adding) setPicked((cur) => toggleId(cur, r.id));
+            } : undefined} mode={NEXT_MODE.has(view) ? "next" : "business"} highlight={highlight === row.id}
             onCall={onCall} onOpen={(r) => setSheet({ id: r.id, name: r.business_name })} onNavigate={onNavigate} />
         ))}
       </div>
@@ -235,15 +232,24 @@ export default function CrmBoard({ initialRows, initialCounts, initialView, canP
           onTalkedNow={(id) => setCall({ kind: "call", customerId: id, entry: "talked_now", open: true })}
         />
       ) : null}
-      {selecting && picked.length > 0 ? (
+      {selectionOpen ? (
         <div data-has-primary-bar>
-        <StickyAction
-          icon="calendar-plus"
-          label={`افزودن ${faDigits(String(picked.length))} مشتری به برنامهٔ امروز`}
-          busy={adding ? "در حال افزودن…" : undefined}
-          disabled={adding}
-          onClick={() => void addPickedToPlan()}
-        />
+          <section aria-label="عملیات مشتریان انتخاب‌شده" className="sticky-action crm-selection">
+            <span role="status">{faDigits(String(picked.length))} مشتری انتخاب شده</span>
+            <button type="button" className="touch" disabled={adding} onClick={() => void addPickedToPlan()}>
+              <Icon name="calendar-plus" size="sm" /> {adding ? "در حال افزودن…" : "افزودن به برنامهٔ امروز"}
+            </button>
+            {bulk.reps.length > 0 && (
+              <button type="button" className="touch" disabled={adding} onClick={() => setBulkOpen(true)} data-tour="crm:bulk">
+                <Icon name="user" size="sm" /> تغییر گروهی
+              </button>
+            )}
+            {mapAction?.href && (
+              <Link href={mapAction.href(picked)} className="touch" prefetch={false} data-tour="crm:on-map">
+                <Icon name={mapAction.icon} size="sm" /> روی نقشه
+              </Link>
+            )}
+          </section>
         </div>
       ) : null}
       <BulkEditSheet open={bulkOpen} ids={picked} reps={bulk.reps} groups={bulk.groups} onClose={() => setBulkOpen(false)} onDone={() => { setBulkOpen(false); stopSelecting(); void load(view, q, segmentId); }} />
