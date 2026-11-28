@@ -41,14 +41,23 @@ export default function Board({
   const [outcomeFor, setOutcomeFor] = useState<{ cardId: number; toLane: string; key: number; open: boolean } | null>(null);
   const outcomeKey = useRef(0);
   const [log, setLog] = useState<string>("");
+  const activeView = useRef({ view: initialView, kind: initialBoard.kind ?? "outreach" });
+  const latestLoad = useRef(0);
+  const pendingMoves = useRef(new Set<number>());
 
   const refetch = useCallback(
     async (v: BoardView, k: string) => {
+      const request = ++latestLoad.current;
       const qs = new URLSearchParams({ view: v });
       if (v === "workflow") qs.set("kind", k);
-      const res = await fetch(`/api/board?${qs}`);
-      const j = (await res.json()) as { ok: boolean; board?: BoardData };
-      if (j.ok && j.board) setBoard(j.board);
+      try {
+        const response = await fetch(`/api/board?${qs}`);
+        const data = await response.json() as { ok: boolean; board?: BoardData };
+        if (!response.ok || !data.ok || !data.board) throw new Error("Board unavailable");
+        if (request === latestLoad.current) setBoard(data.board);
+      } catch {
+        if (request === latestLoad.current) setLog("تابلو به‌روز نشد؛ نما را دوباره انتخاب کنید.");
+      }
     },
     []
   );
@@ -57,31 +66,41 @@ export default function Board({
      watching the state: the effect set state on every render that followed it, and the
      first board already arrives from the server, so there is nothing to fetch on mount. */
   const pickView = (v: BoardView) => {
+    activeView.current = { view: v, kind: wfKind };
     setView(v);
     void refetch(v, wfKind);
   };
   const pickKind = (k: string) => {
+    activeView.current = { view: "workflow", kind: k };
     setWfKind(k);
     void refetch("workflow", k);
   };
 
   const commitMove = useCallback(
     async (card: TaskCard, toLane: string, outcomeCode?: string) => {
+      if (pendingMoves.current.has(card.id)) return;
+      pendingMoves.current.add(card.id);
       setMenuId(null);
       setOutcomeFor(null);
-      const res = await fetch(`/api/tasks/${card.id}/move`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ view, to_lane: toLane, outcome_code: outcomeCode }),
-      });
-      const j = await res.json().catch(() => ({ ok: false }));
-      if (j.ok) {
-        const label = lanesFor(view, card.kind).find((l) => l.id === toLane)?.label ?? toLane;
-        setLog(`«${card.title.slice(0, 26)}» → ${label} · در هر سه نما همگام شد`);
+      setLog("در حال انتقال کار…");
+      try {
+        const response = await fetch(`/api/tasks/${card.id}/move`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ view, to_lane: toLane, outcome_code: outcomeCode }),
+        });
+        const data = await response.json() as { ok?: boolean };
+        if (!response.ok || !data.ok) throw new Error("Move failed");
+        const label = lanesFor(view, card.kind).find((lane) => lane.id === toLane)?.label ?? toLane;
+        setLog(`«${card.title}» به «${label}» منتقل شد.`);
+      } catch {
+        setLog(`انتقال «${card.title}» انجام نشد؛ دوباره تلاش کنید.`);
+      } finally {
+        pendingMoves.current.delete(card.id);
+        await refetch(activeView.current.view, activeView.current.kind);
       }
-      await refetch(view, wfKind);
     },
-    [view, wfKind, refetch]
+    [view, refetch]
   );
 
   /** A drop into a lane that closes an outreach task asks for an outcome first (reusing
@@ -119,6 +138,7 @@ export default function Board({
             key={v}
             type="button"
             className={`btn ${view === v ? "solid" : "ghost"}`}
+            aria-pressed={view === v}
             onClick={() => pickView(v)}
           >
             <Icon name="grip-vertical" size="md" />
@@ -133,6 +153,7 @@ export default function Board({
               key={k.key}
               type="button"
               className={`btn ${wfKind === k.key ? "solid" : "ghost"}`}
+              aria-pressed={wfKind === k.key}
               onClick={() => pickKind(k.key)}
             >
               <Icon name="package" size="md" />
@@ -265,7 +286,11 @@ export default function Board({
                       </span>
                       <button
                         type="button"
-                        aria-label="انتقال"
+                        aria-label={`انتقال ${card.title}`}
+                        aria-expanded={menuId === card.id}
+                        aria-controls={menuId === card.id ? `move-task-${card.id}` : undefined}
+                        id={`move-task-trigger-${card.id}`}
+                        className="touch inline-flex items-center gap-2"
                         style={{
                           border: "1px solid var(--border-strong)",
                           background: "var(--surface-secondary)",
@@ -280,12 +305,22 @@ export default function Board({
                             setMenuId(menuId === card.id ? null : card.id);
                         }}
                       >
-                        <Icon name="more" size="sm" />
+                        <Icon name="more" size="sm" /> انتقال
                       </button>
                     </div>
 
                     {menuId === card.id ? (
                       <div
+                        id={`move-task-${card.id}`}
+                        role="group"
+                        aria-label="مقصد انتقال"
+                        onKeyDown={(event) => {
+                          if (event.key !== "Escape") return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          document.getElementById(`move-task-trigger-${card.id}`)?.focus();
+                          setMenuId(null);
+                        }}
                         style={{
                           marginTop: 8,
                           borderTop: "1px dashed var(--border-strong)",
@@ -301,8 +336,10 @@ export default function Board({
                             <button
                               key={l.id}
                               type="button"
+                              className="touch"
                               onClick={(e) => {
                                 e.stopPropagation();
+                                document.getElementById(`move-task-trigger-${card.id}`)?.focus();
                                 void move(card, l.id);
                               }}
                               style={{
@@ -358,7 +395,7 @@ export default function Board({
         </>
       </div>
 
-      <div className="hint" aria-live="polite">
+      <div className="hint" role="status">
         {log ? <span>{log}</span> : <span>یک کارت را جابه‌جا کنید تا در هر سه نما هم‌گام شود.</span>}
       </div>
 

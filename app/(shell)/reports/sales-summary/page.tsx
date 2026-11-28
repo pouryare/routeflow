@@ -1,3 +1,4 @@
+import ChartFrame from "@/components/charts/ChartFrame";
 import { CardHelp } from "@/components/meridian/CardHelp";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -123,31 +124,24 @@ export default async function SalesHomePage() {
 
       <div>
         <div className="kblock">
-          <div className="bhead">
-            <div>
-              <h2>روند فروش</h2>
-              <div className="n">میلیون تومان در روز · نقطه‌ها را لمس کنید</div>
-            </div>
-            <div className="acts">
-              <span className="btn ghost">هفت روز</span>
-            </div>
-            <CardHelp id="card.sales-trend" />
-          </div>
-          {spark.length > 1 ? (
-            <>
-              <SalesSpark points={spark} max={sparkMax} ariaLabel="نمودار فروش هفت روز گذشته" />
-              <div className="legend">
-                <span><i className="sw-a" />این هفته</span>
-                <span><i className="sw-b" />هفتهٔ پیش</span>
-              </div>
-            </>
-          ) : (
-            <div className="chartbox">
-              <p className="m-0 py-10 text-center" style={{ color: "var(--muted)" }}>
-                هنوز فروش تحویل‌شده‌ای برای رسم نمودار ثبت نشده است.
-              </p>
-            </div>
-          )}
+          <ChartFrame
+            title="روند فروش"
+            headingLevel={2}
+            subtitle="فروش روزانه در هفت روز اخیر و هفت روز پیش از آن"
+            actions={<CardHelp id="card.sales-trend" />}
+            legend={[
+              { label: "این هفته", color: "var(--accent)" },
+              { label: "هفتهٔ پیش", color: "var(--serie-b)" },
+            ]}
+            rows={spark.length > 1 ? recent.map((day, index) => ({
+              label: faJalaliDate(day.key),
+              value: `این هفته ${faToman(day.value)} · هفتهٔ پیش ${prior[index] ? faToman(prior[index].value) : "—"}`,
+            })) : []}
+            valueHeader="فروش روزانه"
+            empty="هنوز فروش تحویل‌شده‌ای برای رسم نمودار ثبت نشده است."
+          >
+            <SalesSpark points={spark} max={sparkMax} ariaLabel="نمودار فروش هفت روز گذشته" />
+          </ChartFrame>
         </div>
 
         <SalesTeamCard

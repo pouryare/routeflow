@@ -1,3 +1,4 @@
+import ActivityTimeline from "@/components/ActivityTimeline";
 import CardTable from "@/components/CardTable";
 import BooksButton from "@/components/accounting/BooksButton";
 import Link from "next/link";
@@ -290,50 +291,21 @@ export default async function OrderDetailPage({
           an order that has never shipped says so in a sentence. */}
       <section className="mt-[var(--space-5)]">
         <h2 className="sechead__title">تلاش‌های تحویل</h2>
-        {attempts.length === 0 ? (
-          <p className="m-0 mt-[var(--space-2)] text-[length:var(--text-sm)] text-[var(--muted)]">
-            برای این سفارش هنوز تلاشی برای تحویل ثبت نشده است.
-          </p>
-        ) : (
-          <ol className="m-0 mt-[var(--space-3)] flex list-none flex-col gap-[var(--space-2)] p-0">
-            {attempts.map((a) => (
-              <li
-                key={a.id}
-                className="rounded-[var(--radius-md)] border border-[var(--border)] p-[var(--space-3)]"
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-[var(--space-2)]">
-                  <span className="text-[length:var(--text-sm)] font-medium text-[var(--foreground)]">
-                    تلاش {faNum(a.seq)} · {ATTEMPT_LABEL[a.status] ?? "نامشخص"}
-                  </span>
-                  <span className="text-[length:var(--text-xs)] tabular-nums text-[var(--muted)]">
-                    {a.actual_arrival
-                      ? faJalaliDateTime(a.actual_arrival)
-                      : a.planned_arrival
-                        ? `برنامه: ${faJalaliDateTime(a.planned_arrival)}`
-                        : "—"}
-                  </span>
-                </div>
-                {(a.fail_reason || a.delay_reason) && (
-                  <p className="m-0 mt-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
-                    {a.fail_reason ? `دلیل ناموفقی: ${a.fail_reason}` : null}
-                    {a.fail_reason && a.delay_reason ? " · " : null}
-                    {a.delay_reason ? `دلیل تأخیر: ${a.delay_reason}` : null}
-                  </p>
-                )}
-                {a.code_ok !== null && (
-                  <p className="m-0 mt-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
-                    {a.code_ok ? "کد تحویل درست گفته شد" : "کد تحویل با کد سفارش نمی‌خواند"}
-                  </p>
-                )}
-                {a.receiver_name && (
-                  <p className="m-0 mt-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
-                    تحویل به {a.receiver_name}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
+        <ActivityTimeline label="تلاش‌های تحویل" empty="برای این سفارش هنوز تلاشی برای تحویل ثبت نشده است."
+          entries={attempts.map((attempt) => ({
+            id: attempt.id,
+            title: `تلاش ${faNum(attempt.seq)} · ${ATTEMPT_LABEL[attempt.status] ?? "نامشخص"}`,
+            at: attempt.actual_arrival ?? attempt.planned_arrival,
+            timeLabel: !attempt.actual_arrival && attempt.planned_arrival ? "زمان برنامه‌ریزی‌شده" : undefined,
+            detail: (
+              <>
+                {attempt.fail_reason && <p className="m-0">دلیل ناموفقی: {attempt.fail_reason}</p>}
+                {attempt.delay_reason && <p className="m-0">دلیل تأخیر: {attempt.delay_reason}</p>}
+                {attempt.code_ok !== null && <p className="m-0">{attempt.code_ok ? "کد تحویل درست گفته شد" : "کد تحویل با کد سفارش نمی‌خواند"}</p>}
+                {attempt.receiver_name && <p className="m-0">تحویل به {attempt.receiver_name}</p>}
+              </>
+            ),
+          }))} />
       </section>
 
       {order.status === "DRAFT" ? (

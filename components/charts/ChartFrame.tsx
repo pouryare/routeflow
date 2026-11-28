@@ -25,6 +25,8 @@ export interface LegendEntry {
  */
 export default function ChartFrame({
   title,
+  headingLevel = 3,
+  actions,
   subtitle,
   legend,
   rows,
@@ -33,6 +35,8 @@ export default function ChartFrame({
   children,
 }: {
   title: string;
+  headingLevel?: 2 | 3;
+  actions?: ReactNode;
   subtitle?: string;
   legend?: LegendEntry[];
   /** The same numbers the chart draws, for the table. */
@@ -42,12 +46,16 @@ export default function ChartFrame({
   empty?: string;
   children: ReactNode;
 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   const isEmpty = rows !== undefined && rows.length === 0;
 
   return (
     <figure className="card m-0 p-[var(--space-4)]">
       <figcaption className="mb-[var(--space-3)]">
-        <h3 className="m-0 text-[length:var(--text-base)] font-medium text-[var(--foreground)]">{title}</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Heading className="m-0 text-[length:var(--text-base)] font-medium text-[var(--foreground)]">{title}</Heading>
+          {actions}
+        </div>
         {subtitle && (
           <p className="m-0 mt-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
             {subtitle}
@@ -83,7 +91,7 @@ export default function ChartFrame({
 
           {rows && rows.length > 0 && (
             <details className="mt-[var(--space-3)]">
-              <summary className="cursor-pointer text-[length:var(--text-xs)] text-[var(--muted)] hover:text-[var(--foreground)]">
+              <summary className="touch min-h-11 cursor-pointer text-[length:var(--text-xs)] text-[var(--muted)] hover:text-[var(--foreground)]">
                 جدول داده‌ها
               </summary>
               <CardTable className="mt-[var(--space-2)] w-full border-collapse text-[length:var(--text-xs)]">

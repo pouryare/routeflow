@@ -6024,3 +6024,27 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   outline-offset: -2px;
   border-radius: var(--radius);
 }
+
+.meridian .activity-timeline__item {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  position: relative;
+  padding-block: 8px 16px;
+}
+.meridian .activity-timeline__item:not(:last-child)::before {
+  position: absolute;
+  content: "";
+  inset-inline-start: 15px;
+  inset-block: 26px -8px;
+  border-inline-start: 1px solid var(--border);
+}
+.meridian .activity-timeline__marker {
+  display: grid;
+  place-items: center;
+  position: relative;
+  block-size: 32px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-soft-foreground);
+}

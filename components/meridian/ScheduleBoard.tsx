@@ -1,7 +1,7 @@
 "use client";
 
 import { CardHelp } from "@/components/meridian/CardHelp";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { faNum } from "@/lib/format";
 import { faJalaliDate, jalaliToIsoDate, JALALI_MONTHS } from "@/lib/jalali";
 import { tripPurpose } from "@/lib/tripPurpose";
@@ -66,7 +66,8 @@ export default function ScheduleBoard({
    *  signal, and "a model thinks the air is bad" is precisely the case that rule exists for. */
   air: Record<number, AirBand>;
 }) {
-  const [sel, setSel] = useState(today);
+  const [sel, setSel] = useState(Math.max(1, Math.min(days, today)));
+  const calendar = useRef<HTMLDivElement>(null);
   const selIso = jalaliToIsoDate(jy, jm, sel);
 
   const visitsForDay = useMemo(() => visits.filter((v) => v.planned_date === selIso), [visits, selIso]);
@@ -87,7 +88,23 @@ export default function ScheduleBoard({
           <CardHelp id="card.schedule-month" />
         </div>
         <div className="cal">
-          <div className="calgrid">
+          <div ref={calendar} className="calgrid" role="group" aria-label="روزهای ماه"
+            onKeyDown={(event) => {
+              const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-schedule-day]");
+              if (!button) return;
+              const day = Number(button.dataset.scheduleDay);
+              const start = day - ((leadingBlanks + day - 1) % 7);
+              const positions: Record<string, number | undefined> = {
+                ArrowRight: day - 1, ArrowLeft: day + 1, ArrowUp: day - 7, ArrowDown: day + 7,
+                Home: start, End: start + 6,
+              };
+              const next = positions[event.key];
+              if (next === undefined) return;
+              event.preventDefault();
+              const selected = Math.max(1, Math.min(days, next));
+              setSel(selected);
+              calendar.current?.querySelector<HTMLButtonElement>(`[data-schedule-day="${selected}"]`)?.focus();
+            }}>
             {dow.map((d) => (
               <div className="dow" key={d}>
                 {d}
@@ -104,6 +121,12 @@ export default function ScheduleBoard({
                 onClick={() => setSel(d)}
                 aria-current={d === today ? "date" : undefined}
                 aria-pressed={sel === d}
+                tabIndex={sel === d ? 0 : -1}
+                data-schedule-day={d}
+                aria-label={[
+                  faJalaliDate(jalaliToIsoDate(jy, jm, d)), holidays.get(d)?.title_fa,
+                  weather[d]?.label, air[d] && air[d] !== "good" ? AIR_BAND_LABEL_FA[air[d]] : undefined,
+                ].filter(Boolean).join("، ")}
               >
                 <Icon name="calendar" size="md" />
                 <span>{faNum(d)}</span>
@@ -152,8 +175,8 @@ export default function ScheduleBoard({
               {faJalaliDate(selIso)}
               {sel === today ? " · امروز" : ""}
             </h2>
-            <div className="n">
-              {faNum(visitsForDay.length)} بازدید · {faNum(runsForDay.length)} سفر تحویل
+            <div className="n" role="status">
+              {faJalaliDate(selIso)} · {faNum(visitsForDay.length)} بازدید · {faNum(runsForDay.length)} سفر تحویل
             </div>
           </div>
           <CardHelp id="card.schedule-day" />
