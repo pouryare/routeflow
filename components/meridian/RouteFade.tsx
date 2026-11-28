@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, ViewTransition, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { motionAllowed, pressPoint, revealFrames } from "@/lib/pressReveal";
+import { circleClips, motionAllowed, pressPoint } from "@/lib/pressReveal";
 
 export default function RouteFade({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -50,6 +50,7 @@ export default function RouteFade({ children }: { children: ReactNode }) {
     const page = content.current;
     if (!page || page === lastRevealed.current || !motionAllowed() ||
         historyPath.current === location.pathname) return;
+    stopReveal.current?.();
     lastRevealed.current = page;
     const press = pending.current;
     const point = press?.path === location.pathname ? press.point : null;
@@ -57,45 +58,54 @@ export default function RouteFade({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     // Snapshots paint in the top layer, above sticky chrome. Restrict that layer
     // to the visible content strip, including when the departing page was scrolled.
-    const top = Math.max(0, document.querySelector(".chrome")?.getBoundingClientRect().bottom ?? 0);
-    const bar = document.querySelector(".bottomnav")?.getBoundingClientRect();
-    const bottom = bar?.height ? Math.max(0, innerHeight - bar.top) : 0;
-    const inset = `inset(${top}px 0 ${bottom}px)`;
-    const boundary = root.animate([{ clipPath: inset }, { clipPath: inset }], {
-      pseudoElement: "::view-transition", duration: 1, fill: "forwards",
-    });
-    const clip = root.animate(revealFrames(point, page.getBoundingClientRect()), {
-      pseudoElement: "::view-transition-new(route-content)",
-      duration: point ? 220 : 150, easing: "ease-out", fill: "backwards",
-    });
+    function measure(page: HTMLElement) {
+      const top = Math.max(0, document.querySelector(".chrome")?.getBoundingClientRect().bottom ?? 0);
+      const bar = document.querySelector(".bottomnav")?.getBoundingClientRect();
+      const bottom = bar?.height ? Math.max(0, innerHeight - bar.top) : 0;
+      root.style.setProperty("--route-reveal-inset", `inset(${top}px 0 ${bottom}px)`);
+      if (point) {
+        const bounds = page.getBoundingClientRect();
+        const visible = { left: 0, top, width: innerWidth, height: Math.max(0, innerHeight - top - bottom) };
+        const { closed, open } = circleClips(point, bounds, visible);
+        root.style.setProperty("--route-reveal-closed", closed);
+        root.style.setProperty("--route-reveal-open", open);
+      }
+    }
 
-    // A streamed loading boundary may commit ahead of its page. Keep the outgoing
-    // snapshot visible, leaving chrome live for a second navigation.
     let observer: MutationObserver | undefined;
     let waitLimit: ReturnType<typeof setTimeout> | undefined;
+    const cleanup = () => {
+      if (stopReveal.current !== cleanup) return;
+      stopReveal.current = null;
+      clearTimeout(waitLimit);
+      observer?.disconnect();
+      page.inert = false;
+      delete root.dataset.routeReveal;
+      delete root.dataset.routeRevealWaiting;
+      root.style.removeProperty("--route-reveal-inset");
+      root.style.removeProperty("--route-reveal-closed");
+      root.style.removeProperty("--route-reveal-open");
+    };
+
+    // React runs onShare before the browser captures the incoming page. Set the
+    // CSS for the first frame here, including a paused frame during streaming.
+    measure(page);
+    root.dataset.routeReveal = point ? "circle" : "fade";
     if (page.querySelector("[data-route-loading]")) {
-      clip.pause();
-      // If streaming stalls, surface Next’s loading state and release the snapshot.
-      waitLimit = setTimeout(() => cleanup(), 1500);
+      root.dataset.routeRevealWaiting = "";
       page.inert = true;
+      // If streaming stalls, surface Next’s loading state and release the snapshot.
+      waitLimit = setTimeout(cleanup, 1500);
       observer = new MutationObserver(() => {
         if (page.querySelector("[data-route-loading]")) return;
         observer?.disconnect();
         clearTimeout(waitLimit);
         page.inert = false;
-        (clip.effect as KeyframeEffect).setKeyframes(revealFrames(point, page.getBoundingClientRect()));
-        clip.play();
+        measure(page);
+        delete root.dataset.routeRevealWaiting;
       });
       observer.observe(page, { childList: true, subtree: true });
     }
-    const cleanup = () => {
-      if (stopReveal.current === cleanup) stopReveal.current = null;
-      clearTimeout(waitLimit);
-      observer?.disconnect();
-      page.inert = false;
-      clip.cancel();
-      boundary.cancel();
-    };
     stopReveal.current = cleanup;
     return cleanup;
   }

@@ -5,7 +5,7 @@
  *  in a vehicle at night. Light is a first-class equal with its own palette and its own
  *  elevation model (see MASTER.md), but it is opt-in.
  */
-import { motionAllowed, revealFrames, pressPoint } from "./pressReveal";
+import { circleClips, motionAllowed, pressPoint } from "./pressReveal";
 import { playSound } from "./sound";
 
 export type Theme = "dark" | "light";
@@ -102,24 +102,26 @@ export function switchTheme(theme: Theme, event: Pick<MouseEvent, "clientX" | "c
     return;
   }
 
-  const shrink = theme === "dark" && !!point;
-  root.dataset.themeReveal = shrink ? "shrink" : "grow";
+  if (point) {
+    const { closed, open } = circleClips(point, { left: 0, top: 0, width: innerWidth, height: innerHeight });
+    root.style.setProperty("--theme-reveal-closed", closed);
+    root.style.setProperty("--theme-reveal-open", open);
+  }
+  root.dataset.themeReveal = !point ? "fade" : theme === "dark" ? "shrink" : "grow";
   const transition = document.startViewTransition(() => {
     if (ticket === request) applyTheme(theme);
   });
   activeTransition = transition;
-  void transition.ready.then(() => {
-    if (ticket !== request) return;
-    root.animate(revealFrames(point, { left: 0, top: 0, width: innerWidth, height: innerHeight }, shrink), {
-      duration: point ? 560 : 160,
-      easing: shrink ? "ease-in" : "ease-out",
-      pseudoElement: shrink ? "::view-transition-old(root)" : "::view-transition-new(root)",
-    });
-  }).catch(() => {});
-  void transition.finished.finally(() => {
+  // A viewport change or competing navigation can skip the animation. The
+  // browser still runs the update callback and settles the transition.
+  void transition.ready.catch(() => {});
+  const cleanup = () => {
     if (activeTransition === transition) {
       activeTransition = undefined;
       delete root.dataset.themeReveal;
+      root.style.removeProperty("--theme-reveal-closed");
+      root.style.removeProperty("--theme-reveal-open");
     }
-  });
+  };
+  void transition.finished.then(cleanup, cleanup);
 }

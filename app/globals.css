@@ -620,12 +620,32 @@ body {
    `view-transition-name: none` on :root, which leaves the browser nothing to photograph
    and ends the transition at once; the root is named again for the switch only. */
 :root[data-theme-reveal] { view-transition-name: root; }
+:root[data-theme-reveal]::view-transition-group(root),
 :root[data-theme-reveal]::view-transition-old(root),
 :root[data-theme-reveal]::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
-:root[data-theme-reveal="shrink"]::view-transition-old(root) { z-index: 1; }
+:root[data-theme-reveal="grow"]::view-transition-new(root) {
+  animation: theme-circle 560ms ease-out both;
+}
+:root[data-theme-reveal="shrink"]::view-transition-old(root) {
+  z-index: 1;
+  animation: theme-circle 560ms ease-out reverse both;
+}
+:root[data-theme-reveal="fade"]::view-transition-new(root) {
+  animation: snapshot-fade 160ms ease-out both;
+}
+
+@keyframes theme-circle {
+  from { clip-path: var(--theme-reveal-closed); }
+  to { clip-path: var(--theme-reveal-open); }
+}
+
+@keyframes snapshot-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -1662,6 +1682,24 @@ body {
   animation: none;
   mix-blend-mode: normal;
 }
+:root[data-route-reveal]:not([data-theme-reveal])::view-transition {
+  clip-path: var(--route-reveal-inset);
+}
+:root[data-route-reveal="circle"]::view-transition-new(route-content) {
+  animation: route-circle 220ms ease-out both;
+}
+:root[data-route-reveal="fade"]::view-transition-new(route-content) {
+  animation: snapshot-fade 150ms ease-out both;
+}
+:root[data-route-reveal-waiting]::view-transition-new(route-content) {
+  animation-play-state: paused;
+}
+
+@keyframes route-circle {
+  from { clip-path: var(--route-reveal-closed); }
+  to { clip-path: var(--route-reveal-open); }
+}
+
 .meridian .route-fade { background: var(--bg); }
 ::view-transition { pointer-events: none; }
 

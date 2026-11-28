@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { circleFrames, pressPoint, revealFrames, returnPoint } from "@/lib/pressReveal";
+import { circleClips, circleFrames, pressPoint, revealFrames, returnPoint } from "@/lib/pressReveal";
 
 const viewport = { left: 0, top: 0, width: 390, height: 844 };
 
@@ -19,6 +19,15 @@ describe("press reveals", () => {
       { clipPath: `circle(${Math.hypot(302, 238)}px at -2px -38px)` },
     ]);
     expect(circleFrames(point, bounds, true)).toEqual(frames.reverse());
+  });
+
+  it("covers the visible strip of a long, scrolled route snapshot", () => {
+    const page = { left: 0, top: -300, width: 390, height: 3000 };
+    const strip = { left: 0, top: 64, width: 390, height: 700 };
+    expect(circleClips({ x: 10, y: 800 }, page, strip)).toEqual({
+      closed: "circle(0px at 10px 1100px)",
+      open: `circle(${Math.hypot(380, 736)}px at 10px 1100px)`,
+    });
   });
 
   it("fades when the thumbnail has been removed", () => {
