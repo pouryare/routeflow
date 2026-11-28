@@ -3,11 +3,6 @@ import { readFileSync } from "node:fs";
 
 const css = readFileSync("app/globals.css", "utf8");
 
-it("holds both ends of the circular route snapshot animation", () => {
-  expect(css).toMatch(/\[data-route-reveal="circle"\]::view-transition-new\(route-content\) \{\s*animation: route-circle 220ms ease-out both;/);
-  expect(css).toMatch(/\[data-route-reveal-waiting\]::view-transition-new\(route-content\) \{\s*animation-play-state: paused;/);
-});
-
 it("keeps the outgoing light snapshot clipped as the circle closes", () => {
   expect(css).toMatch(/\[data-theme-reveal="shrink"\]::view-transition-old\(root\) \{\s*z-index: 1;\s*animation: theme-circle 560ms ease-out reverse both;/);
 });

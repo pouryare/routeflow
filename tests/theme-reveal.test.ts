@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { circleClips, circleFrames, pressPoint, revealFrames, returnPoint } from "@/lib/pressReveal";
+import { circleClips, circleFrames, pressPoint, revealFrames, returnPoint, routeCircleClips } from "@/lib/pressReveal";
 
 const viewport = { left: 0, top: 0, width: 390, height: 844 };
 
@@ -27,6 +27,15 @@ describe("press reveals", () => {
     expect(circleClips({ x: 10, y: 800 }, page, strip)).toEqual({
       closed: "circle(0px at 10px 1100px)",
       open: `circle(${Math.hypot(380, 736)}px at 10px 1100px)`,
+    });
+  });
+
+  it("starts a bottom-bar tap at the visible edge of a scrolled route", () => {
+    const page = { left: 20, top: -300, width: 350, height: 3000 };
+    const strip = { left: 0, top: 64, width: 390, height: 700 };
+    expect(routeCircleClips({ x: 10, y: 800 }, page, strip)).toEqual({
+      closed: "circle(0px at 0px 1064px)",
+      open: `circle(${Math.hypot(350, 700)}px at 0px 1064px)`,
     });
   });
 

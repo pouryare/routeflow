@@ -42,10 +42,11 @@ export function isTheme(v: unknown): v is Theme {
  *  window on some browsers, and a theme preference is never worth a blank page.
  */
 export const THEME_INIT_SCRIPT = `(function(){try{
-var k=${JSON.stringify(THEME_KEY)},s=localStorage.getItem(k);
-if(s!=="dark"&&s!=="light"){s=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";localStorage.setItem(k,s);}
+var k=${JSON.stringify(THEME_KEY)},s;try{s=localStorage.getItem(k);}catch(e){}
+if(s!=="dark"&&s!=="light"){s=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";}
 document.documentElement.setAttribute("data-skin",s);
 document.documentElement.setAttribute("data-theme",s);
+try{localStorage.setItem(k,s);}catch(e){}
 if(s==="light"){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#F0F3F6");}
 }catch(e){}})();`;
 
@@ -79,6 +80,8 @@ export function applyTheme(theme: Theme) {
 }
 
 export function readTheme(): Theme {
+  const visibleTheme = typeof document === "undefined" ? undefined : document.documentElement.dataset.theme;
+  if (isTheme(visibleTheme)) return visibleTheme;
   try {
     const stored = localStorage.getItem(THEME_KEY);
     return isTheme(stored) ? stored : DEFAULT_THEME;
@@ -108,9 +111,21 @@ export function switchTheme(theme: Theme, event: Pick<MouseEvent, "clientX" | "c
     root.style.setProperty("--theme-reveal-open", open);
   }
   root.dataset.themeReveal = !point ? "fade" : theme === "dark" ? "shrink" : "grow";
-  const transition = document.startViewTransition(() => {
-    if (ticket === request) applyTheme(theme);
-  });
+  const clearReveal = () => {
+    delete root.dataset.themeReveal;
+    root.style.removeProperty("--theme-reveal-closed");
+    root.style.removeProperty("--theme-reveal-open");
+  };
+  let transition: ViewTransition;
+  try {
+    transition = document.startViewTransition(() => {
+      if (ticket === request) applyTheme(theme);
+    });
+  } catch {
+    clearReveal();
+    applyTheme(theme);
+    return;
+  }
   activeTransition = transition;
   // A viewport change or competing navigation can skip the animation. The
   // browser still runs the update callback and settles the transition.
@@ -118,9 +133,7 @@ export function switchTheme(theme: Theme, event: Pick<MouseEvent, "clientX" | "c
   const cleanup = () => {
     if (activeTransition === transition) {
       activeTransition = undefined;
-      delete root.dataset.themeReveal;
-      root.style.removeProperty("--theme-reveal-closed");
-      root.style.removeProperty("--theme-reveal-open");
+      clearReveal();
     }
   };
   void transition.finished.then(cleanup, cleanup);

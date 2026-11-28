@@ -4,6 +4,8 @@ import { useId, useSyncExternalStore } from "react";
 import {
   DEFAULT_THEME,
   THEME_CHANGE_EVENT,
+  THEME_KEY,
+  isTheme,
   Theme,
   applyTheme,
   readTheme,
@@ -12,17 +14,22 @@ import {
 
 function subscribe(onChange: () => void): () => void {
   window.addEventListener(THEME_CHANGE_EVENT, onChange);
-  window.addEventListener("storage", onChange);
+  function syncStorage(event: StorageEvent) {
+    if (event.key === THEME_KEY && isTheme(event.newValue) && event.newValue !== readTheme()) {
+      applyTheme(event.newValue);
+    }
+  }
+  window.addEventListener("storage", syncStorage);
   return () => {
     window.removeEventListener(THEME_CHANGE_EVENT, onChange);
-    window.removeEventListener("storage", onChange);
+    window.removeEventListener("storage", syncStorage);
   };
 }
 
 /** Reads the chosen theme and keeps every mounted copy of the control in step.
  *
  *  A store read: the server (and the hydrating render) says DEFAULT_THEME, the browser
- *  answers from localStorage on the next render, and a client-only render -- the map is
+ *  answers from the active document theme on the next render, and a client-only render -- the map is
  *  one -- gets the real skin on its first. The custom event carries same-tab changes
  *  and the storage event carries other tabs, since localStorage fires no event in the
  *  tab that wrote it.
