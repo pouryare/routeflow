@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { HelpHint, HelpRow } from "@/components/meridian/HelpHint";
 import { Icon } from "@/components/meridian/Icon";
 import BottomSheet from "@/components/mobile/BottomSheet";
@@ -31,6 +31,7 @@ export default function SmartPicker({
   pinned,
   create,
   manage,
+  renderLabel,
 }: {
   scope: string;
   /** What is being chosen, as a word -- the sheet's title and the field's accessible name. */
@@ -49,6 +50,7 @@ export default function SmartPicker({
   pinned?: { label: string; ids: string[] };
   create?: PickerCreateAction;
   manage?: { label: string; href: string };
+  renderLabel?: (item: { id: string; label: string }) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -100,7 +102,7 @@ export default function SmartPicker({
               <div className="tf-grid">
                 {first.map((i) => (
                   <AnswerButton key={i.id} icon="repeat" selected={multiple ? multiple.includes(i.id) : i.id === value} onPress={() => pick(i.id)}>
-                    {i.label}
+                    {renderLabel ? renderLabel(i) : i.label}
                   </AnswerButton>
                 ))}
               </div>
@@ -112,7 +114,7 @@ export default function SmartPicker({
               <div className="tf-grid">
                 {frequent.map((i) => (
                   <AnswerButton key={i.id} icon="star" selected={multiple?.includes(i.id)} onPress={() => pick(i.id)}>
-                    {i.label}
+                    {renderLabel ? renderLabel(i) : i.label}
                   </AnswerButton>
                 ))}
               </div>
@@ -123,13 +125,13 @@ export default function SmartPicker({
             <div className="tf-grid" role="group" aria-label={`فهرست ${label}`}>
               {ranked.map((item) => (
                 <AnswerButton key={item.id} selected={multiple.includes(item.id)} onPress={() => pick(item.id)}>
-                  {item.label}
+                  {renderLabel ? renderLabel(item) : item.label}
                 </AnswerButton>
               ))}
-              {ranked.length === 0 && <p className="tf-note">گروهی پیدا نشد</p>}
+              {ranked.length === 0 && <p className="tf-note" role="status">نتیجه‌ای پیدا نشد</p>}
             </div>
           ) : (
-            <AnswerList label={`فهرست ${label}`} items={ranked} selected={value} onPick={pick} />
+            <AnswerList label={`فهرست ${label}`} items={ranked} selected={value} onPick={pick} renderLabel={renderLabel} />
           )}
           {create && open && <PickerCreate create={create} initial={q} onCreated={pick} />}
           {manage && <a className="block min-h-11 py-2 text-accent" href={manage.href}>{manage.label}</a>}

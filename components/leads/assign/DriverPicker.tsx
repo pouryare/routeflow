@@ -1,5 +1,6 @@
 "use client";
 
+import { Radio, RadioGroup } from "@heroui/react";
 import Avatar from "@/components/meridian/Avatar";
 import { Icon } from "@/components/meridian/Icon";
 import { busyLabel, type DriverRef } from "@/lib/leadRunAssign";
@@ -32,28 +33,25 @@ export default function DriverPicker({
   }
 
   return (
-    <div className="tf-grid people">
+    <RadioGroup aria-label="راننده" className="tf-grid people" value={String(selectedId)}
+      onChange={(value) => onSelect(Number(value))}>
       {drivers.map((d) => {
         const days = busy.get(d.id)?.size ?? 0;
         const meta = busyLabel(days);
         return (
-          <button
-            key={d.id}
-            type="button"
-            className={`tf-opt tf-person${selectedId === d.id ? " on" : ""}`}
-            aria-pressed={selectedId === d.id}
-            title={d.name}
-            onClick={() => onSelect(d.id)}
-          >
+          <Radio key={d.id} value={String(d.id)}>
+            <Radio.Content className={`tf-opt tf-person${selectedId === d.id ? " on" : ""}`}>
             <Icon name="truck" size="md" />
             <Avatar userId={d.id} name={d.name} src={d.avatar_url} size={34} />
             <span className="tf-person__text">
               <span className="tf-person__name">{d.name}</span>
               {meta ? <span className="tf-person__meta">{meta}</span> : null}
             </span>
-          </button>
+            <Radio.Control><Radio.Indicator /></Radio.Control>
+            </Radio.Content>
+          </Radio>
         );
       })}
-    </div>
+    </RadioGroup>
   );
 }

@@ -25,7 +25,7 @@ import { coordText } from "@/lib/clipboard";
 import CopyButton from "@/components/CopyButton";
 import { SkeletonLabel, SkeletonRows } from "@/components/Skeleton";
 import { Icon } from "@/components/meridian/Icon";
-import { ChipGroup } from "@/components/mobile/ChipGroup";
+import { Radio, RadioGroup } from "@heroui/react";
 
 // Leaflet touches window on import, so the picker can't be server-rendered.
 const LocationPinPicker = dynamic(() => import("@/components/LocationPinPicker"), { ssr: false });
@@ -419,11 +419,16 @@ export default function FacilitiesPage() {
              
               className="min-w-40 flex-1 text-[length:var(--text-sm)] text-text w-full"
             /></label>
-            <ChipGroup
-              group={{ id: "kind", label: "نوع مکان", mode: "single", neutral: "__none", value: newKind,
-                onChange: (v) => { if (v === "__none") return; const k = v as FacilityKind; setNewKind(k); setNewIconKey(defaultIconFor(k)); },
-                options: FACILITY_KINDS.map((k) => ({ id: k, label: KIND_NAME[k] })) }}
-            />
+            <RadioGroup aria-label="نوع مکان" value={newKind} className="flex w-full flex-wrap gap-2" onChange={(value) => {
+              const kind = FACILITY_KINDS.find((item) => item === value);
+              if (kind) { setNewKind(kind); setNewIconKey(defaultIconFor(kind)); }
+            }}>
+              {FACILITY_KINDS.map((kind) => <Radio key={kind} value={kind}>
+                <Radio.Content className="touch flex items-center gap-2 rounded-lg border border-border px-2">
+                  <Radio.Control><Radio.Indicator /></Radio.Control>{KIND_NAME[kind]}
+                </Radio.Content>
+              </Radio>)}
+            </RadioGroup>
             {/* The icon is the person's choice, not the kind's. Two warehouses can look
                 different because they hold different things, and adding a kind later must
                 not change what every existing place of that kind looks like -- which is why

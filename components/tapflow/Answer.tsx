@@ -102,12 +102,14 @@ export function AnswerList({
   selected,
   onPick,
   label,
+  renderLabel,
   empty = "چیزی پیدا نشد",
 }: {
   items: { id: string; label: string }[];
   selected?: string;
   onPick: (id: string) => void;
   label: string;
+  renderLabel?: (item: { id: string; label: string }) => ReactNode;
   empty?: string;
 }) {
   return (
@@ -125,7 +127,7 @@ export function AnswerList({
     >
       {items.map((i) => (
         <ListBox.Item key={i.id} id={i.id} textValue={i.label} className="tf-list__row">
-          {i.label}
+          {renderLabel ? renderLabel(i) : i.label}
           {selected === undefined ? null : <ListBox.ItemIndicator />}
         </ListBox.Item>
       ))}

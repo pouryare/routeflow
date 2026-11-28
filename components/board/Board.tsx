@@ -14,6 +14,7 @@ import { useCardDrag } from "./useCardDrag";
 import BoardMobile from "./BoardMobile";
 import Avatar from "@/components/meridian/Avatar";
 import Pocketed from "@/components/meridian/Pocketed";
+import SmartPicker from "@/components/mobile/SmartPicker";
 
 const KIND_TONE = TASK_KIND_TONE as Record<string, string>;
 const WF_KINDS: { key: string; label: string }[] = [
@@ -41,6 +42,7 @@ export default function Board({
   const [outcomeFor, setOutcomeFor] = useState<{ cardId: number; toLane: string; key: number; open: boolean } | null>(null);
   const outcomeKey = useRef(0);
   const [log, setLog] = useState<string>("");
+  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
   const activeView = useRef({ view: initialView, kind: initialBoard.kind ?? "outreach" });
   const latestLoad = useRef(0);
   const pendingMoves = useRef(new Set<number>());
@@ -126,8 +128,14 @@ export default function Board({
     onDrop: (card, _from, to) => void move(card, to),
   });
 
-  const lanes = board.lanes;
-  const outcomeCard = outcomeFor ? lanes.flatMap((l) => l.cards).find((c) => c.id === outcomeFor.cardId) ?? null : null;
+  const cards = board.lanes.flatMap((lane) => lane.cards);
+  const people = [...new Map(cards.flatMap((card) => card.assignee
+    ? [[String(card.assignee.id), { id: String(card.assignee.id), label: card.assignee.name }] as const] : [])).values()];
+  const lanes = assigneeIds.length === 0 ? board.lanes : board.lanes.map((lane) => {
+    const visible = lane.cards.filter((card) => card.assignee && assigneeIds.includes(String(card.assignee.id)));
+    return { ...lane, cards: visible, total: visible.length };
+  });
+  const outcomeCard = outcomeFor ? cards.find((card) => card.id === outcomeFor.cardId) ?? null : null;
   const boardCls = `board${lanes.length >= 4 ? " pipe" : ""}`;
 
   const toolbar = (
@@ -184,6 +192,22 @@ export default function Board({
         <CardHelp id="card.board" />
       </div>
       {toolbar}
+      {(people.length > 0 || assigneeIds.length > 0) && <div className="flex flex-wrap items-center gap-2 px-3 pb-2">
+        <SmartPicker scope="task-board-participants" label="مسئولان کارها" items={people} multiple={assigneeIds} value=""
+          onChange={(id) => setAssigneeIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])}
+          renderLabel={(person) => <span className="flex items-center gap-2">
+            <Avatar userId={Number(person.id)} name={person.label} size={26} /> {person.label}
+          </span>} />
+        {people.filter((person) => assigneeIds.includes(person.id)).map((person) => (
+          <button key={person.id} className="btn ghost touch" type="button" aria-label={`برداشتن فیلتر ${person.label}`}
+            onClick={() => setAssigneeIds((current) => current.filter((id) => id !== person.id))}>
+            <Icon name="x" size="sm" />{person.label}
+          </button>
+        ))}
+        {assigneeIds.length > 0 && <button className="btn ghost touch" type="button" onClick={() => setAssigneeIds([])}>
+          <Icon name="x" size="sm" /> پاک کردن فیلتر
+        </button>}
+      </div>}
 
       {/* Both layouts are in the markup and a media query picks one (see `.board-mobile` /
           `.board-desktop` in globals.css). Choosing in JS meant a phone first painted the desk
@@ -356,7 +380,8 @@ export default function Board({
                                 cursor: "pointer",
                               }}
                             >
-                              <Icon name="grip-vertical" size="md" />
+                              <span className="me-2 inline-block size-2 rounded-full" aria-hidden="true"
+                                style={{ background: l.id === "done" || l.id === "delivered" ? "var(--success)" : "var(--accent)" }} />
                               {l.label}
                             </button>
                           ))}
