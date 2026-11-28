@@ -91,7 +91,7 @@ async function alertCandidates(session: Session): Promise<Candidate[]> {
         impact: a.category === "stock" || a.category === "credit" ? 0.7 : 0.5,
         probability: 1,
         urgency: Math.max(0.2, Math.min(1, ageDays / 5)),
-        href: "/sales/today",
+        href: "/work/today",
       };
     });
 }
@@ -263,7 +263,7 @@ async function stockoutCandidates(session: Session): Promise<Candidate[]> {
       impact: norm(rr.perDay * 7 * (rr.price || 0)),
       probability: lvl.available <= 0 ? 1 : Math.max(0.3, 1 - coverDays / 7),
       urgency: lvl.available <= 0 ? 1 : 0.7,
-      href: "/sales/stock",
+      href: "/operations/stock",
     });
   }
   return out;
@@ -396,7 +396,7 @@ async function cashGapCandidates(session: Session): Promise<Candidate[]> {
     impact: 0.4,
     probability: 1,
     urgency: 0.6,
-    href: "/sales/payments",
+    href: "/finance/payments",
   }));
 }
 
@@ -414,7 +414,7 @@ async function approvalWaitingCandidates(session: Session): Promise<Candidate[]>
     impact: 0.4,
     probability: 1,
     urgency: 0.7,
-    href: "/sales/admin/discounts",
+    href: "/sales/discounts",
   }];
 }
 

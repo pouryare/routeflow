@@ -7,7 +7,7 @@ import { join } from "node:path";
  *  The user asked for this twice, on two different pages, and added: "there are multiple
  *  errors ... that exist on multiple places, i only mentioned it once." It was one rule
  *  riding five selectors — which is exactly why spotting it on /sales/products said
- *  nothing about /sales/pocket.
+ *  nothing about /work/pocket.
  *
  *  The first check is shaped as "a zero-inset full-width hairline pseudo-element" rather
  *  than as the five class names, so re-adding the same device under a new name still

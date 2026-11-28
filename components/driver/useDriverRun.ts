@@ -7,9 +7,9 @@ import type { RunFacilityStop } from "@/lib/delivery";
 
 /** A driver's own day, from /api/lead-runs.
  *
- *  It used to live in app/(shell)/leads/hooks/, beside useLeads, and two components/
+ *  It used to live in app/(shell)/crm/map-pins/hooks/, beside useLeads, and two components/
  *  files imported it from a route directory. It is now components/driver/, because the
- *  only thing that consumes it is the driver's own screen — which lives on /driver in
+ *  only thing that consumes it is the driver's own screen — which lives on /work/route in
  *  app/(bare) — and a bare page must not reach into the shell's internals.
  *
  *  Deliberately separate from useLeads rather than a branch inside it. useLeads is the
@@ -62,7 +62,7 @@ export function nextStop(stops: DriverStop[]): DriverStop | null {
 }
 
 /* The server render is the FIRST PAINT, not a cache. It is passed in as `initialRun`
-   from the /driver page so the page does not fill in twice — the delivery section above
+   from the /work/route page so the page does not fill in twice — the delivery section above
    is already painted by the time a client fetch would resolve. The fetch still runs on
    mount, and still runs after a reorder or a recorded visit: DriverRunView must not be
    trusted to stay fresh, and it is not.

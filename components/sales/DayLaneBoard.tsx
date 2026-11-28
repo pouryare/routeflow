@@ -140,7 +140,7 @@ export default function DayLaneBoard({
                 </span>
                 {/* F101: every stop's delivery note in one print, with a cover sheet. */}
                 {r.status !== "done" && (
-                  <Link href={`/print/run/${r.id}`} className="touch mr-auto inline-flex min-h-[44px] items-center gap-1 text-[length:var(--text-xs)] text-accent">
+                  <Link href={`/operations/runs/${r.id}/print`} className="touch mr-auto inline-flex min-h-[44px] items-center gap-1 text-[length:var(--text-xs)] text-accent">
                     <Icon name="print" size="sm" />
                     برگه‌های تحویل
                   </Link>

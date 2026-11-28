@@ -21,6 +21,12 @@ const SELLERS: Role[] = ["phone_sales"];
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "2026-11-27",
+    items: [
+      { text: "در «کاربران» برای هر حساب چند نقش انتخاب کنید. عضو هیئت‌مدیره گزارش همهٔ گروه‌های شرکت را می‌بیند. انتخاب گروه برای همهٔ حساب‌ها ظاهر یکسانی دارد.", roles: ["platform_owner", "owner"], tour: "admin-user-roles" },
+    ],
+  },
+  {
     version: "2026-11-26",
     items: [
       { text: "زیر «حساب‌ها» نمودار نقش‌ها را ببینید. با انتخاب نقش، همکاران و گروه‌هایشان را می‌بینید و می‌توانید فهرست حساب‌ها را به همان نقش محدود کنید.", roles: ["platform_owner", "owner"] },

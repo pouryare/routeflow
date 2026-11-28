@@ -1,5 +1,6 @@
 "use client";
 
+import { sendUpload } from "@/lib/uploads/send";
 import { useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Button } from "@heroui/react";
@@ -42,10 +43,9 @@ export default function ReportProblem({ className, onOpen }: { className?: strin
   async function send() {
     setBusy(true);
     const conn = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection?.effectiveType;
-    const res = await fetch("/api/problem-reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, page: pathname, connection: `${navigator.onLine ? "online" : "offline"}${conn ? ` ${conn}` : ""}`, screenshot: shot }),
+    const res = await sendUpload("/api/problem-reports", {
+      attachment: "screenshot",
+      fields: { message, page: pathname, connection: `${navigator.onLine ? "online" : "offline"}${conn ? ` ${conn}` : ""}`, screenshot: shot },
     }).catch(() => null);
     const j = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
     setBusy(false);

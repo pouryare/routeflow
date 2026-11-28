@@ -24,7 +24,7 @@ export async function userWithRoleInOrg(userId: number, roles: readonly string[]
   const org = orgClause("u.organization_id", organizationId);
   return !!await getDb()
     .prepare(
-      `SELECT 1 FROM users u JOIN user_roles r ON r.user_id = u.id
+      `SELECT 1 FROM users u JOIN active_user_roles r ON r.user_id = u.id
         WHERE u.id = ? AND r.role IN (${roles.map(() => "?").join(", ")})${org.sql}`
     )
     .get(userId, ...roles, ...org.params);
@@ -36,7 +36,7 @@ export async function activeUserWithRoleInOrg(userId: number, roles: readonly st
   const org = orgClause("u.organization_id", organizationId);
   return !!await getDb()
     .prepare(
-      `SELECT 1 FROM users u JOIN user_roles r ON r.user_id = u.id
+      `SELECT 1 FROM users u JOIN active_user_roles r ON r.user_id = u.id
         WHERE u.id = ? AND u.active = 1 AND r.role IN (${roles.map(() => "?").join(", ")})${org.sql}`
     )
     .get(userId, ...roles, ...org.params);

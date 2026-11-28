@@ -13,7 +13,7 @@ export default function ExpectedArrivals({ rows, today, canOpen }: { rows: PoRow
       <ul className="m-0 flex list-none flex-col gap-[var(--space-1)] p-0 text-[length:var(--text-sm)]">
         {rows.map((o) => (
           <li key={o.id} className="flex flex-wrap justify-between gap-[var(--space-2)]">
-            <span>{canOpen ? <Link className="text-[var(--accent-text)]" href="/sales/stock/orders">{o.supplier_name}</Link> : o.supplier_name} · {faNum(o.lines.length)} قلم</span>
+            <span>{canOpen ? <Link className="text-[var(--accent-text)]" href="/operations/stock/orders">{o.supplier_name}</Link> : o.supplier_name} · {faNum(o.lines.length)} قلم</span>
             <span style={o.expected_date! < today ? { color: "var(--danger)" } : undefined}>
               {o.expected_date! < today ? "دیر شده · " : o.expected_date === today ? "امروز · " : ""}{faJalaliDate(o.expected_date!)}{o.expected_slot ? ` · ${SLOT_LABEL[o.expected_slot]}` : ""}
             </span>

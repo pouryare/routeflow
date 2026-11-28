@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** Shown to a `platform_owner` who opens /driver or /start.
+/** Shown to a `platform_owner` who opens /work/route or /start.
  *
  *  A redirect is a dead end: it answers "you may not" without saying what to do instead,
  *  and for the founder the answer is always one action away — become the driver. The
@@ -34,7 +34,7 @@ export default function NotAVanNotice({ roleLabel }: { roleLabel?: string }) {
         ورود به‌عنوان راننده
       </Link>
       <Link
-        href="/sales"
+        href="/reports/sales-summary"
         className="text-[length:var(--text-sm)] text-[var(--muted)] underline"
       >
         بازگشت به فروش

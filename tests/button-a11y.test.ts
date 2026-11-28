@@ -428,7 +428,7 @@ describe("every button a reader can identify", () => {
  *    beside it says nothing the picture does not.
  */
 const ALLOWED_ICONLESS = [
-  "app/(shell)/gallery/page.tsx",
+  "app/(shell)/crm/gallery/page.tsx",
 ];
 
 /** A recorded reason, written as a comment INSIDE the button.

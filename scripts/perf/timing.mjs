@@ -11,8 +11,8 @@ const cookie = process.env.SESSION_COOKIE ?? "";
 // slow CI machine.
 const budget = Number(process.env.PERF_BUDGET_MS) || 0;
 const routes = [
-  "/crm", "/sales/dashboard", "/sales/orders", "/sales/orders?view=board",
-  "/sales/orders?view=journey", "/sales/schedule", "/leads", "/map",
+  "/crm", "/reports/sales", "/sales/orders", "/sales/orders?view=board",
+  "/sales/orders?view=journey", "/operations/schedule", "/crm/map-pins", "/crm/coverage-map",
   "/accounting/journal", "/accounting/trial-balance",
 ];
 

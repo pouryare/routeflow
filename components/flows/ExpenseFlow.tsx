@@ -1,5 +1,6 @@
 "use client";
 
+import { sendUpload } from "@/lib/uploads/send";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 import { useMyPosition } from "@/components/MyPositionProvider";
 import { withPlace } from "@/lib/entryPlace";
@@ -88,7 +89,7 @@ export default function ExpenseFlow({
         // The expense is saved either way; a failed picture is reported but does not undo it.
         const form = new FormData();
         form.append("file", await shrinkPhoto(file));
-        const up = await fetch(`/api/accounting/expenses/${json.id}/receipt`, { method: "POST", body: form }).catch(() => null);
+        const up = await sendUpload(`/api/accounting/expenses/${json.id}/receipt`, form).catch(() => null);
         if (!up || !up.ok) return { ok: false, error: "هزینه ثبت شد ولی عکس رسید ارسال نشد؛ از صفحهٔ دفتر دوباره بفرستید." };
       }
       return { ok: true };

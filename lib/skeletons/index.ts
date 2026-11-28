@@ -15,64 +15,64 @@ import c_accounting_shareholders from "./accounting-shareholders.json";
 import c_accounting_suppliers_supplierId from "./accounting-suppliers-supplierId.json";
 import c_accounting_suppliers from "./accounting-suppliers.json";
 import c_accounting_trial_balance from "./accounting-trial-balance.json";
+import c_admin_companies from "./admin-companies.json";
+import c_admin_data from "./admin-data.json";
+import c_admin_holidays from "./admin-holidays.json";
+import c_admin_logins from "./admin-logins.json";
+import c_admin_rules from "./admin-rules.json";
+import c_admin_status from "./admin-status.json";
+import c_admin_storage from "./admin-storage.json";
+import c_crm_complaints from "./crm-complaints.json";
+import c_crm_coverage_map from "./crm-coverage-map.json";
+import c_crm_data_quality from "./crm-data-quality.json";
+import c_crm_gallery from "./crm-gallery.json";
 import c_crm_id from "./crm-id.json";
+import c_crm_map_pins from "./crm-map-pins.json";
+import c_crm_rating_tags from "./crm-rating-tags.json";
 import c_crm from "./crm.json";
-import c_facilities from "./facilities.json";
-import c_gallery from "./gallery.json";
-import c_leads from "./leads.json";
-import c_map from "./map.json";
-import c_my_expenses from "./my-expenses.json";
-import c_my_share from "./my-share.json";
-import c_planner from "./planner.json";
-import c_report from "./report.json";
-import c_sales_academy_manage from "./sales-academy-manage.json";
-import c_sales_academy from "./sales-academy.json";
-import c_sales_admin_companies from "./sales-admin-companies.json";
-import c_sales_admin_data from "./sales-admin-data.json";
-import c_sales_admin_discounts from "./sales-admin-discounts.json";
-import c_sales_admin_groups from "./sales-admin-groups.json";
-import c_sales_admin_holidays from "./sales-admin-holidays.json";
-import c_sales_admin_logins from "./sales-admin-logins.json";
-import c_sales_admin_rating_tags from "./sales-admin-rating-tags.json";
-import c_sales_admin_rules from "./sales-admin-rules.json";
-import c_sales_admin_status from "./sales-admin-status.json";
-import c_sales_admin_storage from "./sales-admin-storage.json";
-import c_sales_admin_users from "./sales-admin-users.json";
-import c_sales_batches from "./sales-batches.json";
+import c_finance_cheques from "./finance-cheques.json";
+import c_finance_commission_month from "./finance-commission-month.json";
+import c_finance_commission from "./finance-commission.json";
+import c_finance_my_expenses from "./finance-my-expenses.json";
+import c_finance_payments from "./finance-payments.json";
+import c_learning_academy_manage from "./learning-academy-manage.json";
+import c_learning_academy from "./learning-academy.json";
+import c_operations_batches from "./operations-batches.json";
+import c_operations_facilities from "./operations-facilities.json";
+import c_operations_hours from "./operations-hours.json";
+import c_operations_route_planner from "./operations-route-planner.json";
+import c_operations_routing from "./operations-routing.json";
+import c_operations_schedule from "./operations-schedule.json";
+import c_operations_stock_buy_list from "./operations-stock-buy-list.json";
+import c_operations_stock_on_date from "./operations-stock-on-date.json";
+import c_operations_stock_orders from "./operations-stock-orders.json";
+import c_operations_stock from "./operations-stock.json";
+import c_people_groups from "./people-groups.json";
+import c_people_users from "./people-users.json";
+import c_reports_board from "./reports-board.json";
+import c_reports_coverage from "./reports-coverage.json";
+import c_reports_forecast from "./reports-forecast.json";
+import c_reports_lead_sources from "./reports-lead-sources.json";
+import c_reports_reasons from "./reports-reasons.json";
+import c_reports_sales_summary from "./reports-sales-summary.json";
+import c_reports_sales from "./reports-sales.json";
 import c_sales_catalogue from "./sales-catalogue.json";
-import c_sales_cheques from "./sales-cheques.json";
-import c_sales_commission_month from "./sales-commission-month.json";
-import c_sales_commission from "./sales-commission.json";
-import c_sales_complaints from "./sales-complaints.json";
-import c_sales_dashboard from "./sales-dashboard.json";
-import c_sales_data_quality from "./sales-data-quality.json";
+import c_sales_discounts from "./sales-discounts.json";
 import c_sales_door_sale from "./sales-door-sale.json";
-import c_sales_forecast from "./sales-forecast.json";
-import c_sales_hours from "./sales-hours.json";
-import c_sales_lead_sources from "./sales-lead-sources.json";
 import c_sales_orders_id from "./sales-orders-id.json";
 import c_sales_orders_new from "./sales-orders-new.json";
 import c_sales_orders from "./sales-orders.json";
-import c_sales_payments from "./sales-payments.json";
-import c_sales_pocket from "./sales-pocket.json";
 import c_sales_products from "./sales-products.json";
-import c_sales_reasons from "./sales-reasons.json";
 import c_sales_reps from "./sales-reps.json";
-import c_sales_routing from "./sales-routing.json";
-import c_sales_schedule from "./sales-schedule.json";
-import c_sales_stock_buy_list from "./sales-stock-buy-list.json";
-import c_sales_stock_on_date from "./sales-stock-on-date.json";
-import c_sales_stock_orders from "./sales-stock-orders.json";
-import c_sales_stock from "./sales-stock.json";
-import c_sales_tasks from "./sales-tasks.json";
-import c_sales_today from "./sales-today.json";
-import c_sales from "./sales.json";
 import c_settings_notifications from "./settings-notifications.json";
 import c_settings_security from "./settings-security.json";
 import c_settings_sound from "./settings-sound.json";
 import c_settings_tutorials from "./settings-tutorials.json";
 import c_settings_updates from "./settings-updates.json";
 import c_switch from "./switch.json";
+import c_work_pocket from "./work-pocket.json";
+import c_work_tasks from "./work-tasks.json";
+import c_work_today from "./work-today.json";
 
 export const CAPTURES: Record<string, Capture> = {
   "/accounting/balance-sheet": c_accounting_balance_sheet as Capture,
@@ -86,62 +86,62 @@ export const CAPTURES: Record<string, Capture> = {
   "/accounting/suppliers/[supplierId]": c_accounting_suppliers_supplierId as Capture,
   "/accounting/suppliers": c_accounting_suppliers as Capture,
   "/accounting/trial-balance": c_accounting_trial_balance as Capture,
+  "/admin/companies": c_admin_companies as Capture,
+  "/admin/data": c_admin_data as Capture,
+  "/admin/holidays": c_admin_holidays as Capture,
+  "/admin/logins": c_admin_logins as Capture,
+  "/admin/rules": c_admin_rules as Capture,
+  "/admin/status": c_admin_status as Capture,
+  "/admin/storage": c_admin_storage as Capture,
+  "/crm/complaints": c_crm_complaints as Capture,
+  "/crm/coverage-map": c_crm_coverage_map as Capture,
+  "/crm/data-quality": c_crm_data_quality as Capture,
+  "/crm/gallery": c_crm_gallery as Capture,
   "/crm/[id]": c_crm_id as Capture,
+  "/crm/map-pins": c_crm_map_pins as Capture,
+  "/crm/rating-tags": c_crm_rating_tags as Capture,
   "/crm": c_crm as Capture,
-  "/facilities": c_facilities as Capture,
-  "/gallery": c_gallery as Capture,
-  "/leads": c_leads as Capture,
-  "/map": c_map as Capture,
-  "/my-expenses": c_my_expenses as Capture,
-  "/my-share": c_my_share as Capture,
-  "/planner": c_planner as Capture,
-  "/report": c_report as Capture,
-  "/sales/academy/manage": c_sales_academy_manage as Capture,
-  "/sales/academy": c_sales_academy as Capture,
-  "/sales/admin/companies": c_sales_admin_companies as Capture,
-  "/sales/admin/data": c_sales_admin_data as Capture,
-  "/sales/admin/discounts": c_sales_admin_discounts as Capture,
-  "/sales/admin/groups": c_sales_admin_groups as Capture,
-  "/sales/admin/holidays": c_sales_admin_holidays as Capture,
-  "/sales/admin/logins": c_sales_admin_logins as Capture,
-  "/sales/admin/rating-tags": c_sales_admin_rating_tags as Capture,
-  "/sales/admin/rules": c_sales_admin_rules as Capture,
-  "/sales/admin/status": c_sales_admin_status as Capture,
-  "/sales/admin/storage": c_sales_admin_storage as Capture,
-  "/sales/admin/users": c_sales_admin_users as Capture,
-  "/sales/batches": c_sales_batches as Capture,
+  "/finance/cheques": c_finance_cheques as Capture,
+  "/finance/commission/month": c_finance_commission_month as Capture,
+  "/finance/commission": c_finance_commission as Capture,
+  "/finance/my-expenses": c_finance_my_expenses as Capture,
+  "/finance/payments": c_finance_payments as Capture,
+  "/learning/academy/manage": c_learning_academy_manage as Capture,
+  "/learning/academy": c_learning_academy as Capture,
+  "/operations/batches": c_operations_batches as Capture,
+  "/operations/facilities": c_operations_facilities as Capture,
+  "/operations/hours": c_operations_hours as Capture,
+  "/operations/route-planner": c_operations_route_planner as Capture,
+  "/operations/routing": c_operations_routing as Capture,
+  "/operations/schedule": c_operations_schedule as Capture,
+  "/operations/stock/buy-list": c_operations_stock_buy_list as Capture,
+  "/operations/stock/on-date": c_operations_stock_on_date as Capture,
+  "/operations/stock/orders": c_operations_stock_orders as Capture,
+  "/operations/stock": c_operations_stock as Capture,
+  "/people/groups": c_people_groups as Capture,
+  "/people/users": c_people_users as Capture,
+  "/reports/board": c_reports_board as Capture,
+  "/reports/coverage": c_reports_coverage as Capture,
+  "/reports/forecast": c_reports_forecast as Capture,
+  "/reports/lead-sources": c_reports_lead_sources as Capture,
+  "/reports/reasons": c_reports_reasons as Capture,
+  "/reports/sales-summary": c_reports_sales_summary as Capture,
+  "/reports/sales": c_reports_sales as Capture,
   "/sales/catalogue": c_sales_catalogue as Capture,
-  "/sales/cheques": c_sales_cheques as Capture,
-  "/sales/commission/month": c_sales_commission_month as Capture,
-  "/sales/commission": c_sales_commission as Capture,
-  "/sales/complaints": c_sales_complaints as Capture,
-  "/sales/dashboard": c_sales_dashboard as Capture,
-  "/sales/data-quality": c_sales_data_quality as Capture,
+  "/sales/discounts": c_sales_discounts as Capture,
   "/sales/door-sale": c_sales_door_sale as Capture,
-  "/sales/forecast": c_sales_forecast as Capture,
-  "/sales/hours": c_sales_hours as Capture,
-  "/sales/lead-sources": c_sales_lead_sources as Capture,
   "/sales/orders/[id]": c_sales_orders_id as Capture,
   "/sales/orders/new": c_sales_orders_new as Capture,
   "/sales/orders": c_sales_orders as Capture,
-  "/sales/payments": c_sales_payments as Capture,
-  "/sales/pocket": c_sales_pocket as Capture,
   "/sales/products": c_sales_products as Capture,
-  "/sales/reasons": c_sales_reasons as Capture,
   "/sales/reps": c_sales_reps as Capture,
-  "/sales/routing": c_sales_routing as Capture,
-  "/sales/schedule": c_sales_schedule as Capture,
-  "/sales/stock/buy-list": c_sales_stock_buy_list as Capture,
-  "/sales/stock/on-date": c_sales_stock_on_date as Capture,
-  "/sales/stock/orders": c_sales_stock_orders as Capture,
-  "/sales/stock": c_sales_stock as Capture,
-  "/sales/tasks": c_sales_tasks as Capture,
-  "/sales/today": c_sales_today as Capture,
-  "/sales": c_sales as Capture,
   "/settings/notifications": c_settings_notifications as Capture,
   "/settings/security": c_settings_security as Capture,
   "/settings/sound": c_settings_sound as Capture,
   "/settings/tutorials": c_settings_tutorials as Capture,
   "/settings/updates": c_settings_updates as Capture,
   "/switch": c_switch as Capture,
+  "/work/pocket": c_work_pocket as Capture,
+  "/work/tasks": c_work_tasks as Capture,
+  "/work/today": c_work_today as Capture,
 };

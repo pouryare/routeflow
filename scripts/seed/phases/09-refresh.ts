@@ -1,13 +1,13 @@
 /** Run the REAL refresh entry points so every rolled-up table is populated.
  *
  *  This phase is not "compute some numbers". `refreshAll` and `refreshPredictions` are the same
- *  functions the app calls; calling them is what makes /analytics, /sales/forecast and
+ *  functions the app calls; calling them is what makes /analytics, /reports/forecast and
  *  /dashboard agree with the underlying rows.
  *
  *  TWO SEPARATE ENTRY POINTS, and using only one is the failure the design warned about:
  *    - `refreshAll`          -> kpi_snapshots, margin, health
  *    - `refreshPredictions`  -> forecasts, churn, capacity
- *  `refreshAll` does NOT touch forecasts. Without this phase /sales/forecast stays empty even
+ *  `refreshAll` does NOT touch forecasts. Without this phase /reports/forecast stays empty even
  *  though the numbers are all sitting there.
  *
  *  Both are idempotent upserts, so this is safe to re-run.

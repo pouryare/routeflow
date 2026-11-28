@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { createSessionToken, COOKIE_NAME, MAX_AGE_SECONDS } from "@/lib/auth";
+import { roleEndsFor } from "@/lib/repo/userRoles";
 import { ROLES, type Role } from "@/lib/roles";
 
 /** Make one of the roles this person already holds their active one.
@@ -28,6 +29,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "این نقش برای شما ثبت نشده است" }, { status: 403 });
   }
 
+  const endsOn = (await roleEndsFor(session.user.id))[role];
+  const roleUntil = endsOn ? Date.parse(`${endsOn}T23:59:59.999+03:30`) + 1 : undefined;
+  if (roleUntil !== undefined && Date.now() >= roleUntil) {
+    return NextResponse.json({ ok: false, error: "مهلت این نقش تمام شده است" }, { status: 403 });
+  }
   const res = NextResponse.json({ ok: true, role });
   res.cookies.set(
     COOKIE_NAME,
@@ -35,6 +41,7 @@ export async function POST(req: NextRequest) {
       uid: session.user.id,
       role,
       gid: session.user.group_id,
+      ...(roleUntil !== undefined ? { roleUntil, permanentRole: session.user.role } : {}),
       tv: session.user.token_version,
       name: session.user.display_name,
       oid: session.organizationId,

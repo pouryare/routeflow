@@ -65,7 +65,7 @@ export function isVanRole(role: Role): boolean {
  *  excluded — those ask "who does this job", not "who is in charge". */
 export const MANAGE_ROLES: Role[] = ["platform_owner", "owner", "group_manager"];
 
-/** Who works the pin pool (/leads) and the data behind it: places on the map nobody has decided
+/** Who works the pin pool (/crm/map-pins) and the data behind it: places on the map nobody has decided
  *  about yet, the lists they are filed into, and the runs built from them.
  *
  *  The managers, plus the rep manager, who looks after the sales reps and hands them work. Scope
@@ -202,15 +202,15 @@ export function hasSyncClient(role: Role): boolean {
  *  the vendor's platform_owner included, starts on the day's briefing, which already
  *  scopes itself to "all" for them. */
 export function homePathFor(role: Role): string {
-  if (role === "shareholder") return "/my-share";
+  if (role === "shareholder") return "/reports/board";
   if (role === "accountant") return "/accounting/journal";
-  return isVanRole(role) ? "/driver" : "/sales/today";
+  return isVanRole(role) ? "/work/route" : "/work/today";
 }
 
 /** A shareholder's login is a window onto their own share and nothing else. proxy.ts sends every path
- *  outside this list back to /my-share, so a role the rest of the app has never heard of cannot be the
+ *  outside this list back to /reports/board, so a role the rest of the app has never heard of cannot be the
  *  way into it: the sales shell, the APIs and the books are all out of reach, whatever their own gates say. */
-export const SHAREHOLDER_PATHS = ["/my-share", "/settings", "/password", "/api/logout", "/api/me", "/api/prefs", "/api/notifications", "/api/push/subscribe", "/api/tutorials", "/tutorials/voice"];
+export const SHAREHOLDER_PATHS = ["/reports/board", "/settings", "/password", "/api/logout", "/api/me", "/api/prefs", "/api/notifications", "/api/push/subscribe", "/api/tutorials", "/tutorials/voice"];
 export const isShareholderPath = (pathname: string) => {
   if (pathname.includes("..") || pathname.includes("\\") || pathname.includes("%")) return false;
   if (SHAREHOLDER_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return true;

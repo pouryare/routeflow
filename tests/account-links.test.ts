@@ -33,7 +33,7 @@ describe("account links", () => {
 
   it("does not offer the map to a van role", () => {
     for (const role of ["field_rep", "delivery_driver"] as Role[]) {
-      expect(accountLinks({ role }).map((l) => l.href)).not.toContain("/map");
+      expect(accountLinks({ role }).map((l) => l.href)).not.toContain("/crm/coverage-map");
     }
   });
 

@@ -7,7 +7,7 @@
  *
  *  The initials are deliberate, not provisional: a missing photo is a fact about
  *  the record, and inventing a face for it would be a lie the UI then repeats.
- *  It replaces the ~6 ad-hoc `AV_TONE[...name.length % 4]` copies across /sales.
+ *  It replaces the ~6 ad-hoc `AV_TONE[...name.length % 4]` copies across /reports/sales-summary.
  */
 "use client";
 

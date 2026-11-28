@@ -19,7 +19,7 @@ export default function BuyDraftButton({ supplierId, expectedDate, lines }: { su
     const res = await fetch("/api/sales/purchase-orders", { method: "POST", headers: { "Content-Type": "application/json", ...idem.headers() }, body: JSON.stringify({ supplier_id: supplierId, expected_date: expectedDate, lines }) }).catch(() => null);
     const j = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
     setBusy(false);
-    if (res?.ok) { idem.renew(); router.push("/sales/stock/orders?all=1"); }
+    if (res?.ok) { idem.renew(); router.push("/operations/stock/orders?all=1"); }
     else setError(friendlyError(j?.error, "ساخته نشد؛ دوباره تلاش کنید"));
   }
 

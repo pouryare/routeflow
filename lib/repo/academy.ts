@@ -269,7 +269,7 @@ export async function trainingStatus(session: Session): Promise<{ lessons: Acade
   const rows = await db
     .prepare(
       `SELECT u.id, u.display_name AS name, u.role, u.prefs_json,
-              (SELECT ${stringAgg("ur.role")} FROM user_roles ur WHERE ur.user_id = u.id) AS roles
+              (SELECT ${stringAgg("ur.role")} FROM active_user_roles ur WHERE ur.user_id = u.id) AS roles
          FROM users u
         WHERE u.organization_id = ? AND u.active = 1${scope.sql}
         ORDER BY u.display_name, u.id`

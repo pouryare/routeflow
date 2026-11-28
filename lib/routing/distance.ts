@@ -1,7 +1,7 @@
 // The ONE place in this app that answers "how far is this from that?".
 //
 // Why this module exists, in one sentence: six places used to be able to answer that
-// question differently, and they did. `/leads` asked OSRM for a road matrix; `?view=runs`
+// question differently, and they did. `/crm/map-pins` asked OSRM for a road matrix; `?view=runs`
 // used `Math.hypot` over raw degrees -- not kilometres, not even haversine -- which sorted
 // 314 real orders by a number that means nothing. Every one of those sites compiled, every
 // one looked correct on review, and the two pages could disagree while sharing a button.

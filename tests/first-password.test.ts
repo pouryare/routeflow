@@ -64,7 +64,7 @@ describe("a password an owner chose must be replaced (F35)", () => {
 
   it("sends every page and API to the form, but lets the form, its route and sign-out through", () => {
     const cookie = createSessionToken({ uid: 1, role: "phone_sales", gid: 2, oid: 1, tv: 0, name: "t", pw: 1 });
-    const page = proxy(pageReq("/sales/today", cookie));
+    const page = proxy(pageReq("/work/today", cookie));
     expect(page.status).toBe(307);
     expect(page.headers.get("location")).toContain("/password");
     expect(proxy(pageReq("/api/customers", cookie)).status).toBe(403);
@@ -72,7 +72,7 @@ describe("a password an owner chose must be replaced (F35)", () => {
       expect(proxy(pageReq(open, cookie)).status, open).toBe(200);
     }
     const plain = createSessionToken({ uid: 1, role: "phone_sales", gid: 2, oid: 1, tv: 0, name: "t" });
-    expect(proxy(pageReq("/sales/today", plain)).status).toBe(200);
+    expect(proxy(pageReq("/work/today", plain)).status).toBe(200);
   });
 
   it("saving a new password clears the mark, ends other sessions and keeps this one", async () => {

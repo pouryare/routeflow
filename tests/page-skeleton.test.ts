@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
@@ -48,6 +50,29 @@ describe("captured page skeletons", () => {
 
   it.each(loadings.map((l) => [l.route, l.source]))("%s passes its own route", (route, source) => {
     expect(source).toContain(`route="${route}"`);
+  });
+
+  it("indexes a moved route once and uses its current capture when present", () => {
+    const output = mkdtempSync(path.join(tmpdir(), "routeflow-skeletons-"));
+    try {
+      for (const [file, route] of [
+        ["legacy-users.json", "/people/users"],
+        ["people-users.json", "/people/users"],
+        ["legacy-groups.json", "/people/groups"],
+      ]) {
+        writeFileSync(path.join(output, file), JSON.stringify({ route }));
+      }
+      execFileSync(process.execPath, ["scripts/capture-skeletons.mjs", "--index-only"], {
+        env: { ...process.env, SKELETON_OUTPUT_DIR: output },
+      });
+      const index = readFileSync(path.join(output, "index.ts"), "utf8");
+      expect(index.match(/"\/people\/users":/g)).toHaveLength(1);
+      expect(index).toContain('"./people-users.json"');
+      expect(index).not.toContain('"./legacy-users.json"');
+      expect(index).toContain('"./legacy-groups.json"');
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
   });
 
   it("every capture belongs to a route that still has a loading screen", () => {

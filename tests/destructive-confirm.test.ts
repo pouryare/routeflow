@@ -11,14 +11,14 @@ const GUARDED: [file: string, mustContain: string][] = [
   ["components/sales/OrderStatusPanel.tsx", "needsAsk(action)"],
   /* Reversible or recoverable actions do not ask: they act, toast and give «بازگردانی» for 5 s.
      Held-write undo (the write is only sent after the window): */
-  ["app/(shell)/sales/admin/holidays/page.tsx", "useUndoableAction"],
-  ["app/(shell)/gallery/page.tsx", "useUndoableAction"],
+  ["app/(shell)/admin/holidays/page.tsx", "useUndoableAction"],
+  ["app/(shell)/crm/gallery/page.tsx", "useUndoableAction"],
   ["components/PhotoGallery.tsx", "useUndoableAction"],
-  ["app/(shell)/sales/admin/users/page.tsx", "useUndoableAction"],
-  ["app/(shell)/leads/hooks/useLeads.ts", "useUndoableAction"],
+  ["app/(shell)/people/users/page.tsx", "useUndoableAction"],
+  ["app/(shell)/crm/map-pins/hooks/useLeads.ts", "useUndoableAction"],
   /* Undo by restoring what was deleted: */
-  ["app/(shell)/facilities/page.tsx", "restore("],
-  ["app/(shell)/leads/hooks/useLeads.ts", "بازگردانی فهرست"],
+  ["app/(shell)/operations/facilities/page.tsx", "restore("],
+  ["app/(shell)/crm/map-pins/hooks/useLeads.ts", "بازگردانی فهرست"],
   /* The one irreversible action left: a recall raises a reminder for every customer who received
      the lot and cannot be undone, so its button turns into the question in place (no dialog),
      saying what will happen. */

@@ -175,7 +175,7 @@ export async function orderEntryFor(session: Session): Promise<OrderEntryData> {
   const people = (await db
     .prepare(
       `SELECT u.id, u.display_name, r.role
-         FROM users u JOIN user_roles r ON r.user_id = u.id
+         FROM users u JOIN active_user_roles r ON r.user_id = u.id
         WHERE u.active = 1 AND r.role IN ('phone_sales', 'field_rep', 'delivery_driver', 'group_manager')${peopleScope.sql}
         ORDER BY u.display_name`
     )

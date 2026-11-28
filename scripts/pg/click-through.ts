@@ -2,7 +2,7 @@
  *
  *   node --experimental-strip-types --no-warnings --import ./scripts/_ts-register.mjs \
  *     scripts/pg/click-through.ts [--base=http://localhost:3101] [--shots=<dir>] [--max=<n>]
- *     [--roles=owner,phone_sales] [--paths=/crm/23,/sales/today]   (a short list instead of the whole walk)
+ *     [--roles=owner,phone_sales] [--paths=/crm/23,/work/today]   (a short list instead of the whole walk)
  *
  * Meant for a server running on the demo database (npm run seed:demo, then `next start`), once per
  * engine, to answer "does the app work on Postgres" with more than the unit tests can. It signs in

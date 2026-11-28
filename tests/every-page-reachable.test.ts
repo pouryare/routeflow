@@ -10,7 +10,7 @@ import { quickActionsFor } from "@/lib/mobileNav";
 /** Every page must be reachable: a nav destination for some role, linked from code that
  *  renders (a list, a sheet, a menu), or listed below with the reason it needs no link.
  *
- *  Written after the 2026-10-23 audit found /sales/admin/holidays, a working owner screen
+ *  Written after the 2026-10-23 audit found /admin/holidays, a working owner screen
  *  with a title and an overview, that nothing in the app linked to. Tests, typecheck and
  *  lint were all green; the only way to find it was to try to click your way there. */
 const NO_LINK_NEEDED: Record<string, string> = {
@@ -78,7 +78,7 @@ describe("every page is reachable", () => {
   it("finds the pages at all (guards the walker)", () => {
     expect(routes.length).toBeGreaterThan(40);
     expect(routes).toContain("/sales/orders/[id]");
-    expect(routes).toContain("/sales/admin/holidays");
+    expect(routes).toContain("/admin/holidays");
   });
 
   it("each page is in the nav, linked from somewhere, or listed with a reason", () => {

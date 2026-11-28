@@ -8,7 +8,7 @@ export const OUTCOME_CODES = [
   "REQUESTED_SAMPLE", "NEGOTIATING", "READY_TO_ORDER", "PRICE_OBJECTION", "PAYMENT_TERMS", "QUALITY_DOUBT",
   "ALREADY_SUPPLIED", "NOT_INTERESTED", "GATEKEEPER", "VISIT_CLOSED", "INVALID",
   // Driver visit outcomes (a driver physically went to the lead location). These live on
-  // saved_locations.visit_outcome and drive the /leads row status; they are NOT call facts.
+  // saved_locations.visit_outcome and drive the /crm/map-pins row status; they are NOT call facts.
   "VISITED", "ACCESS_FAILED", "READY_TO_BUY", "VISIT_NOT_INTERESTED", "VISIT_NO_OWNER",
   "VISIT_WRONG_ADDRESS", "VISIT_NEW_BUILDING",
 ] as const;

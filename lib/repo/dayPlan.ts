@@ -263,7 +263,7 @@ export async function laneTargetsAreReachable(
   const runStmt = db.prepare("SELECT id FROM delivery_runs WHERE id = ? AND organization_id = ?");
   const driverStmt = db.prepare(
     `SELECT u.id FROM users u
-       JOIN user_roles ur ON ur.user_id = u.id
+       JOIN active_user_roles ur ON ur.user_id = u.id
       WHERE u.id = ? AND u.active = 1 AND u.organization_id = ?
         AND ur.role = 'delivery_driver'`,
   );

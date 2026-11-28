@@ -26,7 +26,7 @@ const EXEMPT: Record<string, string> = {
     "their own — titled by the record — is a design question, not a correctness fix.",
   "app/(shell)/sales/orders/[id]/invoice/page.tsx": "The printed invoice of ONE order, titled by its number, with a back link to the order.",
   "app/(shell)/sales/reps/[id]/page.tsx": "Same as orders/[id]: a record, not a section.",
-  "app/(shell)/sales/academy/lesson/[slug]/page.tsx": "One lesson being read: it has its own title and a back link to the Academy.",
+  "app/(shell)/learning/academy/lesson/[slug]/page.tsx": "One lesson being read: it has its own title and a back link to the Academy.",
 };
 
 /** Strips block and line comments.
@@ -116,7 +116,7 @@ describe("shell pages keep their sibling tabs", () => {
 });
 
 /* The rule above asks whether PageHeader is IMPORTED. That is not the same question as
- * whether it is RENDERED, and on /sales/schedule the difference was the whole bug.
+ * whether it is RENDERED, and on /operations/schedule the difference was the whole bug.
  *
  * That page imported PageHeader and rendered it — in its default view. Its `?view=runs`
  * branch did `return <RunsView />` into a component with its own return, so half the page

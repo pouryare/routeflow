@@ -1,7 +1,7 @@
 import type { Tutorial } from "../types";
 import type { Role } from "@/lib/roles";
 
-/** The driver's day on /driver (delivery_driver, and field_rep where they run a van). Every money
+/** The driver's day on /work/route (delivery_driver, and field_rep where they run a van). Every money
  *  step runs on the demo run with pretend saves, so practising never records a real payment. */
 const VAN: readonly Role[] = ["delivery_driver", "field_rep"];
 
@@ -10,7 +10,7 @@ export const VAN_TUTORIALS: Tutorial[] = [
     id: "van-bar",
     title: "آشنایی با صفحهٔ امروز",
     roles: VAN,
-    screen: "/driver",
+    screen: "/work/route",
     autoStart: true,
     demo: "driver-day",
     keywords: ["شروع", "صفحه", "راهنما"],
@@ -25,7 +25,7 @@ export const VAN_TUTORIALS: Tutorial[] = [
     id: "van-deliver",
     title: "ثبت تحویل و گرفتن کل مبلغ",
     roles: VAN,
-    screen: "/driver",
+    screen: "/work/route",
     firstSteps: true,
     demo: "driver-day",
     keywords: ["تحویل", "پول", "نقد", "دریافت", "مبلغ"],
@@ -41,7 +41,7 @@ export const VAN_TUTORIALS: Tutorial[] = [
     id: "van-short",
     title: "وقتی بخشی از بار تحویل نشد",
     roles: VAN,
-    screen: "/driver",
+    screen: "/work/route",
     demo: "driver-day",
     keywords: ["کم", "کسری", "برگشت", "تحویل ناقص"],
     steps: [
@@ -56,7 +56,7 @@ export const VAN_TUTORIALS: Tutorial[] = [
     id: "van-failed",
     title: "وقتی تحویل انجام نشد",
     roles: VAN,
-    screen: "/driver",
+    screen: "/work/route",
     demo: "driver-day",
     keywords: ["تحویل نشد", "مغازه بسته", "در محل نبود", "نپذیرفت", "دلیل"],
     steps: [
@@ -70,7 +70,7 @@ export const VAN_TUTORIALS: Tutorial[] = [
     id: "van-help",
     title: "وقتی در راه مشکل پیش آمد",
     roles: VAN,
-    screen: "/driver",
+    screen: "/work/route",
     demo: "driver-day",
     keywords: ["کمک", "پنچری", "تصادف", "خرابی", "ماشین"],
     steps: [
@@ -82,7 +82,7 @@ export const VAN_TUTORIALS: Tutorial[] = [
     id: "van-other-amount",
     title: "گرفتن بخشی از پول",
     roles: VAN,
-    screen: "/driver",
+    screen: "/work/route",
     demo: "driver-day",
     keywords: ["مبلغ", "علی الحساب", "نصف", "پول"],
     steps: [
@@ -97,7 +97,7 @@ export const VAN_TUTORIALS: Tutorial[] = [
     id: "van-no-cash",
     title: "تحویل بدون گرفتن پول",
     roles: VAN,
-    screen: "/driver",
+    screen: "/work/route",
     demo: "driver-day",
     keywords: ["نسیه", "حساب", "پول نگرفتم"],
     steps: [
@@ -111,7 +111,7 @@ export const VAN_TUTORIALS: Tutorial[] = [
     id: "van-later",
     title: "گذاشتن یک مشتری برای بعد",
     roles: VAN,
-    screen: "/driver",
+    screen: "/work/route",
     firstSteps: true,
     demo: "driver-day",
     keywords: ["بعدا", "تعویق", "بسته بود", "نبود"],
@@ -125,7 +125,7 @@ export const VAN_TUTORIALS: Tutorial[] = [
     id: "van-receipt",
     title: "نشان دادن و چاپ رسید",
     roles: VAN,
-    screen: "/driver",
+    screen: "/work/route",
     firstSteps: true,
     demo: "driver-day",
     keywords: ["رسید", "فاکتور", "چاپ", "پرینت"],
@@ -139,7 +139,7 @@ export const VAN_TUTORIALS: Tutorial[] = [
     id: "van-offline",
     title: "کار بدون اینترنت",
     roles: VAN,
-    screen: "/driver",
+    screen: "/work/route",
     keywords: ["اینترنت", "آفلاین", "قطع", "بدون نت"],
     steps: [
       { text: "اینترنت قطع شد؟ نگران نباشید. تحویل‌ها و پول‌ها روی گوشی ذخیره می‌شوند." },

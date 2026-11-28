@@ -174,7 +174,7 @@ export async function todayFor(session: Session): Promise<Briefing> {
           {
             label: `${stops} توقف`,
             sub: `${remaining} باقی‌مانده`,
-            href: "/driver",
+            href: "/work/route",
           },
         ],
       });
@@ -185,7 +185,7 @@ export async function todayFor(session: Session): Promise<Briefing> {
             panels.push({
               key: "weather",
               title: "وضع هوا",
-              items: w.notes_fa.map((n) => ({ label: n, tone: "warn" as const, href: "/driver" })),
+              items: w.notes_fa.map((n) => ({ label: n, tone: "warn" as const, href: "/work/route" })),
             });
           }
         } catch {
@@ -318,7 +318,7 @@ export async function todayFor(session: Session): Promise<Briefing> {
       panel(
         "unplanned",
         "سفارش‌های بی‌مسیر",
-        unplanned.map((o) => ({ label: `سفارش ${o.order_no}`, href: "/sales/routing", tone: "warn" as const }))
+        unplanned.map((o) => ({ label: `سفارش ${o.order_no}`, href: "/operations/routing", tone: "warn" as const }))
       )
     );
 
@@ -334,7 +334,7 @@ export async function todayFor(session: Session): Promise<Briefing> {
              The tone below already encodes the same thing in colour. */
           sub: SEVERITY_FA[a.severity] ?? "نامشخص",
           tone: a.severity === "critical" ? "crit" : "warn",
-          href: "/sales",
+          href: "/reports/sales-summary",
         }))
       )
     );
@@ -394,7 +394,7 @@ export async function todayFor(session: Session): Promise<Briefing> {
         {
           label: `${Math.round(goal.fraction * 100)}٪`,
           sub: `${goal.actual.toLocaleString("fa-IR")} از ${goal.target.toLocaleString("fa-IR")}`,
-          href: "/sales/commission",
+          href: "/finance/commission",
           tone: goal.fraction >= 1 ? "good" : goal.fraction >= 0.6 ? "info" : "warn",
         },
       ],

@@ -68,7 +68,7 @@ describe("the catalogue and the stylesheet agree", () => {
 
   it("never lets a theme override a status colour", () => {
     /* green means visited, amber means needs coverage, red means keep out -- and those
-       three are shared with /report and /analytics. A theme that repaints them breaks the
+       three are shared with /reports/coverage and /analytics. A theme that repaints them breaks the
        language the map is written in, so the generator moves the accent instead. */
     const begin = CSS.indexOf("/* ACCENT-THEMES:BEGIN");
     const generated = CSS.slice(begin, CSS.indexOf("/* ACCENT-THEMES:END */"));

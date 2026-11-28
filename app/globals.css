@@ -1293,9 +1293,9 @@ body {
 }
 
 /* ═════════════════════════════════════════════════════════════════════════════
-   مریدین — the /sales design system.
+   مریدین — the /reports/sales-summary design system.
 
-   Scoped to `.meridian`, never to `:root`. Twenty-one files outside /sales read
+   Scoped to `.meridian`, never to `:root`. Twenty-one files outside /reports/sales-summary read
    --bg, --surface and --accent from the :root block above — the map among them —
    so redefining those globally would silently re-skin the map, which is out of
    scope. The app deliberately carries two design systems until the other CRM
@@ -1448,7 +1448,7 @@ body {
    terracotta is lifted because light's brick disappears against it, and every
    "soft" tint is re-solved as a deep tone rather than a pale one.
 
-   The attribute is data-skin, NOT data-theme: /sales carries its own toggle and
+   The attribute is data-skin, NOT data-theme: /reports/sales-summary carries its own toggle and
    must not fight the map's theme switch.                                       */
 :root[data-skin="dark"] .meridian {
   --background: #0F1214;
@@ -2526,7 +2526,7 @@ body {
 
 /* No top accent bar. There was a 3px gradient ::after riding .kbar, .gcard, .prow,
    .ptile and .task -- one rule, five selectors, which is why the user reported it as
-   separate bugs on /sales/products and /sales/pocket. Removed 2026-09-10 at their
+   separate bugs on /sales/products and /work/pocket. Removed 2026-09-10 at their
    request. tests/no-card-accent-bar.test.ts matches the SHAPE (a zero-inset full-width
    1-4px ::after inside .meridian), so the device cannot return under a new class name.
    The pocket slip's border-top above is a DIFFERENT device and stays. */
@@ -2685,7 +2685,7 @@ body {
    below 1080px; a spine reads top to bottom at every width. Icons come from the icon
    library (OrderSpine.tsx); the current step is ringed in the accent. */
 /* The view strip. The margin lives HERE, not per page: /sales/reps was the only caller that
-   remembered it (an inline `marginBottom: 14`), so /sales/orders and /sales/schedule — which
+   remembered it (an inline `marginBottom: 14`), so /sales/orders and /operations/schedule — which
    both render ViewTabs — pressed their first section straight up against the tabs. A shared
    piece of chrome that one caller has to remember is chrome that half the pages are missing. */
 .meridian .jmode { display: inline-flex; margin-bottom: 14px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -5070,6 +5070,7 @@ html[data-fx="off"] .tourhand { display: none; }
   padding: 0 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface);
   color: var(--foreground); font: inherit; font-size: 15px; text-align: start; cursor: pointer;
 }
+.meridian div.picker-trigger { cursor: default; }
 .meridian .picker-trigger__empty { color: var(--muted); }
 .meridian .picker-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .meridian .smartpicker, .meridian .keypadfield__sheet { display: grid; gap: 10px; padding: 0 16px 20px; }

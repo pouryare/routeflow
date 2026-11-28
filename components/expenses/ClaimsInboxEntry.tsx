@@ -7,7 +7,7 @@ import { faNum } from "@/lib/format";
 export default function ClaimsInboxEntry({ count }: { count: number }) {
   if (count === 0) return null;
   return (
-    <Link href="/my-expenses" className="inline-flex min-h-[44px] items-center justify-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--danger)] px-[var(--space-4)] text-[length:var(--text-sm)] text-[var(--foreground)]">
+    <Link href="/finance/my-expenses" className="inline-flex min-h-[44px] items-center justify-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--danger)] px-[var(--space-4)] text-[length:var(--text-sm)] text-[var(--foreground)]">
       <Icon name="wallet" size="md" />
       {`هزینه‌های کارکنان · ${faNum(count)} مورد منتظر شما`}
     </Link>

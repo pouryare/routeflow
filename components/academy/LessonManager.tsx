@@ -1,5 +1,6 @@
 "use client";
 
+import { sendUpload } from "@/lib/uploads/send";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/meridian/Icon";
@@ -93,7 +94,7 @@ export default function LessonManager({ lessons, categories, roles, people, isOw
     setBusy(true); setMsg("");
     const form = new FormData();
     form.append("file", file);
-    const res = await fetch("/api/content-images", { method: "POST", body: form }).catch(() => null);
+    const res = await sendUpload("/api/content-images", form).catch(() => null);
     const j = (await res?.json().catch(() => null)) as { ok?: boolean; id?: number; error?: string } | null;
     setBusy(false);
     if (fileRef.current) fileRef.current.value = "";

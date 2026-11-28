@@ -19,7 +19,7 @@ export default async function RepDetail({ params }: { params: Promise<{ id: stri
   const jar = await cookies();
   const session = await getSessionFromCookies(jar.get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
-  if (!(MANAGE_ROLES.includes(session.role) || session.role === "rep_manager")) redirect("/sales");
+  if (!(MANAGE_ROLES.includes(session.role) || session.role === "rep_manager")) redirect("/reports/sales-summary");
 
   const id = Number((await params).id);
   const rep = await repsRepo.get(session.organizationId, id);

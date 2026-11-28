@@ -134,16 +134,16 @@ export function replaceUrlQuery(query: string): void {
  *  file -- there is no /sales/customers page, and six links once pointed at it anyway --
  *  and it opens that customer's panel from `?c=`. */
 export function customerHref(customerId: number): string {
-  return `/map${buildMapLink({ customerId })}`;
+  return `/crm/coverage-map${buildMapLink({ customerId })}`;
 }
 
 /** The absolute URL for a state -- what the share button puts on the clipboard. */
-export function absoluteMapLink(state: MapLinkState, pathname = "/map"): string {
+export function absoluteMapLink(state: MapLinkState, pathname = "/crm/coverage-map"): string {
   if (typeof window === "undefined") return `${pathname}${buildMapLink(state)}`;
   return `${window.location.origin}${pathname}${buildMapLink(state)}`;
 }
 
-/** The single-id case the other pages need: /facilities?f=3, /leads?l=12, /gallery?p=8.
+/** The single-id case the other pages need: /operations/facilities?f=3, /crm/map-pins?l=12, /crm/gallery?p=8.
  *  Same tolerance as the map's parser -- a malformed id is simply absent. */
 export function parseIdParam(search: string, key: string): number | undefined {
   return parseIntParam(new URLSearchParams(search).get(key));

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@heroui/react";
 import { Icon } from "@/components/meridian/Icon";
 import { faNum } from "@/lib/format";
-import { SavedLocation } from "@/app/(shell)/leads/hooks/useLeads";
+import { SavedLocation } from "@/app/(shell)/crm/map-pins/hooks/useLeads";
 import { faJalaliDate } from "@/lib/jalali";
 import { type NavAppId } from "@/lib/navApps";
 import { distanceKm } from "@/lib/geo";

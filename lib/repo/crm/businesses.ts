@@ -177,7 +177,7 @@ export async function addLeadContext(session: Session): Promise<FlowContext> {
                   (SELECT COUNT(*) FROM customers c WHERE c.owner_user_id = u.id AND c.closed_at IS NULL
                      AND COALESCE(c.sales_stage, 'unknown') NOT IN ${CUSTOMER_STAGES_SQL}) AS open
                   FROM users u
-                  JOIN user_roles _r ON _r.user_id = u.id AND _r.role = 'phone_sales'
+                  JOIN active_user_roles _r ON _r.user_id = u.id AND _r.role = 'phone_sales'
                  WHERE u.organization_id = ? AND u.active = 1 AND ${AT_WORK_SQL()}${byGroup}
                  ORDER BY u.display_name`)
       .all(...params) as unknown as FlowContext["reps"];

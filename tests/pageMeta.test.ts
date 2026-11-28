@@ -30,7 +30,7 @@ describe("pageMeta", () => {
   it("finds the shell routes at all (guards the walker itself)", () => {
     expect(routes.length).toBeGreaterThan(20);
     expect(routes).toContain("/sales/orders");
-    expect(routes).toContain("/planner");
+    expect(routes).toContain("/operations/route-planner");
   });
 
   it("covers every static route under app/(shell)", () => {
@@ -134,17 +134,17 @@ describe("pageMeta", () => {
   });
 
   it("a view with its own screen gets its own copy", () => {
-    /* /sales/schedule?view=runs is «سفرهای تحویل». The host's own title describes the month
+    /* /operations/schedule?view=runs is «سفرهای تحویل». The host's own title describes the month
        calendar, which is the wrong screen — so reading copy by route alone put «برنامهٔ تحویل»
        above the runs table. */
-    expect(pageMetaFor("/sales/schedule", "runs").title).toBe(VIEW_META["/sales/schedule?view=runs"].title);
-    expect(pageMetaFor("/sales/schedule", "runs").title).not.toBe(
-      PAGE_META["/sales/schedule"].title,
+    expect(pageMetaFor("/operations/schedule", "runs").title).toBe(VIEW_META["/operations/schedule?view=runs"].title);
+    expect(pageMetaFor("/operations/schedule", "runs").title).not.toBe(
+      PAGE_META["/operations/schedule"].title,
     );
     // The host is untouched when no view is asked for, and an unknown view falls back to it.
-    expect(pageMetaFor("/sales/schedule").title).toBe(PAGE_META["/sales/schedule"].title);
-    expect(pageMetaFor("/sales/schedule", "nonexistent").title).toBe(
-      PAGE_META["/sales/schedule"].title,
+    expect(pageMetaFor("/operations/schedule").title).toBe(PAGE_META["/operations/schedule"].title);
+    expect(pageMetaFor("/operations/schedule", "nonexistent").title).toBe(
+      PAGE_META["/operations/schedule"].title,
     );
   });
 });

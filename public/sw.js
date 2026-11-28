@@ -131,7 +131,7 @@ async function networkFirstShell(request) {
 }
 
 // A page asks the worker to keep a copy of some pages for the day without a signal (the van catalogue is warmed
-// from /driver, so it opens offline even if it was never visited). Same-origin paths only.
+// from /work/route, so it opens offline even if it was never visited). Same-origin paths only.
 self.addEventListener("message", (event) => {
   const d = event.data;
   if (!d || d.type !== "warm" || !Array.isArray(d.urls)) return;

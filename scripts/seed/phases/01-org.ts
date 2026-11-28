@@ -8,6 +8,7 @@
 
 import { randomBytes } from "node:crypto";
 import { hashPassword } from "@/lib/auth";
+import { setRoles } from "@/lib/repo/userRoles";
 import type { SeedContext } from "../context";
 import { mapSeq } from "@/lib/seq";
 
@@ -103,6 +104,12 @@ export async function run(ctx: SeedContext): Promise<void> {
     ctx.staff[s.role] = id;
     ctx.logins.push({ username: s.username, role: s.role, password: PASSWORD });
   }
+
+  // Show one account in two branches of the chart, with a bundled preset portrait.
+  const seller = ctx.staff.phone_sales;
+  await setRoles(seller, ["phone_sales", "shareholder"]);
+  await db.prepare("UPDATE users SET avatar_url = ? WHERE id = ?")
+    .run(`/api/users/${seller}/avatar?key=maryam`, seller);
 
   /* GONE: this used to DELETE the two facilities getDb() seeded on every boot -- the real
    * company's warehouse and its home base, written into lib/db.ts by address and pinned to

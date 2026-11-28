@@ -18,7 +18,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-map",
     title: "خواندن نقشهٔ پوشش",
     roles: SHELL,
-    screen: "/map",
+    screen: "/crm/coverage-map",
     keywords: ["نقشه", "پوشش", "مشتری کجاست", "منطقه"],
     steps: [
       { text: "هر نقطه یک مشتری است. هرجا نقطه کم است، هنوز کار نشده.", say: "هَر نُقطه یِک مُشتَری اَست. هَرجا نُقطه کَم اَست، هَنوز کار نَشُده." },
@@ -29,7 +29,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-map-hex",
     title: "شبکهٔ شش‌ضلعی روی نقشه",
     roles: MANAGERS,
-    screen: "/map",
+    screen: "/crm/coverage-map",
     keywords: ["شش‌ضلعی", "فروش منطقه", "تراکم", "هگز"],
     steps: [
       { text: "از دکمهٔ «لایه‌ها»، «شبکهٔ شش‌ضلعی» را روشن کنید. شهر به خانه‌های شش‌ضلعی تقسیم می‌شود.", say: "اَز دُکمه‌یِ «لایه‌ها»، «شَبَکه‌یِ شِشضِلعی» را روشَن کُنید. شَهر به خانه‌هایِ شِشضِلعی تَقسیم می‌شَوَد." },
@@ -41,7 +41,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-planner",
     title: "برنامه‌ریزی مسیر",
     roles: MANAGERS,
-    screen: "/planner",
+    screen: "/operations/route-planner",
     keywords: ["مسیر", "برنامه", "بازدید", "راننده"],
     steps: [
       { text: "اینجا مشتری‌های هر روز را کنار هم می‌چینید تا مسیر راننده یا نماینده ساخته شود.", say: "اینجا مُشتَری‌هایِ هَر روز را کِنارِ هَم می‌چینید تا مَسیرِ راننده یا نماینده ساخته شَوَد." },
@@ -52,7 +52,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-gallery",
     title: "گالری تصاویر",
     roles: SHELL,
-    screen: "/gallery",
+    screen: "/crm/gallery",
     keywords: ["عکس", "تصویر", "گالری", "رسید"],
     steps: [
       { text: "همهٔ عکس‌هایی که از مشتری‌ها، رسیدها و کالاها گرفته شده اینجاست.", say: "هَمه‌یِ عَکس‌هایی که اَز مُشتَری‌ها، رَسیدها و کالاها گِرِفته شُده اینجاست." },
@@ -63,7 +63,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-commission",
     title: "دیدن پورسانت",
     roles: SHELL,
-    screen: "/sales/commission",
+    screen: "/finance/commission",
     keywords: ["پورسانت", "درآمد", "کارکرد"],
     steps: [
       { text: "اینجا می‌بینید این ماه چقدر پورسانت درآورده‌اید، به تفکیک سفارش.", say: "اینجا می‌بینید این ماه چِقَدر پورسانت دَرآورده‌اید، به تَفکیکِ سِفارِش." },
@@ -74,7 +74,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-stock",
     title: "انبار و خرید",
     roles: SHELL,
-    screen: "/sales/stock",
+    screen: "/operations/stock",
     keywords: ["انبار", "موجودی", "کالا", "خرید"],
     steps: [
       { text: "موجودی هر کالا اینجاست. کالایی که کم شده بالا و با رنگ دیگر دیده می‌شود.", say: "مَوجودیِ هَر کالا اینجاست. کالایی که کَم شُده بالا و با رَنگِ دیگَر دیده می‌شَوَد." },
@@ -85,7 +85,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-reports",
     title: "خواندن خلاصهٔ فروش",
     roles: SHELL,
-    screen: "/sales",
+    screen: "/reports/sales-summary",
     keywords: ["گزارش", "فروش", "خلاصه", "تحلیل"],
     steps: [
       { text: "بالای صفحه عدد کل فروش دورهٔ انتخاب‌شده است.", say: "بالایِ صَفحه عَدَدِ کُلِ فُروشِ دَوره‌یِ اِنتِخاب‌شُده اَست." },
@@ -118,20 +118,31 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-admin-users",
     title: "کاربران و دسترسی‌ها",
     roles: OWNERS,
-    screen: "/sales/admin/users",
+    screen: "/people/users",
     keywords: ["کاربر", "نقش", "دسترسی", "غیرفعال"],
     steps: [
-      { text: "هر همکار اینجا یک نقش دارد و نقش تعیین می‌کند چه صفحه‌هایی را ببیند.", say: "هَر هَمکار اینجا یِک نَقش دارَد و نَقش تَعیین می‌کُنَد چه صَفحه‌هایی را ببینَد." },
+      { text: "برای هر همکار می‌توانید چند نقش انتخاب کنید. نقش فعال تعیین می‌کند چه صفحه‌هایی را ببیند.", say: "بَرایِ هَر هَمکار می‌تَوانید چَند نَقش اِنتِخاب کُنید. نَقشِ فَعّال تَعیین می‌کُنَد چه صَفحه‌هایی را بِبینَد." },
       { text: "همکاری که رفته را حذف نکنید، «غیرفعال» کنید تا سابقه‌اش بماند.", say: "هَمکاری که رَفته را حَذف نَکُنید، «غیرفَعال» کُنید تا سابِقه‌اَش بِمانَد." },
       { text: "در نمودار «سلسله‌مراتب نقش‌ها»، یک نقش را باز کنید تا حساب‌ها و گروه‌هایش را ببینید.", say: "دَر نِمودارِ «سِلسِله‌مَراتِبِ نَقش‌ها»، یِک نَقش را باز کُنید تا حِساب‌ها وَ گُروه‌هایَش را بِبینید.", target: "admin-role-chart" },
-      { text: "برای مدیر فروش یک یا چند گروه انتخاب کنید. معاون مدیرعامل به همه گروه‌های شرکت دسترسی دارد.", say: "بَرایِ مُدیرِ فُروش یِک یا چَند گُروه اِنتِخاب کُنید. مُعاوِنِ مُدیرعامِل بِه هَمِه گُروه‌هایِ شِرکَت دَسترَسی دارَد." },
+      { text: "برای مدیر فروش یک یا چند گروه انتخاب کنید. معاون مدیرعامل و عضو هیئت‌مدیره برای همهٔ گروه‌های شرکت تعریف می‌شوند.", say: "بَرایِ مُدیرِ فُروش یِک یا چَند گُروه اِنتِخاب کُنید. مُعاوِنِ مُدیرعامِل وَ عُضوِ هِیئَت‌مُدیره بَرایِ هَمِهٔ گُروه‌هایِ شِرکَت تَعریف می‌شَوَند." },
+    ],
+  },
+  {
+    id: "admin-user-roles",
+    title: "چند نقش برای یک حساب",
+    roles: OWNERS,
+    screen: "/people/users",
+    keywords: ["کاربر", "نقش", "دسترسی"],
+    steps: [
+      { text: "در ردیف همکار «ویرایش» را بزنید و نقش‌ها را انتخاب کنید. «پایان انتخاب» و سپس «ذخیره» را بزنید.", say: "دَر رَدیفِ هَمکار «ویرایش» را بِزَنید وَ نَقش‌ها را اِنتِخاب کُنید. «پایانِ اِنتِخاب» وَ سِپَس «ذَخیره» را بِزَنید." },
+      { text: "در پنجرهٔ ویرایش، مدیر مستقیم همکار را انتخاب کنید. نام مدیر در پرونده دیده می‌شود.", say: "دَر پَنجِرهٔ ویرایش، مُدیرِ مُستَقیمِ هَمکار را اِنتِخاب کُنید. نامِ مُدیر دَر پَروَنده دیده می‌شَوَد.", target: "admin-direct-manager" },
     ],
   },
   {
     id: "page-admin-discounts",
     title: "تخفیف‌ها",
     roles: OWNERS,
-    screen: "/sales/admin/discounts",
+    screen: "/sales/discounts",
     keywords: ["تخفیف", "قیمت", "تأیید"],
     steps: [
       { text: "اینجا تعیین می‌کنید هر نقش تا چه اندازه تخفیف بدهد.", say: "اینجا تَعیین می‌کُنید هَر نَقش تا چه اَندازه تَخفیف بِدَهَد." },
@@ -142,7 +153,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-admin-status",
     title: "وضعیت سامانه",
     roles: OWNERS,
-    screen: "/sales/admin/status",
+    screen: "/admin/status",
     keywords: ["وضعیت", "سالم", "پشتیبان", "خطا"],
     steps: [
       { text: "اگر همه چیز سبز است، سامانه سالم است. قرمز یعنی باید نگاه کنید.", say: "اگَر هَمه چیز سَبز اَست، سامانه سالِم اَست. قِرِمِز یَعنی بایَد نِگاه کُنید." },
@@ -164,7 +175,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-schedule",
     title: "برنامهٔ تحویل",
     roles: SHELL,
-    screen: "/sales/schedule",
+    screen: "/operations/schedule",
     keywords: ["تحویل", "برنامه", "روز"],
     steps: [
       { text: "اینجا سفارش‌های هر روز تحویل را می‌بینید، به ترتیبی که قرار است برسند.", say: "اینجا سِفارِش‌هایِ هَر روزِ تَحویل را می‌بینید، به تَرتیبی که قَرار اَست بِرَسَند." },
@@ -175,7 +186,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-data-quality",
     title: "کیفیت اطلاعات",
     roles: MANAGERS,
-    screen: "/sales/data-quality",
+    screen: "/crm/data-quality",
     keywords: ["اطلاعات", "نشانی", "شماره"],
     steps: [
       { text: "اینجا مشتری‌هایی را می‌بینید که نشانی یا شماره‌شان کم است.", say: "اینجا مُشتَری‌هایی را می‌بینید که نِشانی یا شُماره‌شان کَم اَست." },
@@ -186,7 +197,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-leads",
     title: "پین‌های نقشه",
     roles: LEADS,
-    screen: "/leads",
+    screen: "/crm/map-pins",
     keywords: ["سرنخ", "پین", "نقشه"],
     steps: [
       { text: "پین‌ها جاهایی هستند که کسی روی نقشه علامت زده و هنوز مشتری نشده‌اند.", say: "پین‌ها جاهایی هستَند که کَسی رویِ نَقشه عَلامَت زَده و هَنوز مُشتَری نَشُده‌اَند." },
@@ -197,7 +208,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-cheques",
     title: "چک‌ها",
     roles: MANAGERS,
-    screen: "/sales/cheques",
+    screen: "/finance/cheques",
     keywords: ["چک", "سررسید", "وصول"],
     steps: [
       { text: "چک‌ها بر اساس روز سررسید دسته‌بندی شده‌اند. چکی که نزدیک است بالاتر است.", say: "چِک‌ها بَر اَساسِ روزِ سَررَسید دَسته‌بَندی شُده‌اَند. چِکی که نَزدیک اَست بالاتَر اَست." },
@@ -208,7 +219,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-batches",
     title: "سری‌های ساخت",
     roles: MANAGERS,
-    screen: "/sales/batches",
+    screen: "/operations/batches",
     keywords: ["سری", "ساخت", "تولید"],
     steps: [
       { text: "هر سری ساخت یک دستهٔ تولید است با تاریخ و تعداد.", say: "هَر سِریِ ساخت یِک دَستِه‌یِ تَولید اَست با تاریخ و تِعداد." },
@@ -219,7 +230,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-routing",
     title: "مسیریابی",
     roles: MANAGERS,
-    screen: "/sales/routing",
+    screen: "/operations/routing",
     keywords: ["مسیر", "راننده", "نقشه"],
     steps: [
       { text: "اینجا مسیر پیشنهادی هر راننده را می‌بینید.", say: "اینجا مَسیرِ پیشنهادیِ هَر راننده را می‌بینید." },
@@ -230,7 +241,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-hours",
     title: "ساعت کار رانندگان",
     roles: MANAGERS,
-    screen: "/sales/hours",
+    screen: "/operations/hours",
     keywords: ["ساعت", "راننده", "شروع", "پایان"],
     steps: [
       { text: "برای هر راننده و هر روز، ساعت شروع و پایان مسیر و مجموع ساعت کار را می‌بینید.", say: "بَرایِ هَر رانَنده و هَر روز، ساعَتِ شُروع و پایانِ مَسیر و مَجمُوعِ ساعَتِ کار را می‌بینید." },
@@ -241,7 +252,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-dashboard",
     title: "تحلیل فروش",
     roles: SHELL,
-    screen: "/sales/dashboard",
+    screen: "/reports/sales",
     keywords: ["تحلیل", "نمودار", "فروش"],
     steps: [
       { text: "نمودارها فروش را به تفکیک کالا، مشتری و نماینده نشان می‌دهند.", say: "نُمودارها فُروش را به تَفکیکِ کالا، مُشتَری و نَماینده نِشان می‌دَهَند." },
@@ -252,7 +263,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-forecast",
     title: "پیش‌بینی",
     roles: MANAGERS,
-    screen: "/sales/forecast",
+    screen: "/reports/forecast",
     keywords: ["پیش‌بینی", "آینده", "فروش"],
     steps: [
       { text: "این صفحه از روی فروش‌های گذشته حدس می‌زند ماه بعد چقدر بفروشید.", say: "این صَفحه اَز رویِ فُروش‌هایِ گُذَشته حَدس می‌زَنَد ماهِ بَعد چِقَدر بِفُروشید." },
@@ -263,7 +274,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-reasons",
     title: "دلیل‌های ناکامی",
     roles: MANAGERS,
-    screen: "/sales/reasons",
+    screen: "/reports/reasons",
     keywords: ["دلیل", "ناکامی", "نشد"],
     steps: [
       { text: "اینجا می‌بینید مشتری‌ها بیشتر به چه دلیل خرید نکرده‌اند.", say: "اینجا می‌بینید مُشتَری‌ها بیشتَر به چه دَلیل خَرید نَکَرده‌اَند." },
@@ -274,7 +285,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-lead-sources",
     title: "منبع سرنخ‌ها",
     roles: MANAGERS,
-    screen: "/sales/lead-sources",
+    screen: "/reports/lead-sources",
     keywords: ["سرنخ", "منبع", "تبلیغ"],
     steps: [
       { text: "اینجا می‌بینید مشتری‌های تازه از کجا آمده‌اند.", say: "اینجا می‌بینید مُشتَری‌هایِ تازه اَز کُجا آمَده‌اَند." },
@@ -285,7 +296,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-coverage-report",
     title: "گزارش پوشش",
     roles: LEADS,
-    screen: "/report",
+    screen: "/reports/coverage",
     keywords: ["پوشش", "گزارش", "منطقه"],
     steps: [
       { text: "این گزارش نشان می‌دهد هر منطقه چند مشتری دارد و چند تای آن در این ماه بازدید شده.", say: "این گُزارِش نِشان می‌دَهَد هَر مَنطِقه چَند مُشتَری دارَد و چَند تایِ آن دَر این ماه بازدید شُده." },
@@ -351,7 +362,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-groups",
     title: "گروه‌ها",
     roles: OWNERS,
-    screen: "/sales/admin/groups",
+    screen: "/people/groups",
     keywords: ["گروه", "تیم", "منطقه"],
     steps: [
       { text: "گروه‌ها مشتری‌ها و همکاران را کنار هم می‌گذارند، مثلاً یک شهر یا یک تیم.", say: "گُروه‌ها مُشتَری‌ها و هَمکاران را کِنارِ هَم می‌گُذارَند، مَثَلاً یِک شَهر یا یِک تیم." },
@@ -362,7 +373,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-rating-tags",
     title: "برچسب‌های ارزیابی",
     roles: OWNERS,
-    screen: "/sales/admin/rating-tags",
+    screen: "/crm/rating-tags",
     keywords: ["برچسب", "ارزیابی", "امتیاز"],
     steps: [
       { text: "برچسب‌ها همان چیزهایی هستند که بعد از هر بازدید به مشتری می‌دهید، مثل «خوش‌حساب».", say: "بَرچَسب‌ها هَمان چیزهایی هَستَند که بَعد اَز هَر بازدید به مُشتَری می‌دِهید، مِثلِ «خوش‌حِساب»." },
@@ -373,7 +384,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-logins",
     title: "گزارش ورودها",
     roles: OWNERS,
-    screen: "/sales/admin/logins",
+    screen: "/admin/logins",
     keywords: ["ورود", "امنیت", "دستگاه"],
     steps: [
       { text: "اینجا می‌بینید چه کسی، کی و با چه دستگاهی وارد شده است.", say: "اینجا می‌بینید چه کَسی، کِی و با چه دَستگاهی وارِد شُده اَست." },
@@ -384,7 +395,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-storage",
     title: "فضای ذخیره‌سازی",
     roles: OWNERS,
-    screen: "/sales/admin/storage",
+    screen: "/admin/storage",
     keywords: ["عکس", "فضا", "ذخیره"],
     steps: [
       { text: "عکس‌های شرکت اینجا نگهداری می‌شوند. می‌بینید چقدر جا مصرف شده.", say: "عَکس‌هایِ شِرکَت اینجا نِگَهداری می‌شوند. می‌بینید چِقَدر جا مَصرَف شُده." },
@@ -395,7 +406,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-companies",
     title: "شرکت‌ها",
     roles: ["platform_owner"],
-    screen: "/sales/admin/companies",
+    screen: "/admin/companies",
     keywords: ["شرکت", "نشانی", "دامنه", "لوگو"],
     steps: [
       { text: "برای هر شرکت یک نام، لوگو و مدیر اول می‌سازید. «افزودن شرکت» را بزنید.", say: "بَرایِ هَر شِرکَت یک نام، لوگو و مُدیرِ اَوَل می‌سازید. افزودَنِ شِرکَت را بِزَنید." },
@@ -406,7 +417,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-holidays",
     title: "تعطیلات",
     roles: OWNERS,
-    screen: "/sales/admin/holidays",
+    screen: "/admin/holidays",
     keywords: ["تعطیل", "روز", "برنامه"],
     steps: [
       { text: "روزهای تعطیل شرکت را اینجا بنویسید.", say: "روزهایِ تَعطیلِ شِرکَت را اینجا بِنویسید." },
@@ -417,7 +428,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-facilities",
     title: "مکان‌های ما",
     roles: OWNERS,
-    screen: "/facilities",
+    screen: "/operations/facilities",
     keywords: ["مکان", "انبار", "دفتر"],
     steps: [
       { text: "انبار، دفتر و جاهای دیگر شرکت را اینجا ثبت کنید.", say: "اَنبار، دَفتَر و جاهایِ دیگَرِ شِرکَت را اینجا ثَبت کُنید." },
@@ -428,7 +439,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-academy",
     title: "آموزش فروش",
     roles: SHELL,
-    screen: "/sales/academy",
+    screen: "/learning/academy",
     keywords: ["درس", "آموزش", "یادگیری"],
     steps: [
       { text: "اینجا درس‌های کوتاه دربارهٔ فروش و کار با مشتری هست.", say: "اینجا دَرس‌هایِ کوتاه دَربارِه‌یِ فُروش و کار با مُشتَری هَست." },
@@ -440,7 +451,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-complaints",
     title: "دیدن شکایت‌ها",
     roles: SHELL,
-    screen: "/sales/complaints",
+    screen: "/crm/complaints",
     keywords: ["شکایت", "مشتری ناراضی"],
     steps: [
       { text: "شکایت‌های باز بالا هستند. هر کدام را تا بسته شدن دنبال کنید.", say: "شِکایت‌هایِ باز بالا هَستَند. هَر کُدام را تا بَسته شُدَن دُنبال کُنید." },
@@ -474,7 +485,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-custom-fields",
     title: "فیلد دلخواه برای مشتری",
     roles: OWNERS,
-    screen: "/sales/admin/status",
+    screen: "/admin/status",
     keywords: ["فیلد", "فیلد دلخواه", "مشخصات مشتری"],
     steps: [
       { text: "اینجا تا ده فیلد دلخواه برای مشتری‌ها می‌سازید: متن، عدد، انتخابی، تاریخ یا بله و نه.", say: "اینجا تا دَه فیلدِ دِلخواه بَرایِ مُشتَری‌ها می‌سازید: مَتن، عَدَد، اِنتِخابی، تاریخ یا بَله و نَه." },
@@ -486,7 +497,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-credit-note",
     title: "برگشت از فروش",
     roles: MANAGERS,
-    screen: "/map",
+    screen: "/crm/coverage-map",
     keywords: ["برگشت از فروش", "کالای برگشتی", "پس دادن پول", "اعتبار"],
     steps: [
       { text: "روی مشتری در نقشه بزنید و «برگشت از فروش» را انتخاب کنید تا ارزش کالای برگشتی را بنویسید.", say: "رویِ مُشتَری دَر نَقشه بِزَنید و «بَرگَشت اَز فُروش» را اِنتِخاب کُنید تا اَرزِشِ کالایِ بَرگَشتی را بِنویسید." },
@@ -498,7 +509,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-deposit-bank",
     title: "سپردن چک به حساب بانکی",
     roles: MANAGERS,
-    screen: "/sales/cheques",
+    screen: "/finance/cheques",
     keywords: ["حساب بانکی", "برگهٔ واریز", "سپردن چک"],
     steps: [
       { text: "چک‌ها را انتخاب کنید و «به بانک سپرده شد» را بزنید.", say: "چِک‌ها را اِنتِخاب کُنید و «بِه بانک سِپُرده شُد» را بِزَنید." },
@@ -510,7 +521,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-cash-in-hand",
     title: "شمارش پول در دست",
     roles: MANAGERS,
-    screen: "/sales/payments",
+    screen: "/finance/payments",
     keywords: ["پول در دست", "شمارش", "صندوق", "تحویل پول"],
     steps: [
       { text: "«پول در دست» نقدی را نشان می‌دهد که هر نفر گرفته و هنوز تحویل صندوق نداده است.", say: "«پولِ دَر دَست» نَقدی را نِشان می‌دَهَد که هَر نَفَر گِرِفته و هَنوز تَحویلِ صُندوق نَداده اَست." },
@@ -522,7 +533,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-admin-rules",
     title: "قانون‌های خودکار",
     roles: OWNERS,
-    screen: "/sales/admin/rules",
+    screen: "/admin/rules",
     keywords: ["قانون", "خودکار", "سقف در روز", "سابقهٔ اجرا"],
     steps: [
       { text: "هر قانون خودش کار یا هشدار می‌سازد. می‌توانید روشنش یا خاموشش کنید.", say: "هَر قانون خودَش کار یا هُشدار می‌سازَد. می‌تَوانید روشَنَش یا خاموشَش کُنید." },
@@ -559,7 +570,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-cheque-agenda",
     title: "سررسید چک‌ها",
     roles: MANAGERS,
-    screen: "/sales/cheques",
+    screen: "/finance/cheques",
     keywords: ["سررسید چک", "چک در دست", "تقویم چک"],
     steps: [
       { text: "چک‌های در دست، به ترتیب روز سررسید و با جمع هر روز دیده می‌شوند.", say: "چِک‌هایِ دَر دَست، بِه تَرتیبِ روزِ سَررَسید و با جَمعِ هَر روز دیده می‌شَوَند.", target: "cheque-agenda", advance: "next" },
@@ -570,7 +581,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-due-reminders",
     title: "یادآوری سررسید پرداخت",
     roles: OWNERS,
-    screen: "/sales/admin/status",
+    screen: "/admin/status",
     keywords: ["یادآوری سررسید", "روز یادآوری", "پیگیری پرداخت"],
     steps: [
       { text: "روزهای دور و بر سررسید را انتخاب کنید، مثلاً سه روز قبل و روز سررسید.", say: "روزهایِ دور و بَرِ سَررَسید را اِنتِخاب کُنید، مَثَلاً سه روز قَبل و روزِ سَررَسید.", target: "due-reminders", advance: "next" },
@@ -581,7 +592,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-stock-date-buy",
     title: "موجودی در یک روز و فهرست خرید",
     roles: OWNERS,
-    screen: "/sales/stock",
+    screen: "/operations/stock",
     keywords: ["موجودی گذشته", "فهرست خرید", "نقطهٔ سفارش"],
     steps: [
       { text: "«موجودی در یک روز گذشته» نشان می‌دهد در پایان آن روز از هر کالا چقدر بوده است.", say: "«مَوجودی دَر یَک روزِ گُذَشته» نِشان می‌دَهَد دَر پایانِ آن روز اَز هَر کالا چَقَدر بوده اَست." },
@@ -603,7 +614,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-purchase-orders",
     title: "سفارش‌های خرید",
     roles: OWNERS,
-    screen: "/sales/stock/orders",
+    screen: "/operations/stock/orders",
     keywords: ["سفارش خرید", "دریافت کالا", "تأمین‌کننده", "دیر شده"],
     steps: [
       { text: "از «فهرست خرید» برای هر تأمین‌کننده یک پیش‌نویس بسازید؛ بعد اینجا آن را بفرستید.", say: "اَز «فِهرِستِ خَرید» بَرایِ هَر تَأمین‌کُنَنده یَک پیش‌نِویس بِسازید؛ بَعد اینجا آن را بِفِرِستید." },
@@ -615,7 +626,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-my-expenses",
     title: "ثبت هزینه از جیب خودم",
     roles: CLAIM_ROLES,
-    screen: "/my-expenses",
+    screen: "/finance/my-expenses",
     keywords: ["هزینه", "بازپرداخت", "از جیب", "تعمیر", "بنزین"],
     steps: [
       { text: "اگر برای کار از جیب خودتان پولی دادید، «ثبت هزینه» را بزنید، دسته و مبلغ را بنویسید و بفرستید.", say: "اَگَر بَرایِ کار اَز جیبِ خودتان پولی دادید، «ثَبتِ هَزینه» را بِزَنید، دَسته و مَبلَغ را بِنِویسید و بِفِرِستید." },
@@ -637,7 +648,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-order-transfer",
     title: "تحویل توسط گروه دیگر",
     roles: MANAGERS,
-    screen: "/sales/routing",
+    screen: "/operations/routing",
     keywords: ["انتقال سفارش", "گروه دیگر", "تحویل بین گروه‌ها"],
     steps: [
       { text: "روی سفارش تأییدشده «درخواست تحویل توسط گروه دیگر» را بزنید و گروه را انتخاب کنید.", say: "روی سفارش تأییدشده «درخواست تحویل توسط گروه دیگر» را بزنید و گروه را انتخاب کنید." },
@@ -648,7 +659,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-pickup-plan",
     title: "رفتن برای گرفتن کالا",
     roles: MANAGERS,
-    screen: "/sales/routing",
+    screen: "/operations/routing",
     keywords: ["گرفتن کالا", "تأمین‌کننده", "کارخانه", "جمع‌آوری"],
     steps: [
       { text: "«راننده را بفرست» یک مسیر پیش‌رو، یک مکان و اگر خواستید یک سفارش خرید را به هم وصل می‌کند.", say: "«راننده را بفرست» یک مسیر پیش‌رو، یک مکان و اگر خواستید یک سفارش خرید را به هم وصل می‌کند." },
@@ -692,7 +703,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-setup-checklist",
     title: "راه‌اندازی شرکت",
     roles: OWNERS,
-    screen: "/sales/today",
+    screen: "/work/today",
     keywords: ["راه‌اندازی", "فهرست کارها", "شروع"],
     steps: [
       { text: "تا شرکت کامل راه نیفتاده، «راه‌اندازی شرکت» کارهای مانده را با زمان تقریبی هر کدام نشان می‌دهد.", say: "تا شرکت کامل راه نیفتاده، «راه‌اندازی شرکت» کارهای مانده را با زمان تقریبی هر کدام نشان می‌دهد." },
@@ -725,7 +736,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-capacity-ahead",
     title: "ظرفیت روزهای پیش‌رو",
     roles: MANAGERS,
-    screen: "/sales/routing",
+    screen: "/operations/routing",
     keywords: ["ظرفیت", "خودرو", "راننده نیست", "مرخصی"],
     steps: [
       { text: "برای سه روز آینده، سفارش‌های تأییدشده با ظرفیت خودروهای آزاد سنجیده می‌شود: تعداد توقف، وزن و حجم.", say: "برای سه روز آینده، سفارش‌های تأییدشده با ظرفیت خودروهای آزاد سنجیده می‌شود: تعداد توقف، وزن و حجم." },
@@ -747,7 +758,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-stop-note",
     title: "نکتهٔ توقف برای راننده",
     roles: DRIVERS,
-    screen: "/driver",
+    screen: "/work/route",
     keywords: ["نکتهٔ تحویل", "ساعت کار", "یادداشت سفارش"],
     steps: [
       { text: "روی کارت هر توقف، نکتهٔ ثابت مشتری، یادداشت همین سفارش و ساعت کار مشتری نوشته شده است.", say: "روی کارت هر توقف، نکتهٔ ثابت مشتری، یادداشت همین سفارش و ساعت کار مشتری نوشته شده است." },
@@ -758,7 +769,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-day-wrapup",
     title: "بستن روز",
     roles: SHELL,
-    screen: "/sales/today",
+    screen: "/work/today",
     keywords: ["بستن روز", "خلاصهٔ روز", "پایان روز"],
     steps: [
       { text: "آخر روز، «بستن روز» کارهای انجام‌شده و مانده را یک‌جا نشان می‌دهد.", say: "آخِرِ روز، «بَستَنِ روز» کارهایِ اِنجام‌شُده و مانده را یک‌جا نِشان می‌دَهَد.", target: "day-wrapup", advance: "next" },
@@ -769,7 +780,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-expected-arrivals",
     title: "رسیدن‌های در راه",
     roles: MANAGERS,
-    screen: "/sales/stock",
+    screen: "/operations/stock",
     keywords: ["رسیدن کالا", "سفارش خرید", "نیم‌روز"],
     steps: [
       { text: "برای هر سفارش خرید روز و نیم‌روز رسیدن را بنویسید. این فهرست رسیدن‌های هفته را نشان می‌دهد و دیرکرده‌ها اول هستند.", say: "بَرایِ هَر سِفارِشِ خَرید روز و نیم‌روزِ رَسیدَن را بِنِویسید. اینَ فِهرِست رَسیدَن‌هایِ هَفته را نِشان می‌دَهَد و دیرکَرده‌ها اوَّل هَستَند.", target: "expected-arrivals", advance: "next" },
@@ -790,7 +801,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-mileage",
     title: "مسافت کاری",
     roles: CLAIM_ROLES,
-    screen: "/my-expenses",
+    screen: "/finance/my-expenses",
     keywords: ["مسافت", "کیلومتر", "بنزین ماه"],
     steps: [
       { text: "کیلومتر کار این ماه از روی توقف‌های شما برآورد می‌شود. مبنای آن خط مستقیم ضربدر یک و سه دهم است و عدد دقیق نیست.", say: "کیلومِتر کارِ اینِ ماه اَز رویِ تَوَقُف‌هایِ شُما بَرآوَرد می‌شَوَد. مَبنایِ آن خَطِ مُستَقیم ضَربدَر یِک و سه دَهُم اَست و عَدَدِ دَقیق نیست.", target: "mileage", advance: "next" },
@@ -811,7 +822,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-loans",
     title: "مساعده و وام کارکنان",
     roles: MANAGERS,
-    screen: "/my-expenses",
+    screen: "/finance/my-expenses",
     keywords: ["مساعده", "وام", "قرض", "بدهی کارمند", "بخشودگی"],
     steps: [
       { text: "مدیر برای یکی از کارکنان گروه خودش مساعده می‌خواهد. مالک تأیید می‌کند و از صندوق یا بانک می‌پردازد.", say: "مُدیر بَرایِ یکی اَز کارکُنانِ گُروهِ خودَش مُساعِده می‌خواهَد. مالِک تَأیید می‌کُنَد و اَز صُندوق یا بانک می‌پَردازَد." },
@@ -823,7 +834,7 @@ export const PAGE_TUTORIALS: readonly Tutorial[] = [
     id: "page-van-load",
     title: "بارگیری وانت از انبار",
     roles: MANAGERS,
-    screen: "/sales/stock",
+    screen: "/operations/stock",
     keywords: ["وانت", "بارگیری", "بار زدن", "موجودی وانت"],
     steps: [
       { text: "«بارگیری وانت» را بزنید، وانت و کالا و تعداد را بنویسید. کالا از انبار کم و به وانت اضافه می‌شود.", say: "«بارگیریِ وانِت» را بِزَنید، وانِت و کالا و تِعداد را بِنِویسید. کالا اَز اَنبار کَم و به وانِت اِضافه می‌شَوَد.", target: "van-load", advance: "next" },

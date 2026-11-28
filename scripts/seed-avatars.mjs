@@ -1,15 +1,12 @@
 #!/usr/bin/env node
 /**
- * Re-encode the five committed presets through the app's own image pipeline.
+ * Re-encode the committed preset portraits from their JPEG originals.
  *
- * `public/avatars/*.jpg` are raw originals that nothing referenced. Leaving them raw means
- * the app has exactly one image surface that skips the resize/avif+webp step every other
- * image goes through, which is the inconsistency this removes. Run once:
+ * To refresh the app's bundled images:
  *
- *   node scripts/seed-avatars.mjs
+ *   ROUTEFLOW_AVATAR_DIR="$PWD/public/avatars" node scripts/seed-avatars.mjs
  *
- * Idempotent: it rewrites the same five stems each time. The originals stay in `public/`
- * as the seed source — deleting them would make a fresh clone unable to produce presets.
+ * Run without ROUTEFLOW_AVATAR_DIR to write runtime overrides instead.
  *
  * The resize/avif+webp block below is duplicated from `encodeImage` in lib/imagePipeline.ts
  * on purpose, for the same reason scripts/gen-basemap-thumbs.mjs duplicates its catalogue:

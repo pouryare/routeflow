@@ -33,7 +33,7 @@ export default function SplinePlot({
   ariaLabel,
 }: {
   series: SplineSeries[];
-  /** Index 0 is the NEWEST reading and is drawn at the right edge -- /sales reads RTL. */
+  /** Index 0 is the NEWEST reading and is drawn at the right edge -- /reports/sales-summary reads RTL. */
   labels: string[];
   width: number;
   height: number;

@@ -411,7 +411,7 @@ export async function materialiseHealth(organizationId: number, period: string):
   // for exactly the person doing both jobs.
   const sellers = await db
     .prepare(
-      `SELECT u.id FROM users u JOIN user_roles _r ON _r.user_id = u.id AND _r.role = 'phone_sales'
+      `SELECT u.id FROM users u JOIN active_user_roles _r ON _r.user_id = u.id AND _r.role = 'phone_sales'
         WHERE u.organization_id = ? AND u.active = 1`
     )
     .all(organizationId) as { id: number }[];
@@ -427,7 +427,7 @@ export async function materialiseHealth(organizationId: number, period: string):
 
   const drivers = await db
     .prepare(
-      `SELECT u.id FROM users u JOIN user_roles _r ON _r.user_id = u.id AND _r.role IN ('delivery_driver', 'field_rep')
+      `SELECT u.id FROM users u JOIN active_user_roles _r ON _r.user_id = u.id AND _r.role IN ('delivery_driver', 'field_rep')
         WHERE u.organization_id = ? AND u.active = 1`
     )
     .all(organizationId) as { id: number }[];

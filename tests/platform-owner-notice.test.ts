@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 
-/* Spec §4.3 / P9: /driver and /start give a platform_owner a NOTICE, not a redirect.
+/* Spec §4.3 / P9: /work/route and /start give a platform_owner a NOTICE, not a redirect.
  *
  * A redirect answers "you may not" without saying what to do instead, and for the founder
  * the answer is always one action away. The proxy exemption is the load-bearing half: without
@@ -11,11 +11,11 @@ import { readFileSync } from "node:fs";
 const read = (p: string) => readFileSync(p, "utf8");
 
 describe("the non-driver notice", () => {
-  it("/driver offers it to a platform_owner and still bounces everyone else", () => {
-    const src = read("app/(bare)/driver/page.tsx");
+  it("/work/route offers it to a platform_owner and still bounces everyone else", () => {
+    const src = read("app/(bare)/work/route/page.tsx");
     expect(src).toMatch(/session\.role === "platform_owner"\) return <NotAVanNotice \/>/);
     // The redirect survives, and is NOT the platform_owner branch.
-    expect(src).toMatch(/redirect\("\/map"\)/);
+    expect(src).toMatch(/redirect\("\/crm\/coverage-map"\)/);
   });
 
   it("/start offers it too, and the multi-role picker case is left alone", () => {
@@ -34,7 +34,7 @@ describe("the non-driver notice", () => {
   it("the notice is scoped to platform_owner, never opened up to every manager", () => {
     /* The MANAGE_ROLES lesson, applied on purpose: widening this to owners and group
        managers would be the same mistake in a different place. */
-    for (const f of ["app/(bare)/driver/page.tsx", "app/(bare)/start/page.tsx", "proxy.ts"]) {
+    for (const f of ["app/(bare)/work/route/page.tsx", "app/(bare)/start/page.tsx", "proxy.ts"]) {
       const src = read(f);
       expect(src, f).not.toMatch(/NotAVanNotice[\s\S]{0,200}group_manager/);
     }
@@ -43,6 +43,6 @@ describe("the non-driver notice", () => {
   it("the notice offers a way forward, not just a refusal", () => {
     const src = read("components/meridian/NotAVanNotice.tsx");
     expect(src).toContain('href="/switch"');
-    expect(src).toContain('href="/sales"');
+    expect(src).toContain('href="/reports/sales-summary"');
   });
 });

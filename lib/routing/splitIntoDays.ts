@@ -1,6 +1,6 @@
 // One entry point for "split these stops into days", so no caller picks its own distance.
 //
-// `/leads` clusters geographically -- group nearby shops so a day is short. `?view=runs`
+// `/crm/map-pins` clusters geographically -- group nearby shops so a day is short. `?view=runs`
 // splits by capacity -- fill days to a limit. Those stay two functions, because they answer
 // different questions and forcing one on both would make one of them worse. What they share
 // is the MECHANISM: every distance comes from lib/routing/distance.ts, and the default is

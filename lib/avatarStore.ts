@@ -38,13 +38,14 @@ export async function ensureAvatarDir(): Promise<void> {
   await fs.mkdir(AVATAR_DIR, { recursive: true });
 }
 
-/** `null` rather than a throw: a missing avatar is the normal state for most users, and
- *  the renderer's answer is the initials fallback, not a 500. */
+/** Serve installed presets first, then the portraits bundled with the app. */
 export async function readAvatarBytes(stem: string, format: AvatarFormat): Promise<Buffer | null> {
   try {
     return await fs.readFile(/* turbopackIgnore: true */ avatarPaths(stem, format));
   } catch {
-    return null;
+    if (!isPresetStem(stem)) return null;
+    const bundled = path.join(process.cwd(), "public", "avatars", `${stem}.${format}`);
+    return fs.readFile(/* turbopackIgnore: true */ bundled).catch(() => null);
   }
 }
 /** Is this stem one of the shared presets rather than somebody's own photograph?

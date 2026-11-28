@@ -8,7 +8,7 @@ import { PIN_POOL_ROLES } from "@/lib/roles";
 
 /** GET: the caller's most recent decode job, running or not.
  *
- *  This is what makes a refresh mid-import harmless: reopening /leads reattaches to the
+ *  This is what makes a refresh mid-import harmless: reopening /crm/map-pins reattaches to the
  *  run already in progress rather than starting a second one or showing an empty box
  *  while work continues unseen. The decoding is server-side, so the browser tab was only
  *  ever watching -- losing it costs nothing but the watching. */

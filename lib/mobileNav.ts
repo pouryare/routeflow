@@ -11,30 +11,30 @@ import { accountLinks, type AccountLink } from "@/lib/accountLinks";
  *  Order = thumb order, most used first. A route renamed in appNav fails a test here instead of
  *  silently dropping out of the bar. */
 export const PRIMARY_BY_ROLE: Partial<Record<Role, string[]>> = {
-  platform_owner: ["/sales/today", "/crm", "/sales/orders", "/map"],
-  owner: ["/sales/today", "/crm", "/sales/orders", "/map"],
-  group_manager: ["/sales/today", "/crm", "/sales/orders", "/map"],
-  rep_manager: ["/sales/today", "/crm", "/sales/tasks", "/map"],
-  phone_sales: ["/sales/today", "/crm", "/sales/pocket", "/sales/orders"],
+  platform_owner: ["/work/today", "/crm", "/sales/orders", "/crm/coverage-map"],
+  owner: ["/work/today", "/crm", "/sales/orders", "/crm/coverage-map"],
+  group_manager: ["/work/today", "/crm", "/sales/orders", "/crm/coverage-map"],
+  rep_manager: ["/work/today", "/crm", "/work/tasks", "/crm/coverage-map"],
+  phone_sales: ["/work/today", "/crm", "/work/pocket", "/sales/orders"],
   // Vans: the bar is simply their four tabs (appNav writes that menu out by hand).
-  field_rep: ["/driver", "/sales/door-sale", "/sales/catalogue", "/sales/academy"],
-  delivery_driver: ["/driver", "/sales/door-sale", "/sales/catalogue", "/sales/academy"],
+  field_rep: ["/work/route", "/sales/door-sale", "/sales/catalogue", "/learning/academy"],
+  delivery_driver: ["/work/route", "/sales/door-sale", "/sales/catalogue", "/learning/academy"],
 };
 
 /** One glyph per bar destination. Every item is icon AND word (the icon rule), and the glyph is
  *  not a second opinion about the word: it is the same shape the page uses elsewhere. */
 export const TAB_ICON: Record<string, IconName> = {
-  "/sales/today": "calendar",
+  "/work/today": "calendar",
   "/crm": "users",
-  "/sales/pocket": "clipboard",
-  "/my-expenses": "wallet",
+  "/work/pocket": "clipboard",
+  "/finance/my-expenses": "wallet",
   "/sales/orders": "receipt",
-  "/sales/tasks": "list",
-  "/map": "map",
-  "/driver": "route",
+  "/work/tasks": "list",
+  "/crm/coverage-map": "map",
+  "/work/route": "route",
   "/sales/door-sale": "handshake",
   "/sales/catalogue": "package",
-  "/sales/academy": "star",
+  "/learning/academy": "star",
 };
 
 export interface BottomTabs {
@@ -83,14 +83,14 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { id: "reminder", label: "ثبت یادآوری", icon: "clock" },
   { id: "note", label: "ثبت یادداشت", icon: "edit" },
   { id: "order", label: "سفارش تازه", icon: "receipt", href: "/sales/orders/new?quick=1", requires: "/sales/orders", except: ROLES.filter((r) => !canSell(r)) },
-  { id: "payment", label: "ثبت دریافت", icon: "wallet", href: "/sales/payments?new=1", requires: "/sales/payments" },
-  { id: "complaint", label: "ثبت شکایت", icon: "warn", href: "/sales/complaints?new=1", requires: "/sales/complaints" },
+  { id: "payment", label: "ثبت دریافت", icon: "wallet", href: "/finance/payments?new=1", requires: "/finance/payments" },
+  { id: "complaint", label: "ثبت شکایت", icon: "warn", href: "/crm/complaints?new=1", requires: "/crm/complaints" },
 ];
 
 /** Long-press shortcuts on the installed app icon (Z14, app/manifest.ts): record payment, new
  *  order, record expense. Each opens the page's own tap flow, like the «+ ثبت» sheet. */
 export const APP_SHORTCUTS: { label: string; href: string }[] = [
-  { label: "ثبت دریافت", href: "/sales/payments?new=1" },
+  { label: "ثبت دریافت", href: "/finance/payments?new=1" },
   { label: "سفارش تازه", href: "/sales/orders/new?quick=1" },
   { label: "ثبت هزینه", href: "/accounting/expenses?new=1" },
 ];

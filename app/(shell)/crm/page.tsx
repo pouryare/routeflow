@@ -25,7 +25,7 @@ export default async function CrmPage() {
   const jar = await cookies();
   const session = await getSessionFromCookies(jar.get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
-  if (isVanRole(session.role)) redirect("/driver");
+  if (isVanRole(session.role)) redirect("/work/route");
   const counts = await viewCounts(session);
   const view = counts.today > 0 ? "today" : session.role === "phone_sales" ? "my_leads" : "all";
   const { rows } = await listBusinesses(session, { view });

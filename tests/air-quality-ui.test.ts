@@ -4,7 +4,7 @@ import fs from "node:fs";
 
 describe("the air-quality attribution the data owes", () => {
   it("the schedule page says where the data comes from and that it is a model", () => {
-    const src = fs.readFileSync("app/(shell)/sales/schedule/page.tsx", "utf8");
+    const src = fs.readFileSync("app/(shell)/operations/schedule/page.tsx", "utf8");
     // Open-Meteo's API data is CC BY 4.0, so the credit is owed.
     expect(src).toContain("Open-Meteo");
     // And the one rule: this is CAMS reanalysis, never an official index.

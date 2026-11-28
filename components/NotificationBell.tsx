@@ -105,7 +105,7 @@ export default function NotificationBell({
   if (!authed) return null;
 
   /* Two placements, one component. "floating" is the original bottom-corner island and
-     is what the bare routes (/driver) still use. "header" is the shell's: inline in the
+     is what the bare routes (/work/route) still use. "header" is the shell's: inline in the
      top bar beside the profile, with the panel hanging below it instead of above. The panel
      is a HeroUI Popover, which keeps it on screen by itself -- it used to be measured in
      the click that opened it, because a 22rem panel anchored to the bell ran off the phone. */

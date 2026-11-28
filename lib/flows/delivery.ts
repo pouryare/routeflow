@@ -49,7 +49,7 @@ export const deliveryFlow: FlowConfig = {
       id: "failwhy",
       kind: "choice",
       q: "چرا تحویل نشد؟",
-      // The company's own «تحویل ناموفق» reasons (/sales/reasons), carried on the phone with the run.
+      // The company's own «تحویل ناموفق» reasons (/reports/reasons), carried on the phone with the run.
       options: (ctx) => {
         const reasons = ctx.lists?.fail_reasons ?? [];
         const rows = reasons.length > 0 ? reasons : [{ id: 0, label: "دلیل دیگر" }];

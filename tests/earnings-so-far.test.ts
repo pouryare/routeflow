@@ -66,7 +66,7 @@ describe("earningsSoFar (F19)", () => {
     expect(e).toMatchObject({ orders: 1, kg: 50, accrued_toman: 100000, paid_toman: 0, owed_toman: 200000 });
     const html = renderToStaticMarkup(createElement(EarningsCard, { e }));
     expect(html).toContain("پورسانت این ماه تا امروز");
-    expect(html).toContain("/sales/commission");
+    expect(html).toContain("/finance/commission");
   });
 
   it("is hidden for a seller with nothing, and for roles that do not sell", async () => {

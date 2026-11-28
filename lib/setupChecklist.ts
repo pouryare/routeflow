@@ -3,8 +3,8 @@ export interface SetupStep { id: string; label: string; minutes: number; href: s
 export const SETUP_STEPS: readonly Omit<SetupStep, "done">[] = [
   { id: "products", label: "کالاها و قیمت‌ها را وارد کنید", minutes: 10, href: "/sales/products" },
   { id: "customers", label: "مشتری‌ها را وارد کنید", minutes: 10, href: "/crm" },
-  { id: "team", label: "کاربران را اضافه کنید", minutes: 5, href: "/sales/admin/users" },
-  { id: "vehicle", label: "یک خودرو ثبت کنید", minutes: 2, href: "/sales/routing" },
+  { id: "team", label: "کاربران را اضافه کنید", minutes: 5, href: "/people/users" },
+  { id: "vehicle", label: "یک خودرو ثبت کنید", minutes: 2, href: "/operations/routing" },
   { id: "order", label: "اولین سفارش را بزنید", minutes: 3, href: "/sales/orders/new" },
 ];
 

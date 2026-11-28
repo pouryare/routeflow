@@ -8,7 +8,7 @@ describe("RevealRoute selectorsFor", () => {
   });
 
   it("gives every other shell page the default card selectors", () => {
-    for (const path of ["/crm/leads", "/settings/security", "/accounting", "/my-share"]) {
+    for (const path of ["/crm/leads", "/settings/security", "/accounting", "/reports/board"]) {
       expect(selectorsFor(path)).toContain(".card");
     }
   });

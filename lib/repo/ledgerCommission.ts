@@ -20,13 +20,13 @@ import { mapSeq } from "@/lib/seq";
 import { postJournal, LedgerError, type LedgerLeg } from "./ledgerCore";
 import { accountIdByCode } from "./ledger";
 import { cashAccountFor } from "./ledgerPostings";
+import { COMMISSION_KIND_FA } from "./commissionPayments";
 import { ensureStaffParty } from "./parties";
 
 export type CommissionKind = "sales" | "driver" | "manager";
 
 const EXPENSE_CODE: Record<CommissionKind, string> = { sales: "5107", driver: "5108", manager: "5109" };
 const PAYABLE_CODE = "2103";
-const KIND_FA: Record<CommissionKind, string> = { sales: "فروشنده", driver: "راننده", manager: "مدیر گروه" };
 const EVERYTHING = { from: "0000-01-01", to: "9999-12-31" };
 
 async function account(code: string): Promise<number> {
@@ -75,7 +75,7 @@ async function syncPersonAccrual(
     sourceType: "COMMISSION",
     sourceId: input.personId,
     createdBy: input.createdBy,
-    memo: `پورسانت ${KIND_FA[input.kind]}`,
+    memo: `پورسانت ${COMMISSION_KIND_FA[input.kind]}`,
     legs,
   });
 }
@@ -133,7 +133,7 @@ export async function postCommissionPayment(
     sourceType: "COMMISSION_PAYMENT",
     sourceId: input.paymentId ?? null,
     createdBy: input.createdBy,
-    memo: `پرداخت پورسانت ${KIND_FA[input.kind]}`,
+    memo: `پرداخت پورسانت ${COMMISSION_KIND_FA[input.kind]}`,
     legs: [
       { accountId: await account(PAYABLE_CODE), side: out ? "D" : "C", amountToman: amount, partyId, groupId },
       { accountId: await cashAccountFor(input.method ?? "CASH"), side: out ? "C" : "D", amountToman: amount },

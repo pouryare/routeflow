@@ -37,7 +37,7 @@ export default async function ProductsPage() {
   const jar = await cookies();
   const session = await getSessionFromCookies(jar.get(COOKIE_NAME)?.value);
   if (!session) redirect("/login");
-  if (isVanRole(session.role)) redirect("/driver");
+  if (isVanRole(session.role)) redirect("/work/route");
 
   const products = await catalogueFor(session, { includeInactive: isOwner(session.role) });
 
@@ -79,7 +79,7 @@ export default async function ProductsPage() {
     <div className="flex flex-col gap-[var(--space-5)]">
       {/* F23: today's prices as a sheet to print or save as PDF and send to a customer. */}
       {products.length > 0 && (
-        <Link href="/print/price-list" className="btn inline-flex min-h-[44px] items-center gap-[var(--space-2)] self-start">
+        <Link href="/sales/catalogue/print" className="btn inline-flex min-h-[44px] items-center gap-[var(--space-2)] self-start">
           <Icon name="edit" size="sm" />
           برگهٔ قیمت برای مشتری
         </Link>

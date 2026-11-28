@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { COOKIE_NAME, MAX_AGE_SECONDS, parseSessionToken } from "./auth";
 import { getDb, type Role, type UserRow } from "./db";
 import { isVanRole } from "./roles";
+import { allowsMultipleGroups, hasAllGroups } from "./userGroups";
 import { scopeForCompany, setRequestActorResolver, setRequestScopeResolver, withDbScope, type DbScope } from "./database/scope";
 
 export interface Session {
@@ -77,7 +78,7 @@ async function resolveSession(token: string | undefined | null): Promise<Session
 
   /* The user row and their role set in one round trip (they were two, on every request). */
   const row = await getDb()
-    .prepare("SELECT u.*, ARRAY(SELECT r.role FROM user_roles r WHERE r.user_id = u.id ORDER BY r.role) AS held_roles FROM users u WHERE u.id = ?")
+    .prepare("SELECT u.*, ARRAY(SELECT r.role FROM active_user_roles r WHERE r.user_id = u.id ORDER BY r.role) AS held_roles FROM users u WHERE u.id = ?")
     .get(claims.uid) as (UserRow & { held_roles: string[] }) | undefined;
   if (!row) return null;
   const { held_roles: heldRoles, ...user } = row;
@@ -137,7 +138,7 @@ async function resolveSession(token: string | undefined | null): Promise<Session
   }
 
   const managedGroupIds = role === "rep_manager" ? await ownerGroupIds(user.organization_id)
-    : role === "group_manager" && user.additional_group_ids?.length
+    : allowsMultipleGroups(role) && user.additional_group_ids?.length
       ? (await ownerGroupIds(user.organization_id)).filter((id) => id === user.group_id || user.additional_group_ids?.some((groupId) => Number(groupId) === id))
       : undefined;
 
@@ -145,7 +146,7 @@ async function resolveSession(token: string | undefined | null): Promise<Session
     user,
     role,
     roles,
-    groupId: role === "rep_manager" ? null : user.group_id,
+    groupId: hasAllGroups(role) ? null : user.group_id,
     managedGroupIds,
     organizationId: actingOrg ?? user.organization_id,
     actorId,

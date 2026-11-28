@@ -74,7 +74,7 @@ beforeAll(async () => {
 
 const groupOf = async (id: number) => (await getDb().prepare("SELECT group_id FROM customers WHERE id = ?").get(id) as { group_id: number | null }).group_id;
 
-describe("readLeadPins (the /map page)", () => {
+describe("readLeadPins (the /crm/coverage-map page)", () => {
   it("returns only the caller's organisation's pins, or every tenant's for null", async () => {
     const names = async (org: number | null) => (await readLeadPins(getDb(), org)).map((p) => p.name).sort();
     expect(await names(1)).toEqual(["pin-a"]);

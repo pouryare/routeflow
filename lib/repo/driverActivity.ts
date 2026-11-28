@@ -27,7 +27,7 @@ export async function readDriverActivity(
   const people = await db
     .prepare(
       `SELECT u.id, u.display_name AS name FROM users u
-        JOIN user_roles _r ON _r.user_id = u.id AND _r.role IN ('delivery_driver', 'field_rep')
+        JOIN active_user_roles _r ON _r.user_id = u.id AND _r.role IN ('delivery_driver', 'field_rep')
         WHERE u.active = 1${users.sql}
         ORDER BY u.display_name`,
     )

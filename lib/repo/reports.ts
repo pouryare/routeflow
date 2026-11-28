@@ -77,7 +77,7 @@ export interface JournalReport {
  *  correction. */
 export async function journalReport(
   organizationId: number,
-  filter?: { periodKey?: string; sourceType?: string; limit?: number; offset?: number; hideAccountIds?: number[] }
+  filter?: { periodKey?: string; sourceType?: string; journalId?: number; limit?: number; offset?: number; hideAccountIds?: number[] }
 ): Promise<JournalReport> {
   const where: string[] = ["j.organization_id = ?"];
   const args: unknown[] = [organizationId];
@@ -89,6 +89,10 @@ export async function journalReport(
   if (filter?.periodKey) {
     where.push("j.period_key = ?");
     args.push(filter.periodKey);
+  }
+  if (filter?.journalId !== undefined) {
+    where.push("j.id = ?");
+    args.push(filter.journalId);
   }
   if (filter?.sourceType) {
     where.push("j.source_type = ?");

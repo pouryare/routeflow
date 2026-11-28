@@ -51,7 +51,7 @@ function targets(src: string): string[] {
 
 /** "/sales/orders/${o.id}?tab=x#y" → ["sales","orders","${}"].
  *  A `${…}` that IS a segment stands in for a dynamic [param]; one glued onto the end of
- *  a segment is a query string built at runtime — `/map${buildMapLink(…)}` is /map. */
+ *  a segment is a query string built at runtime — `/crm/coverage-map${buildMapLink(…)}` is /crm/coverage-map. */
 function segments(path: string): string[] {
   return path
     .split(/[?#]/)[0]
@@ -99,7 +99,7 @@ describe("internal links", () => {
 
 describe("customerHref", () => {
   it("opens the customer's file on the map, the one page that shows it", () => {
-    expect(customerHref(42)).toBe("/map?c=42");
+    expect(customerHref(42)).toBe("/crm/coverage-map?c=42");
     expect(resolves(customerHref(42))).toBe(true);
   });
 });

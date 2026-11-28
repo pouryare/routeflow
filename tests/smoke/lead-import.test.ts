@@ -6,7 +6,7 @@ import { sessionCookie } from "./session";
 /** The bulk import path, end to end, in a real browser.
  *
  *  The unit tests cover the runner, the scheduler and the repo. This one covers the thing
- *  none of them can: that the box on /leads actually accepts a paste, creates a job, shows
+ *  none of them can: that the box on /crm/map-pins actually accepts a paste, creates a job, shows
  *  progress, and reports an outcome -- through a real HTTP request, a real poll, and a
  *  real render.
  *
@@ -40,7 +40,7 @@ const EASY_LINK = "https://www.google.com/maps/place/test/@35.7219,51.3347,14z";
 
 describe("bulk lead import", () => {
   it("accepts a paste and reaches a finished state", async () => {
-    await page.goto(`${BASE}/leads`, { waitUntil: "load" });
+    await page.goto(`${BASE}/crm/map-pins`, { waitUntil: "load" });
 
     /* The import panel is behind isManager, which arrives from an async /api/me fetch, so
        it is not in the server HTML. Waiting for the heading rather than a fixed pause is

@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 /** The vehicle screens are where the geolocation watch matters most, and they are also
  *  where it was missing.
  *
- *  MyPositionProvider was mounted only in app/(shell)/layout.tsx. /driver lives in
- *  app/(bare), which mounted nothing -- so useMyPosition() on /driver returned the
+ *  MyPositionProvider was mounted only in app/(shell)/layout.tsx. /work/route lives in
+ *  app/(bare), which mounted nothing -- so useMyPosition() on /work/route returned the
  *  context's DEFAULT value, { position: null, status: "idle", retry: () => {} }.
  *
  *  Nothing threw. useContext on an unprovided context returns the default, so a missing

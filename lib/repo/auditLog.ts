@@ -48,6 +48,20 @@ export async function auditHistory(
   return rows.map((r) => ({ ...r, lines: auditLines(r.changes_json, names), record: names[RECORD_KIND[r.table_name]]?.get(Number(r.row_id)) ?? null }));
 }
 
+export async function recordUserAccessChange(input: {
+  organizationId: number;
+  userId: number;
+  actorId: number;
+  impersonatorId?: number;
+  changes: Record<string, { old?: unknown; new: unknown }>;
+}) {
+  await getDb().prepare(
+    `INSERT INTO audit_log (organization_id, table_name, row_id, op, changes_json, actor_user_id, impersonated_by, created_at)
+     VALUES (?, 'users', ?, 'update', ?, ?, ?, ?)`,
+  ).run(input.organizationId, input.userId, JSON.stringify(input.changes),
+    input.actorId, input.impersonatorId ?? null, new Date().toISOString());
+}
+
 const NAME_SQL = {
   user: "SELECT id, display_name AS name FROM users WHERE organization_id = ? AND id IN",
   group: "SELECT id, name FROM groups WHERE organization_id = ? AND id IN",

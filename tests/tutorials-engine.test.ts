@@ -25,17 +25,17 @@ describe("tutorials: when the chip asks (idea I1)", () => {
   });
 
   it("offers the most specific screen's tutorial for this role only", () => {
-    const all = [t("run", "/driver"), t("pay", "/sales/payments", { roles: ["phone_sales"] }), t("sales", "/sales", { roles: ["phone_sales"] })];
-    expect(offerFor("/driver", "delivery_driver", {}, "2026-11-05", all)?.id).toBe("run");
-    expect(offerFor("/sales/payments/new", "phone_sales", {}, "2026-11-05", all)?.id).toBe("pay");
+    const all = [t("run", "/work/route"), t("pay", "/finance/payments", { roles: ["phone_sales"] }), t("sales", "/reports/sales-summary", { roles: ["phone_sales"] })];
+    expect(offerFor("/work/route", "delivery_driver", {}, "2026-11-05", all)?.id).toBe("run");
+    expect(offerFor("/finance/payments/new", "phone_sales", {}, "2026-11-05", all)?.id).toBe("pay");
     expect(offerFor("/salesx", "phone_sales", {}, "2026-11-05", all)).toBeNull();
-    expect(offerFor("/sales/payments", "delivery_driver", {}, "2026-11-05", all)).toBeNull();
+    expect(offerFor("/finance/payments", "delivery_driver", {}, "2026-11-05", all)).toBeNull();
   });
 });
 
 describe("tutorials: done, first steps, ghost", () => {
   it("marks done once and counts the role's first steps", () => {
-    const all = [t("a", "/driver", { firstSteps: true }), t("b", "/driver", { firstSteps: true }), t("c", "/driver")];
+    const all = [t("a", "/work/route", { firstSteps: true }), t("b", "/work/route", { firstSteps: true }), t("c", "/work/route")];
     const p = withDone(withDone({}, "a"), "a");
     expect(p.done).toEqual(["a"]);
     expect(firstSteps("delivery_driver", p, all)).toMatchObject({ done: 1, total: 2, complete: false });
@@ -50,7 +50,7 @@ describe("tutorials: done, first steps, ghost", () => {
 });
 
 describe("tutorials: «چطور…؟» search (idea I2)", () => {
-  const all = [t("cheque", "/driver", { title: "ثبت چک", keywords: ["چک برگشتی"] }), t("cash", "/driver", { title: "گرفتن پول نقد" })];
+  const all = [t("cheque", "/work/route", { title: "ثبت چک", keywords: ["چک برگشتی"] }), t("cash", "/work/route", { title: "گرفتن پول نقد" })];
   it("folds Arabic letters and the half-space and ignores «چطور»", () => {
     expect(foldPersian("ثبت‌چك  ي")).toBe("ثبت چک ی");
     expect(searchTutorials("چطور چك ثبت کنم؟", "delivery_driver", all).map((x) => x.id)).toEqual([]);
@@ -90,7 +90,7 @@ describe("tutorials: pretend saves (plan section 11)", () => {
     expect(namesDemoRecord("/api/driver/stops/-1")).toBe(true);
     expect(namesDemoRecord("/api/sales/orders/demo-2/lines")).toBe(true);
     expect(namesDemoRecord("/api/sales/orders/12")).toBe(false);
-    expect(namesDemoRecord("/driver")).toBe(false);
+    expect(namesDemoRecord("/work/route")).toBe(false);
   });
 });
 

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
  *  entrance keyframe animates `transform`. If the animation keeps filling after it ends
  *  (`both` / `forwards`), Chromium keeps treating the wrapper as transformed, so it becomes
  *  the containing block for every position:fixed descendant. The customer sheet on
- *  /sales/pocket hides itself at translateY(102%) below the viewport; with the wrapper as
+ *  /work/pocket hides itself at translateY(102%) below the viewport; with the wrapper as
  *  its containing block it sat at the bottom of the page instead — open with no customer
  *  chosen, and its close button did nothing because it was already "closed". No error, no
  *  warning, only a wrong-looking page, so it needs a test rather than a comment.

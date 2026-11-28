@@ -22,7 +22,7 @@ describe("place on money entries (Z9)", () => {
     expect(parsePlace(undefined)).toBeNull();
     expect(withPlace({ url: "/x", body: { a: 1 } }, null).body).toEqual({ a: 1 });
     expect(withPlace({ url: "/x", body: { a: 1 } }, { lat: 1, lng: 2, accuracy: 5 }).body).toEqual({ a: 1, place: { lat: 1, lng: 2, accuracy_m: 5 } });
-    expect(placeHref({ lat: 35.7, lng: 51.4 })).toBe("/map?at=35.70000,51.40000,17");
+    expect(placeHref({ lat: 35.7, lng: 51.4 })).toBe("/crm/coverage-map?at=35.70000,51.40000,17");
   });
 
   it("keeps the first place of an entry, per company", async () => {

@@ -30,7 +30,7 @@ beforeAll(async () => {
  *    from Server Components. Classes or null prototypes are not supported."
  *
  * The map page passes this array to a client component, so the raw rows threw on every
- * single load — a total outage of /map that no unit test could see, because the rows are
+ * single load — a total outage of /crm/coverage-map that no unit test could see, because the rows are
  * valid TypeScript. Only the browser suite caught it.
  *
  * The assertion is about the PROTOTYPE, not the values: `toEqual` and `toMatchObject` both

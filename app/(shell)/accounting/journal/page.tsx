@@ -41,12 +41,13 @@ const PAGE_SIZE = 100;
 export default async function JournalPage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string; source?: string; page?: string }>;
+  searchParams: Promise<{ period?: string; source?: string; page?: string; journal?: string }>;
 }) {
-  const { period, source, page: pageParam } = await searchParams;
+  const { period, source, journal, page: pageParam } = await searchParams;
   const organizationId = await requireAccounting("/accounting/journal");
   const session = await getSessionFromCookies((await cookies()).get(COOKIE_NAME)?.value);
-  const filter = { periodKey: period, sourceType: source, hideAccountIds: session ? await hiddenAccountIdsFor(session.role, organizationId) : [] };
+  const journalId = Number(journal);
+  const filter = { periodKey: period, sourceType: source, journalId: Number.isSafeInteger(journalId) && journalId > 0 ? journalId : undefined, hideAccountIds: session ? await hiddenAccountIdsFor(session.role, organizationId) : [] };
   let report = await journalReport(organizationId, { ...filter, limit: PAGE_SIZE, offset: (requestedPage(pageParam) - 1) * PAGE_SIZE });
   const paging = pagingFor(pageParam, report.total, PAGE_SIZE);
   // A page past the end is clamped to the last one, which needs one more read.
@@ -105,6 +106,7 @@ export default async function JournalPage({
           return (
             <tr
               key={r.journalId}
+              id={`journal-${r.journalId}`}
               className={`border-t border-border ${struck ? "opacity-60" : ""}`}
             >
               <td className={`${CELL} tnum`}>#{r.seq}</td>

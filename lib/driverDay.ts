@@ -2,7 +2,7 @@ import { isVanRole, type Role } from "./roles";
 
 /** The two kinds of work a van role has, in the order they are read.
  *
- *  Pure on purpose. `/driver` is an async server component that calls cookies(), and
+ *  Pure on purpose. `/work/route` is an async server component that calls cookies(), and
  *  vitest runs in a node environment where nothing renders a page — so the only way the
  *  spec's central promise ("a person sees all their work regardless of which hat is
  *  active") can be asserted is if the DECISION lives somewhere testable. This is that

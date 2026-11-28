@@ -33,6 +33,6 @@ describe("pin pool roles", () => {
   });
   it("the nav tab and the proxy gate admit the same roles", () => {
     expect(readFileSync("proxy.ts", "utf8")).toMatch(/isPinPool[\s\S]{0,200}rep_manager/);
-    expect(readFileSync("lib/appNav.ts", "utf8")).toMatch(/"\/leads"[^\n]*isRepLead\(r\)/);
+    expect(readFileSync("lib/appNav.ts", "utf8")).toMatch(/"\/crm\/map-pins"[^\n]*isRepLead\(r\)/);
   });
 });

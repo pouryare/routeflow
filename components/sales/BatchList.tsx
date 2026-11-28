@@ -19,7 +19,7 @@ export type BatchListRow = {
 
 /** The batch list, on the inventory page it belongs to (item 18).
  *
- *  The user asked whether /sales/batches should live under انبار. Partly: a batch is a
+ *  The user asked whether /operations/batches should live under انبار. Partly: a batch is a
  *  stock lot, so the list of them is inventory and sits here with the stock it makes up.
  *  But a batch also carries a safety workflow (quarantine → release → recall) that stock
  *  does not, so the actions keep their own focused page, one link away. Burying a recall
@@ -35,7 +35,7 @@ export default function BatchList({ rows, canManage }: { rows: BatchListRow[]; c
         sub={rows.length === 0 ? "هنوز سری ساختی ثبت نشده است." : `${faNum(rows.length)} سری ساخت، زودتر منقضی‌شونده اول`}
         actions={
           canManage ? (
-            <Link className="btn ghost" href="/sales/batches">
+            <Link className="btn ghost" href="/operations/batches">
               قرنطینه، آزادسازی و فراخوان <Icon name="chevron-left" size="sm" />
             </Link>
           ) : null

@@ -19,7 +19,7 @@ interface Card {
   script_fa: string;
 }
 
-/** /sales/academy as a learning path (item 23, the `onboarding` block family).
+/** /learning/academy as a learning path (item 23, the `onboarding` block family).
  *
  *  It was a flat list of modules with a «تمام کردم» button each and, below it, a wall of
  *  objection cards that printed their machine codes («PRICE_OBJECTION», «RESTAURANT»)
@@ -76,7 +76,7 @@ export default function AcademyPath({ cards, items }: { cards: Card[]; items: Ac
           <div className="acad__next">
             <span className="acad__muted">{next.required ? "درس اجباری بعدی" : "درس بعدی"}</span>
             <b>{next.title}</b>
-            <Link href={`/sales/academy/lesson/${next.slug}`} className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid">
+            <Link href={`/learning/academy/lesson/${next.slug}`} className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid">
               <Icon name="arrow-left" size="sm" /> بخوانید
             </Link>
           </div>
@@ -97,7 +97,7 @@ export default function AcademyPath({ cards, items }: { cards: Card[]; items: Ac
             {sec.rows.map((m) => (
               <li key={m.slug} className={`acad__step${m.done ? " acad__step--done" : ""}${next?.slug === m.slug ? " acad__step--next" : ""}`}>
                 <span className="acad__dot" aria-hidden="true">{m.done ? <Icon name="check" size="sm" /> : <Icon name="note" size="sm" />}</span>
-                <Link href={`/sales/academy/lesson/${m.slug}`} className="acad__step-text">
+                <Link href={`/learning/academy/lesson/${m.slug}`} className="acad__step-text">
                   <b>{m.title}</b>
                   {m.required && !m.done ? <span className="acad__chip">اجباری{m.dueOn ? ` تا ${faJalaliDate(m.dueOn)}` : ""}</span> : null}
                   {m.updated ? <span className="acad__chip">به‌روز شد</span> : null}

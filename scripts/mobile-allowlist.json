@@ -41,7 +41,7 @@
     ],
     "reason": "Editing a district's group and details: admin configuration done at a desk."
   },
-  "app/(shell)/facilities/page.tsx": {
+  "app/(shell)/operations/facilities/page.tsx": {
     "rules": [
       "select"
     ],
