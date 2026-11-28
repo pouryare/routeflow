@@ -6158,6 +6158,17 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   position: relative;
   padding-block: 8px 16px;
 }
+.meridian .activity-timeline--compact .activity-timeline__item { padding-block: 4px; }
+.status-badge {
+  --badge-tone: var(--muted); display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px;
+  background: color-mix(in srgb, var(--badge-tone) 10%, var(--surface)); color: var(--foreground); font-size: .75rem;
+}
+.status-badge[data-tone="success"] { --badge-tone: var(--success); }
+.status-badge[data-tone="warning"] { --badge-tone: var(--warning); }
+.status-badge[data-tone="danger"] { --badge-tone: var(--danger); }
+.status-badge[data-tone="info"] { --badge-tone: var(--info); }
+.status-badge > span { background: var(--badge-tone); inline-size: 7px; block-size: 7px; border-radius: 50%; flex: none; }
 .meridian .activity-timeline__item:not(:last-child)::before {
   position: absolute;
   content: "";

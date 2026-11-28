@@ -8,6 +8,7 @@ import { faJalaliDate } from "@/lib/jalali";
 import SafeRefresh from "@/components/meridian/SafeRefresh";
 import { hasSyncClient } from "@/lib/roles";
 import { pageMetadata } from "@/lib/pageMeta";
+import ActivityTimeline from "@/components/ActivityTimeline";
 
 export const metadata = pageMetadata("/settings/updates");
 
@@ -27,16 +28,14 @@ export default async function UpdatesPage() {
         {entries.length === 0 ? (
           <p className="text-[length:var(--text-sm)] text-[var(--muted)]">هنوز تغییری برای نقش شما ثبت نشده است.</p>
         ) : (
-          entries.map((e) => (
-            <section key={e.version} className="card p-[var(--space-4)]">
-              <h2 className="sechead__title">{faJalaliDate(e.version)}</h2>
-              <ul className="m-0 mt-[var(--space-2)] flex list-disc flex-col gap-[var(--space-1)] pr-[var(--space-4)] text-[length:var(--text-sm)] leading-6">
-                {e.items.map((i, k) => (
-                  <li key={k}>{i.text}</li>
-                ))}
-              </ul>
-            </section>
-          ))
+          <section className="card p-4">
+            <ActivityTimeline label="تاریخچهٔ انتشارها" entries={entries.map((entry) => ({
+              id: entry.version, title: faJalaliDate(entry.version), icon: "sparkle",
+              detail: <ul className="m-0 list-disc space-y-1 ps-4">
+                {entry.items.map((item, index) => <li key={index}>{item.text}</li>)}
+              </ul>,
+            }))} />
+          </section>
         )}
       </div>
     </>

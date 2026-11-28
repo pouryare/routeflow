@@ -6,6 +6,7 @@ import RecordActions from "@/components/RecordActions";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
+import StatusBadge from "@/components/StatusBadge";
 import { Icon, type IconName } from "@/components/meridian/Icon";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import KeypadField from "@/components/mobile/KeypadField";
@@ -82,9 +83,9 @@ export default function PurchaseOrderCard({ order }: { order: PoRow }) {
     <section className="card mb-[var(--space-3)] flex flex-col gap-[var(--space-2)] p-[var(--space-4)]" data-tour="purchase-order">
       <div className="flex items-start justify-between gap-2">
         <Link href={`/accounting/suppliers/${order.supplier_id}`} className="font-medium text-[var(--accent-text)]">{order.supplier_name}</Link>
-        <span className="text-[length:var(--text-sm)]" style={order.late ? { color: "var(--danger)" } : undefined}>
+        <StatusBadge tone={order.late ? "danger" : open ? "info" : "neutral"}>
           {order.late ? "دیر شده · " : ""}{PO_LABEL[order.status]}
-        </span>
+        </StatusBadge>
       </div>
       <p className="m-0 text-[length:var(--text-sm)] text-[var(--muted)]">
         {order.expected_date ? `انتظار رسیدن: ${faJalaliDate(order.expected_date)}${order.expected_slot ? ` · ${SLOT_LABEL[order.expected_slot]}` : ""}` : "بدون تاریخ رسیدن"}{order.total_toman > 0 ? ` · ${faToman(order.total_toman)}` : ""}

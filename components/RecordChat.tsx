@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import BottomSheet from "@/components/mobile/BottomSheet";
-import { FieldInput } from "@/components/FieldInput";
+import { FieldArea } from "@/components/FieldInput";
 import { Icon } from "@/components/meridian/Icon";
 import { onLive, onLiveOpen } from "@/lib/live/client";
 import { faJalaliDateTime } from "@/lib/jalali";
@@ -21,6 +21,9 @@ export default function RecordChat({ type, id, name }: { type: ChatRecord; id: n
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadState, setLoadState] = useState<"pending" | "ready" | "failed">("pending");
+  const draftKey = useRef<{ text: string; id: string } | null>(null);
+  const sending = useRef(false);
   const lastId = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
   const url = `/api/chat/${type}/${id}`;
@@ -35,7 +38,11 @@ export default function RecordChat({ type, id, name }: { type: ChatRecord; id: n
   const load = useCallback(async () => {
     const res = await fetch(lastId.current ? `${url}?after=${lastId.current}` : url).catch(() => null);
     const j = (await res?.json().catch(() => null)) as { messages?: ChatMessage[]; me?: number } | null;
-    if (!res?.ok || !j?.messages) return;
+    if (!res?.ok || !j?.messages) {
+      setLoadState("failed");
+      return;
+    }
+    setLoadState("ready");
     if (typeof j.me === "number") setMe(j.me);
     const fresh = j.messages;
     if (fresh.length === 0) return;
@@ -67,17 +74,25 @@ export default function RecordChat({ type, id, name }: { type: ChatRecord; id: n
   }, [messages.length]);
 
   async function send() {
+    if (sending.current || !text.trim()) return;
+    sending.current = true;
+    const body = text.trim();
+    if (draftKey.current?.text !== body) draftKey.current = { text: body, id: newKey() };
     setBusy(true);
     setError(null);
-    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: text, clientKey: newKey() }) }).catch(() => null);
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body, clientKey: draftKey.current.id }) }).catch(() => null);
     const j = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
     setBusy(false);
-    if (res?.ok) { setText(""); void load(); } else setError(friendlyError(j?.error, "ارسال نشد؛ اتصال را بررسی و دوباره تلاش کنید"));
+    sending.current = false;
+    if (res?.ok) { draftKey.current = null; setText(""); void load(); }
+    else setError(friendlyError(j?.error, "ارسال نشد؛ اتصال را بررسی و دوباره تلاش کنید"));
   }
 
   return (
     <>
-      <button type="button" className={BTN} data-tour={`${type}:chat`} onClick={() => setOpen(true)}>
+      <button type="button" className={BTN} data-tour={`${type}:chat`} aria-haspopup="dialog" aria-expanded={open}
+        onClick={() => { setLoadState("pending"); setOpen(true); }}>
         <Icon name="message-circle" size="md" />
         گفتگو
         {unread > 0 ? <span className="rounded-full bg-[var(--accent)] px-[var(--space-2)] text-[length:var(--text-xs)] text-accent-ink" aria-label={`${unread.toLocaleString("fa-IR")} پیام نخوانده`}>{unread.toLocaleString("fa-IR")}</span> : null}
@@ -86,8 +101,15 @@ export default function RecordChat({ type, id, name }: { type: ChatRecord; id: n
         <BottomSheet open title="گفتگو" subtitle={name} onClose={() => setOpen(false)} closeLabel="بستن گفتگو" live>
           <div className="flex flex-col gap-[var(--space-3)]" dir="rtl">
             <p className="m-0 text-[length:var(--text-xs)] text-[var(--muted)]">هر کسی که این صفحه را می‌بیند، این گفتگو را هم می‌بیند. مدیر می‌تواند همهٔ گفتگوها را بخواند.</p>
-            <div ref={listRef} className="flex max-h-[45vh] flex-col gap-[var(--space-2)] overflow-y-auto" aria-live="polite">
-              {messages.length === 0 ? <p className="m-0 py-[var(--space-4)] text-center text-[length:var(--text-sm)] text-[var(--muted)]">هنوز پیامی نیست. اولین پیام را بنویسید.</p> : null}
+            {loadState === "pending" && <p role="status">در حال بارگذاری پیام‌ها…</p>}
+            {loadState === "failed" && <div className="flex flex-wrap items-center gap-2">
+              <p role="alert">پیام‌ها بارگذاری نشدند.</p>
+              <button type="button" className="btn ghost touch" onClick={() => { setLoadState("pending"); void load(); }}>
+                <Icon name="refresh" size="sm" /> تلاش دوباره
+              </button>
+            </div>}
+            <div ref={listRef} className="flex max-h-[45vh] flex-col gap-[var(--space-2)] overflow-y-auto" role="log" aria-label="پیام‌های گفتگو">
+              {loadState === "ready" && messages.length === 0 ? <p className="m-0 py-[var(--space-4)] text-center text-[length:var(--text-sm)] text-[var(--muted)]">هنوز پیامی نیست. اولین پیام را بنویسید.</p> : null}
               {messages.map((m) => (
                 <div key={m.id} className={`max-w-[85%] rounded-[var(--radius-md)] px-[var(--space-3)] py-[var(--space-2)] text-[length:var(--text-sm)] ${m.authorId === me ? "self-start bg-[var(--accent)] text-accent-ink" : "self-end border border-[var(--border)]"}`}>
                   <div className="text-[length:var(--text-xs)] opacity-80">{m.author} · <bdi dir="ltr">{faJalaliDateTime(m.at).replace(" ", " \u00B7 ")}</bdi></div>
@@ -95,9 +117,14 @@ export default function RecordChat({ type, id, name }: { type: ChatRecord; id: n
                 </div>
               ))}
             </div>
-            {error ? <p className="m-0 text-[length:var(--text-xs)]" style={{ color: "var(--danger)" }}>{error}</p> : null}
+            {error ? <p role="alert" className="m-0 text-[length:var(--text-xs)]" style={{ color: "var(--danger)" }}>{error}</p> : null}
             <form className="flex items-center gap-[var(--space-2)]" onSubmit={(e) => { e.preventDefault(); if (text.trim() && !busy) void send(); }}>
-              <div className="min-w-0 flex-1"><FieldInput value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_CHAT_CHARS} placeholder="پیام" aria-label="متن پیام" /></div>
+              <div className="min-w-0 flex-1"><FieldArea value={text} rows={3} disabled={busy} onChange={(e) => setText(e.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+                    event.preventDefault(); void send();
+                  }
+                }} maxLength={MAX_CHAT_CHARS} placeholder="پیام" aria-label="متن پیام" /></div>
               <button type="submit" disabled={busy || !text.trim()} className={`${BTN} bg-[var(--accent)] text-accent-ink`} aria-label="ارسال پیام">
                 <Icon name="send" size="md" />
                 ارسال

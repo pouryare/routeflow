@@ -9,6 +9,8 @@ import type { Profile, ContactRow } from "@/lib/repo/crm/profile";
 import type { TimelineItem } from "@/lib/crm/timeline";
 import ActivityTimeline from "@/components/ActivityTimeline";
 import PhotoGallery from "@/components/PhotoGallery";
+import AfterCallFlow from "./AfterCallFlow";
+import { faJalaliDate } from "@/lib/jalali";
 import { BUSINESS_TYPES, BUSINESS_TYPE_LABEL, CONTACT_ROLES, CONTACT_ROLE_LABEL, isOneOf } from "@/lib/crm/vocab";
 import { SIZE_BAND_LABEL, SUPPLY_CHANNEL_LABEL, VISIT_WINDOW_LABEL } from "@/lib/crm/intel";
 import TapFlow from "@/components/tapflow/TapFlow";
@@ -65,6 +67,8 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
   const [profile, setProfile] = useState(initial), [history, setHistory] = useState(initialTimeline);
   const [edit, setEdit] = useState<Edit | null>(null), [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [visit, setVisit] = useState({ key: 0, open: false });
+  const [milestoneIndex, setMilestoneIndex] = useState(0);
   const [termsOpen, setTermsOpen] = useState(false);
   const [taxOpen, setTaxOpen] = useState(false);
   const [limitOpen, setLimitOpen] = useState(false);
@@ -72,6 +76,8 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
   const [hours, setHours] = useState<{ ctx: FlowContext; st: FlowState } | null>(null);
   const lock = useRef(false), toast = useToast();
   const base = `/api/crm/businesses/${profile.business.id}`;
+  const milestones = history.items.filter((item) => item.kind === "order" || item.kind === "activity").slice(0, 12);
+  const milestone = milestones[milestoneIndex];
   async function reload() {
     const [p, t] = await Promise.all([fetch(base), fetch(`${base}/timeline`)]);
     if (!p.ok || !t.ok) throw new Error("اطلاعات تازه خوانده نشد؛ دوباره تلاش کنید");
@@ -175,6 +181,19 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Link className="btn ghost" style={TOUCH} href={`/sales/orders?customer=${profile.business.id}`}><Icon name="receipt" size="md" />همهٔ سفارش‌ها</Link>{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="payment-terms" onClick={() => setTermsOpen(true)}><Icon name="calendar" size="md" />شرایط پرداخت: {termLabel(isTermKind(profile.business.payment_terms_kind) ? profile.business.payment_terms_kind : "days", profile.business.payment_terms_days)}</button>}{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="credit-limit" onClick={() => setLimitOpen(true)}><Icon name="receipt" size="md" />سقف اعتبار: {profile.business.credit_limit_toman === null ? "بدون سقف" : faToman(profile.business.credit_limit_toman)}</button>}{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="customer-tax-id" onClick={() => setTaxOpen(true)}><Icon name="receipt" size="md" />کد اقتصادی: {profile.business.tax_id ?? "ثبت نشده"}</button>}</div><PaymentPromises customerId={profile.business.id} name={profile.business.business_name} risk={profile.risk} promises={profile.promises} canPromise={profile.canPromise} onChanged={() => void reload().catch(() => undefined)} />{profile.canInstruct && <CustomerInstructions customerId={profile.business.id} name={profile.business.business_name} text={profile.deliveryInstructions} codeRequired={profile.deliveryCodeRequired} onChanged={() => void reload().catch(() => undefined)} />}{profile.canPromise && <CustomerHold customerId={profile.business.id} name={profile.business.business_name} hold={profile.hold} canRelease={profile.holdCanRelease} onChanged={() => void reload().catch(() => undefined)} />}{profile.canChat && <RecordChat type="customer" id={profile.business.id} name={profile.business.business_name} />}{profile.customFields.length > 0 && <CustomFieldsCard customerId={profile.business.id} fields={profile.customFields} canEdit={profile.canPromise} onChanged={() => void reload().catch(() => undefined)} />}{taxOpen && <TaxIdSheet open onClose={() => setTaxOpen(false)} customerId={profile.business.id} name={profile.business.business_name} taxId={profile.business.tax_id} onDone={() => void reload().catch(() => undefined)} />}{limitOpen && <CreditLimitSheet open onClose={() => setLimitOpen(false)} customerId={profile.business.id} name={profile.business.business_name} limit={profile.business.credit_limit_toman} isOwner={profile.isOwner} onDone={() => void reload().catch(() => undefined)} />}{termsOpen && <PaymentTermsSheet open onClose={() => setTermsOpen(false)} customerId={profile.business.id} name={profile.business.business_name} kind={profile.business.payment_terms_kind} days={profile.business.payment_terms_days} onDone={() => void reload().catch(() => undefined)} />}
     <section className="tile">
       <h2>تاریخچه</h2>
+      {profile.canWrite && <button type="button" className="btn ghost touch" onClick={() => setVisit((state) => ({ key: state.key + 1, open: true }))}>
+        <Icon name="clipboard" size="sm" /> ثبت نتیجهٔ بازدید
+      </button>}
+      {milestone && milestones.length > 1 && <section className="card my-2 grid gap-2 p-3" aria-label="رویدادهای مهم مشتری">
+        <div role="status"><strong>{milestone.title}</strong> · <time dateTime={milestone.at}>{faJalaliDate(milestone.at)}</time></div>
+        {milestone.sub && <p className="m-0 break-words text-sm text-text-muted">{milestone.sub}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn ghost touch" disabled={milestoneIndex === 0}
+            onClick={() => setMilestoneIndex((index) => index - 1)}><Icon name="chevron-right" size="sm" /> تازه‌تر</button>
+          <button type="button" className="btn ghost touch" disabled={milestoneIndex + 1 >= milestones.length}
+            onClick={() => setMilestoneIndex((index) => index + 1)}><Icon name="chevron-left" size="sm" /> قدیمی‌تر</button>
+        </div>
+      </section>}
       <ActivityTimeline label="تاریخچهٔ مشتری" entries={history.items.map((item) => ({
         id: `${item.kind}-${item.id}`,
         at: item.at,
@@ -188,6 +207,10 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
       رویدادهای قدیمی‌تر</button>}
     </section>
     <PhotoGallery entityType="customer" entityId={profile.business.id} editable={canManagePhotos && profile.canWrite} grid />
+    {visit.key > 0 && <AfterCallFlow key={visit.key} customerId={profile.business.id} entry="talked_now" open={visit.open}
+      onHide={() => setVisit((state) => ({ ...state, open: false }))}
+      onReopen={() => setVisit((state) => ({ ...state, open: true }))}
+      onFinished={() => { setVisit((state) => ({ ...state, open: false })); void reload().catch((error) => setError(error.message)); }} />}
     {edit && <ProfileEditor key={JSON.stringify(edit)} edit={edit} busy={busy} onClose={() => setEdit(null)} onSave={save} profile={profile} />}
     {intel && <TapFlow open title="شناخت پیش از بازدید" subtitle={profile.business.business_name} config={intelFlow} ctx={intel.ctx} state={intel.st}
       onState={st => setIntel(i => i && { ...i, st })} onClose={() => setIntel(null)}

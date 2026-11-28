@@ -2,6 +2,7 @@
 
 import RecordActions, { type RecordAction } from "@/components/RecordActions";
 import FavouriteHeart from "@/components/FavouriteHeart";
+import StatusBadge from "@/components/StatusBadge";
 import { Icon } from "@/components/meridian/Icon";
 import type { BusinessRow } from "@/lib/repo/crm/businesses";
 import { labelDue } from "@/lib/crm/due";
@@ -51,7 +52,7 @@ export default function BusinessCard({ row, mode, highlight, favourite, onFavour
         <span className="pills">
           {unverified ? <span className="pill warn">اطلاعات تأییدنشده</span> : null}
           {!row.phone_norm ? <span className="pill warn">بدون تلفن</span> : null}
-          <span className="pill">{stage}</span>
+          <StatusBadge tone={row.closed_at || row.sales_stage === "lost" ? "neutral" : "info"}>{stage}</StatusBadge>
         </span>
       </div>
       {mode === "business" && row.next_title ? <div className="due">{nextLine}</div> : null}

@@ -16,6 +16,9 @@ import { CATEGORY_LABEL, SEVERITY_LABEL } from "@/lib/flows/complaint";
 import CustomerName from "@/components/CustomerName";
 import SmartPicker from "@/components/mobile/SmartPicker";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
+import BottomSheet from "@/components/mobile/BottomSheet";
+import ActivityTimeline from "@/components/ActivityTimeline";
+import StatusBadge, { type BadgeTone } from "@/components/StatusBadge";
 
 /* Category and severity words live with the flow that also uses them. Widened to plain string
    maps here because the rows below come from JSON, not from the server's unions. */
@@ -27,6 +30,7 @@ const STATUS_LABEL: Record<string, string> = {
   resolved: "رفع‌شده",
   dismissed: "رد‌شده",
 };
+const STATUS_TONE: Record<string, BadgeTone> = { open: "info", investigating: "warning", resolved: "success", dismissed: "neutral" };
 
 interface Named {
   id: number;
@@ -44,6 +48,8 @@ interface Complaint {
   status: string;
   description: string | null;
   reported_at: string;
+  resolved_at: string | null;
+  resolution: string | null;
 }
 
 interface Cluster {
@@ -64,6 +70,9 @@ export default function ComplaintsPanel({
   const [complaints, setComplaints] = useState<Complaint[] | null>(null);
   const [clusters, setClusters] = useState<Cluster[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [historyId, setHistoryId] = useState<number | null>(null);
+  const historyRow = complaints?.find((row) => row.id === historyId);
   /* Phone entry is the tap flow, remounted per opening; the form below stays from md up. */
   const [flow, setFlow] = useState(() => autoOpenFlow("new", currentSearch()));
   const [form, setForm] = useState(() => {
@@ -91,12 +100,16 @@ export default function ComplaintsPanel({
   }, [customers, products]);
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/sales/complaints");
-    const body = await res.json().catch(() => null);
-    if (res.ok) {
+    setLoadFailed(false);
+    try {
+      const res = await fetch("/api/sales/complaints", { cache: "no-store" });
+      const body = await res.json();
+      if (!res.ok || !Array.isArray(body?.complaints)) throw new Error("Complaints unavailable");
       setComplaints(body.complaints);
       setClusters(body.clusters ?? []);
-    } else setComplaints([]);
+    } catch {
+      setLoadFailed(true);
+    }
   }, []);
 
   useRunAfterMount(load);
@@ -158,8 +171,6 @@ export default function ComplaintsPanel({
 
   return (
     <div dir="rtl" className="mx-auto flex max-w-4xl flex-col gap-6 p-4">
-      <h1 className="text-lg font-bold text-text">شکایات کیفی</h1>
-
       {clusters.length > 0 && (
         <div className="rounded-lg border border-danger bg-danger/10 p-3 text-sm text-danger">
           خوشهٔ شکایت روی این سری‌های ساخت:{" "}
@@ -220,8 +231,13 @@ export default function ComplaintsPanel({
         {error && <p className="col-span-full text-sm text-danger">{error}</p>}
       </form>
 
-      {complaints === null ? (
-        <p className="text-sm text-text-muted">در حال بارگذاری…</p>
+      {loadFailed ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert">فهرست شکایت‌ها بارگذاری نشد.</p>
+          <button type="button" className="btn ghost touch" onClick={() => void load()}><Icon name="refresh" size="sm" /> تلاش دوباره</button>
+        </div>
+      ) : complaints === null ? (
+        <p className="text-sm text-text-muted" role="status">در حال بارگذاری…</p>
       ) : complaints.length === 0 ? (
         <p className="text-sm text-text-muted">شکایتی ثبت نشده است.</p>
       ) : (
@@ -234,7 +250,7 @@ export default function ComplaintsPanel({
               <th className="p-2 text-right">شدت</th>
               <th className="p-2 text-right">وضعیت</th>
               <th className="p-2 text-right">تاریخ</th>
-              {canManage && <th className="p-2" />}
+              <th className="p-2"><span className="sr-only">عملیات</span></th>
             </tr>
           </thead>
           <tbody>
@@ -244,12 +260,14 @@ export default function ComplaintsPanel({
                 <td className="p-2">{label.product(c.product_id)}</td>
                 <td className="p-2">{CATEGORY_TEXT[c.category] ?? "نامشخص"}</td>
                 <td className="p-2">{SEVERITY_TEXT[c.severity] ?? "نامشخص"}</td>
-                <td className="p-2">{STATUS_LABEL[c.status] ?? "نامشخص"}</td>
+                <td className="p-2"><StatusBadge tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status] ?? "نامشخص"}</StatusBadge></td>
                 <td className="p-2">{faJalaliDateTime(c.reported_at)}</td>
-                {canManage && (
                   <td className="p-2 text-left">
                     <div className="flex flex-wrap justify-end gap-1">
-                      {["investigating", "resolved", "dismissed"]
+                      <button type="button" className="btn ghost touch" onClick={() => setHistoryId(c.id)} aria-haspopup="dialog">
+                        <Icon name="clock" size="sm" /> سابقه
+                      </button>
+                      {canManage && ["investigating", "resolved", "dismissed"]
                         .filter((s) => s !== c.status)
                         .map((s) => (
                           <button key={s} onClick={() => setStatus(c.id, s)} className="rounded border border-border px-2 py-0.5 touch text-xs hover:border-accent">
@@ -259,12 +277,21 @@ export default function ComplaintsPanel({
                         ))}
                     </div>
                   </td>
-                )}
               </tr>
             ))}
           </tbody>
         </CardTable>
       )}
+      {historyRow && <BottomSheet open title="سابقهٔ شکایت" subtitle={label.customer(historyRow.customer_id)}
+        closeLabel="بستن سابقهٔ شکایت" onClose={() => setHistoryId(null)}>
+        <ActivityTimeline label="رویدادهای شکایت" entries={[
+          { id: `reported:${historyRow.id}`, at: historyRow.reported_at, icon: "clipboard",
+            title: "شکایت ثبت شد", detail: historyRow.description },
+          { id: `status:${historyRow.id}`, at: historyRow.status === "resolved" || historyRow.status === "dismissed" ? historyRow.resolved_at : null,
+            title: <StatusBadge tone={STATUS_TONE[historyRow.status]}>{STATUS_LABEL[historyRow.status] ?? "نامشخص"}</StatusBadge>,
+            detail: canManage ? historyRow.resolution : undefined, icon: "flag" },
+        ]} />
+      </BottomSheet>}
       {flow.key > 0 && (
         <ComplaintFlow
           key={flow.key}
