@@ -83,9 +83,12 @@ export default async function SalesHomePage() {
         <GradientStat
           tone="peach"
           label="فروش امروز"
+          icon="chart"
           help="fig.sales-today"
           value={<CountUp value={today} />}
           unit="تومان"
+          trend={recent.length > 1 ? { values: recent.map((day) => day.value).reverse(),
+            label: `فروش روزانه در نمودار روند، از ${faToman(recent[0].value)} تا ${faToman(recent[recent.length - 1].value)}` } : undefined}
           chip={
             delta === null
               ? `از ابتدا ${faToman(d.revenue_toman)}`

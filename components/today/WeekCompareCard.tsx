@@ -1,12 +1,13 @@
 import type { WeekFigures } from "@/lib/repo/weekCompare";
 import { changePercent } from "@/lib/weekCompare";
 import { faNum, faToman } from "@/lib/format";
+import { Icon, type IconName } from "@/components/meridian/Icon";
 
-const ROWS: { key: keyof WeekFigures; label: string; money: boolean }[] = [
-  { key: "orders", label: "سفارش‌های تأییدشده", money: false },
-  { key: "sales_toman", label: "مبلغ فروش", money: true },
-  { key: "delivered", label: "سفارش‌های تحویل‌شده", money: false },
-  { key: "collected_toman", label: "دریافتی", money: true },
+const ROWS: { key: keyof WeekFigures; label: string; money: boolean; icon: IconName }[] = [
+  { key: "orders", label: "سفارش‌های تأییدشده", money: false, icon: "receipt" },
+  { key: "sales_toman", label: "مبلغ فروش", money: true, icon: "chart" },
+  { key: "delivered", label: "سفارش‌های تحویل‌شده", money: false, icon: "truck" },
+  { key: "collected_toman", label: "دریافتی", money: true, icon: "wallet" },
 ];
 
 function Change({ now, before }: { now: number; before: number }) {
@@ -24,12 +25,13 @@ export default function WeekCompareCard({ now, before, days }: { now: WeekFigure
       <p className="m-0 mt-[var(--space-1)] text-[length:var(--text-xs)] text-[var(--muted)]">
         {days === 7 ? "از شنبه تا جمعه" : `${faNum(days)} روز اول هفته، در برابر همین روزهای هفتهٔ قبل`}
       </p>
-      <ul className="m-0 mt-[var(--space-3)] flex list-none flex-col gap-[var(--space-2)] p-0 text-[length:var(--text-sm)]">
+      <ul className="today-kpis">
         {ROWS.map((r) => (
-          <li key={r.key} className="flex flex-wrap items-baseline justify-between gap-[var(--space-2)] border-b border-[var(--border)] pb-[var(--space-2)]">
-            <span className="text-[var(--foreground)]">{r.label}</span>
-            <span className="tabular-nums text-[var(--muted)]">
-              {r.money ? faToman(now[r.key]) : faNum(now[r.key])} · قبل {r.money ? faToman(before[r.key]) : faNum(before[r.key])} ·{" "}
+          <li key={r.key}>
+            <span className="flex items-center gap-2"><Icon name={r.icon} size="sm" />{r.label}</span>
+            <strong className="tabular-nums">{r.money ? faToman(now[r.key]) : faNum(now[r.key])}</strong>
+            <span className="tabular-nums text-text-muted">
+              هفتهٔ قبل {r.money ? faToman(before[r.key]) : faNum(before[r.key])} ·{" "}
               <Change now={now[r.key]} before={before[r.key]} />
             </span>
           </li>

@@ -1,6 +1,7 @@
 "use client";
 
 import { FieldInput } from "@/components/FieldInput";
+import { ProgressBar } from "@heroui/react";
 import SmartPicker from "@/components/mobile/SmartPicker";
 import KeypadField from "@/components/mobile/KeypadField";
 import { tehranTodayIso, faJalaliDate, faJalaliDateTime } from "@/lib/jalali";
@@ -27,6 +28,7 @@ interface Batch {
   expiry_date: string | null;
   status: BatchStatus;
   on_hand: number;
+  qty_received_base: number;
 }
 
 interface TraceDelivery {
@@ -207,7 +209,16 @@ export default function BatchesPanel({ products, canManageProducts = false }: { 
                     <td className={`p-2 ${overdue ? "text-danger" : ""}`}>
                       {b.expiry_date ? faJalaliDate(b.expiry_date) : "—"}
                     </td>
-                    <td className={`p-2 text-left font-mono ${b.on_hand < 0 ? "text-danger" : ""}`}>{faNum(b.on_hand)}</td>
+                    <td className={`p-2 text-left font-mono ${b.on_hand < 0 ? "text-danger" : ""}`}>
+                      <span>{faNum(b.on_hand)}{b.qty_received_base > 0 && ` از ${faNum(b.qty_received_base)}`}</span>
+                      {b.qty_received_base > 0 && (
+                        <ProgressBar aria-label={`موجودی سری ${b.batch_code} نسبت به مقدار دریافت‌شده`}
+                          value={Math.max(0, Math.min(100, b.on_hand * 100 / b.qty_received_base))}
+                          aria-valuetext={`${faNum(b.on_hand)} از ${faNum(b.qty_received_base)}`} size="sm">
+                          <ProgressBar.Track><ProgressBar.Fill /></ProgressBar.Track>
+                        </ProgressBar>
+                      )}
+                    </td>
                     <td className="p-2">{BATCH_STATUS_LABEL[b.status]}</td>
                     <td className="p-2 text-left">
                       <div className="flex flex-wrap justify-start gap-1 md:justify-end">

@@ -5254,6 +5254,13 @@ html[data-fx="off"] .tourhand { display: none; }
 .meridian .today-shortcuts__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 8px; }
 .meridian .today-shortcuts__item { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; color: var(--foreground); text-decoration: none; }
 .meridian .today-shortcuts__item small { display: block; color: var(--muted); }
+.meridian .today-kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 8px; margin-block: 12px 0; padding: 0; list-style: none;
+}
+.meridian .today-kpis li { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: var(--r-md); font-size: .875rem; }
+.meridian .today-kpis li strong { font-size: 1.1rem; }
+.meridian .gcard__trend { inline-size: min(7rem, 100%); margin-block-start: 4px; }
 .meridian .crm-board { display: grid; gap: 12px; padding: 0 16px 96px; }
 .meridian .crm-selection.sticky-action {
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 12px;
