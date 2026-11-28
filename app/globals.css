@@ -1863,6 +1863,15 @@ body {
 .meridian .search-date-toolbar > .fieldinput { min-width: min(100%, 13rem); flex: 1 1 13rem; }
 .meridian .search-date-toolbar__dates { display: flex; flex-wrap: wrap; gap: 6px; }
 .meridian .search-date-toolbar__error { flex-basis: 100%; color: var(--danger); }
+.meridian .expense-report-charts { display: grid; gap: 12px; margin-block: 12px; }
+.meridian .expense-composition { display: grid; align-items: center; gap: 12px; }
+.meridian .expense-composition__totals { display: grid; gap: 6px; margin: 0; font-size: .875rem; }
+.meridian .expense-composition__totals div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.meridian .expense-composition__totals dd { margin: 0; font-variant-numeric: tabular-nums; }
+@media (min-width: 1100px) {
+  .meridian .expense-report-charts { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .meridian .expense-composition { grid-template-columns: minmax(0, 1fr) minmax(10rem, auto); }
+}
 .meridian .people-directory { width: 100%; border-collapse: collapse; font-size: .875rem; }
 .meridian .people-directory__profile {
   display: flex; align-items: center; gap: 8px; min-block-size: 44px;

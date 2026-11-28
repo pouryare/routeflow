@@ -464,6 +464,20 @@ export async function expensesByCategory(organizationId: number, filter?: { peri
     .all(...(args as never[]));
 }
 
+export async function expenseDailyTotals(organizationId: number, from: string, to: string, hidden: number[]) {
+  const privateFilter = hidden.length ? `AND a.id NOT IN (${hidden.map(() => "?").join(",")})` : "";
+  const rows = await getDb().prepare(
+    `SELECT substr(j.posted_at, 1, 10) AS day,
+            SUM(CASE WHEN e.side = 'D' THEN e.amount_toman ELSE 0 END) AS debit,
+            SUM(CASE WHEN e.side = 'C' THEN e.amount_toman ELSE 0 END) AS credit
+       FROM ledger_entries e JOIN journals j ON j.id = e.journal_id JOIN accounts a ON a.id = e.account_id
+      WHERE e.organization_id = ? AND a.type = 'EXPENSE' AND a.code <> '5101' AND ${NOT_YEAR_CLOSE}
+        AND substr(j.posted_at, 1, 10) BETWEEN ? AND ? ${privateFilter}
+      GROUP BY 1 ORDER BY 1 DESC`
+  ).all(organizationId, from, to, ...hidden) as unknown as { day: string; debit: number; credit: number }[];
+  return rows.map((row) => ({ day: row.day, debit: Number(row.debit), credit: Number(row.credit) }));
+}
+
 /** The «آخرین هزینه‌ها» rows (A10). Voided expenses (a reversal points at them) are left out. */
 export async function recentExpenses(organizationId: number, limit = 30): Promise<RecentExpense[]> {
   const rows = await getDb()
