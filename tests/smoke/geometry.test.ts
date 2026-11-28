@@ -54,7 +54,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
-  await stop?.();
+  if (stop) {
+    await getDb().close();
+    await stop();
+  }
 });
 
 async function open(
@@ -186,6 +189,25 @@ describe.each(ROUTES)("%s", (route) => {
 });
 
 describe("header", () => {
+  it("opens the shared navigation drawer by keyboard at tablet width", async () => {
+    const { page, close } = await open("/people/users", { width: 900, height: 900 });
+    try {
+      const trigger = page.getByRole("button", { name: "بیشتر", exact: true });
+      await trigger.focus();
+      await trigger.press("Enter");
+      const dialog = page.getByRole("dialog", { name: "همهٔ بخش‌ها" });
+      await dialog.waitFor({ state: "visible" });
+      expect(await dialog.locator('a[href="/people/users"]').getAttribute("aria-current")).toBe("page");
+      await page.waitForFunction(() => Boolean(document.activeElement?.closest("[data-slot=drawer-dialog]")));
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      await page.waitForFunction(() => document.activeElement?.classList.contains("preline-header__menu"));
+      expect(await trigger.getAttribute("aria-expanded")).toBe("false");
+    } finally {
+      await close();
+    }
+  });
+
   /* Item 1, rendered. The static test proves the markup order; only a browser proves the
      chips and the actions actually share a line at the widths the user works at. */
   it.each([

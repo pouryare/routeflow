@@ -52,6 +52,10 @@ At the end of every reply, update `TODO-REPORT.md` at the repo root and show the
 
 Keep it current: move items from Next steps to Done as they finish, add new gaps as they are found. `TODO-REPORT.md` is in `.gitignore` (owner rule, 2026-11-07): keep it up to date in the working folder and show it in the reply, but never commit it.
 
+## Preline pilot
+
+Use Preline for the approved migration layouts and demo palette. Reuse the existing focus, validation, and role-gating behavior. The selected Preline pattern takes precedence over the Bencho and HeroUI appearance defaults for a migrated surface.
+
 # UI work follows the mobile-first rules
 
 UI work follows `docs/mobile-first-principles.md` (and `docs/tap-flow-principles.md` for flows that record what just happened). Run `npm run check:mobile` before committing UI changes; it fails on a new `<select>`, native date, small tap target or confirm dialog, on a mobile component with no test, and on an allowlist entry without a written reason.

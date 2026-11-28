@@ -11,7 +11,7 @@
 export default function HeaderSkeleton() {
   return (
     <div className="chrome" aria-hidden="true">
-      <div className="top">
+      <div className="top preline-header">
         <div className="segwrap">
           <nav className="seg seg-groups" />
         </div>

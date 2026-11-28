@@ -53,6 +53,7 @@ export default async function AppHeader() {
   if (!session) return <HeaderSkeleton />;
 
   const tabs = appTabs(session);
+  const mobileNavigation = bottomTabs(session);
   /* FB29: anyone asked for a code before sensitive actions, and not enrolled, is nudged. Not under
      Login-As: the code is the real person's, and the owner's own nudge is on their own pages. */
   const maintenance = await maintenanceFor(session.organizationId);
@@ -81,8 +82,12 @@ export default async function AppHeader() {
       <RoleBanner role={session.role} roles={session.roles} />
       {maintenance && phase !== "none" ? <MaintenanceBanner m={maintenance} phase={phase} syncFirst={canSell(session.role)} /> : null}
       {nudge ? <AuthenticatorNudge /> : null}
-      <div className="top">
+      <div className="top preline-header">
         <HoverPill tabs={tabs} groups={APP_GROUPS} />
+        <BottomNav {...mobileNavigation} compact sections={APP_GROUPS.flatMap((group) => {
+          const links = tabs.filter((tab) => tab.ready && tab.group === group.id);
+          return links.length ? [{ ...group, tabs: links }] : [];
+        })} />
         <div className="topright">
           {/* A shareholder has one page and no inbox: search finds nothing else and the bell's API refuses them. */}
           {session.role !== "shareholder" && (
@@ -101,9 +106,7 @@ export default async function AppHeader() {
         </div>
       </div>
     </Chrome>
-    {/* The phone's navigation. Hidden by CSS from 768px up, where the pill above is used and
-        this is not needed; the pill is hidden below it. Both derive from the same appTabs. */}
-    <BottomNav {...bottomTabs(session)} />
+    <BottomNav {...mobileNavigation} />
     <QuickActions actions={quickActionsFor(session)} />
     <RecentsUser id={session.user.id} />
     </>

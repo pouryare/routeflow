@@ -5050,7 +5050,7 @@ html[data-fx="off"] .tourhand { display: none; }
   }
   .meridian .bottomnav__item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* The page you are on: HeroUI's soft accent pill behind the icon, as its tabs mark a selection. */
-  .meridian .bottomnav__item[aria-current="page"] { color: var(--accent-soft-foreground); font-weight: 600; }
+  .meridian .bottomnav__item:is([aria-current="page"], [data-active]) { color: var(--accent-soft-foreground); font-weight: 600; }
   /* The pill is the icon wrapper's ::before, so BottomNav can slide it from the item you
      left (lib/pillSlide) without moving the icon itself. */
   .meridian .bottomnav__icon { position: relative; isolation: isolate; display: inline-flex; padding: 3px 16px; }
@@ -5058,7 +5058,7 @@ html[data-fx="off"] .tourhand { display: none; }
     content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 999px;
     background: var(--accent-soft); opacity: 0; transition: opacity 160ms var(--ease);
   }
-  .meridian .bottomnav__item[aria-current="page"] .bottomnav__icon::before { opacity: 1; transition: none; }
+  .meridian .bottomnav__item:is([aria-current="page"], [data-active]) .bottomnav__icon::before { opacity: 1; transition: none; }
   .meridian .bottomnav__item:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
   .meridian .qa-fab {
     display: inline-flex; align-items: center; gap: 6px; position: fixed; z-index: 60;
@@ -5912,4 +5912,66 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   .role-chart > .role-chart__node > .role-chart__branches {
     grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Preline's default demo palette for the floating header pilot. */
+.meridian .preline-header {
+  --preline-navbar: #fff;
+  --preline-line: var(--color-neutral-200);
+  --preline-primary: var(--color-blue-700);
+  min-height: 60px;
+  margin-inline: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--preline-line);
+  border-radius: 16px;
+  background: var(--preline-navbar);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+:root[data-skin="dark"] .meridian .preline-header {
+  --preline-navbar: var(--color-neutral-800);
+  --preline-line: var(--color-neutral-700);
+  --preline-primary: var(--color-blue-400);
+}
+.meridian .preline-header > .topright { margin-inline-start: auto; }
+.meridian .preline-header__menu {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--preline-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.meridian .preline-header__menu:focus-visible {
+  outline: 2px solid var(--preline-primary);
+  outline-offset: 2px;
+}
+@media (768px <= width < 1024px) {
+  .meridian .preline-header > .segwrap { display: none; }
+  .meridian .preline-header__menu { display: inline-flex; }
+}
+
+.meridian .app:has([data-preline-users]) { min-height: 100dvh; }
+:root[data-contrast="high"] .meridian .preline-header {
+  --preline-navbar: var(--surface);
+  --preline-line: var(--border);
+  --preline-primary: var(--accent-text);
+}
+:root:not([data-contrast="high"]) .meridian .app:has([data-preline-users]) {
+  --background: #fff;
+  --accent: var(--color-blue-700);
+  --accent-text: var(--color-blue-700);
+  --accent-foreground: #fff;
+  --focus: var(--accent);
+  background: var(--background);
+}
+:root[data-skin="dark"]:not([data-contrast="high"]) .meridian .app:has([data-preline-users]) {
+  --background: var(--color-neutral-800);
+  --accent: var(--color-blue-500);
+  --accent-text: var(--color-blue-400);
+  --accent-foreground: var(--color-neutral-950);
 }
