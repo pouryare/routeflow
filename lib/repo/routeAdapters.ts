@@ -103,6 +103,17 @@ export const searchIn = async (session: Session, q: string) => ({
   notes: await searchNotes(getDb(), session, q),
 });
 
+export async function searchRecordsIn(session: Session, q: string, limit: number) {
+  const db = getDb();
+  const [districts, customers, orders, notes] = await Promise.all([
+    searchDistricts(db, session, q, limit),
+    searchCustomers(db, session, q, limit),
+    searchOrders(db, session, q, limit),
+    searchNotes(db, session, q, limit),
+  ]);
+  return { districts, customers, orders, notes };
+}
+
 export const shareholdersOf = async (organizationId: number) => await listShareholders(getDb(), organizationId);
 export const addShareholderIn = async (input: P<typeof addShareholder>[1]) => await addShareholder(getDb(), input);
 export const setSharesIn = async (input: P<typeof setShares>[1]) => await setShares(getDb(), input);

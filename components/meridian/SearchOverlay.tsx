@@ -4,6 +4,7 @@ import { FieldInput } from "@/components/FieldInput";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FocusScope } from "react-aria";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, LazyMotion, m as motion, useReducedMotion } from "framer-motion";
 
@@ -17,7 +18,7 @@ import { TUTORIALS } from "@/lib/tutorials/catalog";
 import { actionsFor, matchActions } from "@/lib/actionList";
 import { searchTutorials, tutorialsFor } from "@/lib/tutorials/engine";
 import {
-  MAP_FOCUS_EVENT, MIN_REMOTE_QUERY, RECENT_KEY, moveActive, parseRecent, pushRecent, rankPages,
+  MAP_FOCUS_EVENT, MAX_SEARCH_QUERY, MIN_REMOTE_QUERY, RECENT_KEY, moveActive, parseRecent, pushRecent, rankPages,
   type SearchHit, type SearchKind,
 } from "@/lib/searchModel";
 
@@ -49,19 +50,20 @@ const NO_REMOTE: Remote = { customers: [], orders: [], users: [], districts: [],
  *  Mounted only while open (SearchSlot), so every opening starts clean: empty box, fresh
  *  recents, nothing highlighted. Decisions (ranking, recents, cursor) are in
  *  lib/searchModel.ts; this file renders. */
-export default function SearchOverlay({ open, onClose, onExited, scope, tabs }: {
+export default function SearchOverlay({ open, onClose, onExited, scope, tabs, canSearchRecords }: {
   open: boolean;
   onClose: () => void;
   onExited: () => void;
   scope: string;
   tabs: AppTab[];
+  canSearchRecords: boolean;
 }) {
   const host = useSyncExternalStore(noSubscribe, portalHost, () => null);
   if (!host) return null;
   return createPortal(
     <LazyMotion features={loadMotion}>
       <AnimatePresence onExitComplete={onExited}>
-        {open && <Panel key="sov" onClose={onClose} storageKey={`${RECENT_KEY}:${scope}`} tabs={tabs} />}
+        {open && <Panel key="sov" onClose={onClose} storageKey={`${RECENT_KEY}:${scope}`} tabs={tabs} canSearchRecords={canSearchRecords} />}
       </AnimatePresence>
     </LazyMotion>,
     host,
@@ -83,7 +85,12 @@ function readRecent(storageKey: string): SearchHit[] {
   }
 }
 
-function Panel({ onClose, storageKey, tabs }: { onClose: () => void; storageKey: string; tabs: AppTab[] }) {
+function Panel({ onClose, storageKey, tabs, canSearchRecords }: {
+  onClose: () => void;
+  storageKey: string;
+  tabs: AppTab[];
+  canSearchRecords: boolean;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const reduce = useReducedMotion();
@@ -112,7 +119,7 @@ function Panel({ onClose, storageKey, tabs }: { onClose: () => void; storageKey:
     return () => { html.style.overflow = prev; };
   }, []);
 
-  const wantsRemote = normalisePersian(q.trim()).length >= MIN_REMOTE_QUERY;
+  const wantsRemote = canSearchRecords && normalisePersian(q.trim()).length >= MIN_REMOTE_QUERY;
 
   /* Debounced; each keystroke aborts the request before it, so a slow early answer
      cannot overwrite a later one. The answer is tagged with the query it answers, so a
@@ -166,7 +173,7 @@ function Panel({ onClose, storageKey, tabs }: { onClose: () => void; storageKey:
     if (!q.trim()) {
       const readyTabs = tabs.filter((tab) => tab.ready);
       const visibleRecents = recent.filter((hit) => {
-        if (hit.kind === "user") return false;
+        if (hit.kind === "user" || (!canSearchRecords && RECORD_KINDS.has(hit.kind))) return false;
         if (topic === "records") return RECORD_KINDS.has(hit.kind);
         return topic === "all" && (hit.kind !== "page" || readyTabs.some((tab) => tab.href === hit.href));
       });
@@ -194,7 +201,7 @@ function Panel({ onClose, storageKey, tabs }: { onClose: () => void; storageKey:
     ] as Section[]).filter((s) => s.hits.length > 0 && (
       topic === "all" || s.key === topic || (topic === "records" && s.key !== "recent" && RECORD_KINDS.has(s.key))
     ));
-  }, [q, recent, remote, fresh, tabs, tutorialHits, actionHits, topic]);
+  }, [q, recent, remote, fresh, tabs, tutorialHits, actionHits, topic, canSearchRecords]);
 
   const flat = useMemo(() => sections.flatMap((s) => s.hits), [sections]);
   /* The highlight belongs to one result list; a new list starts with nothing highlighted. */
@@ -307,6 +314,7 @@ function Panel({ onClose, storageKey, tabs }: { onClose: () => void; storageKey:
             aria-controls={asking ? undefined : "sov-list"}
             aria-activedescendant={!asking && active >= 0 ? optionId(active) : undefined}
             placeholder="جستجوی صفحه، مشتری یا سفارش…" aria-label="جستجوی صفحه، مشتری یا سفارش"
+            maxLength={MAX_SEARCH_QUERY}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -335,7 +343,7 @@ function Panel({ onClose, storageKey, tabs }: { onClose: () => void; storageKey:
         ) : (
         <>
         <div className="sov__topics" role="group" aria-label="موضوع جستجو">
-          {TOPICS.map(({ value, label }) => (
+          {TOPICS.filter(({ value }) => canSearchRecords || value !== "records").map(({ value, label }) => (
             <button key={value} type="button" className="btn ghost touch" aria-pressed={value === topic}
               onClick={() => { setTopic(value); setCursor({ i: -1, for: "" }); }}>
               {label}
@@ -386,6 +394,14 @@ function Panel({ onClose, storageKey, tabs }: { onClose: () => void; storageKey:
                 <Icon name="x" size="sm" /> پاک کردن جستجو
               </button>
             )}
+          </div>
+        )}
+        {q.trim() && (
+          <div className="sov__feedback">
+            <Link href={`/settings/search?${new URLSearchParams({ q: q.trim(), kind: topic })}`}
+              onClick={onClose} className="btn ghost touch">
+              <Icon name="search" size="sm" /> باز کردن صفحهٔ نتیجه‌ها
+            </Link>
           </div>
         )}
         </>

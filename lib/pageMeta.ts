@@ -26,6 +26,11 @@ export type PageMeta = { title: string; titleEn: string; overview: string; help?
 
 
 export const PAGE_META: Record<string, PageMeta> = {
+  "/settings/search": {
+    title: "نتیجه‌های جستجو",
+    titleEn: "Search results",
+    overview: "صفحه‌ها، راهنماها و رکوردهای در دسترس خود را پیدا کنید.",
+  },
   // میدان و نقشه
   "/crm/coverage-map": {
     title: "نقشهٔ پوشش",

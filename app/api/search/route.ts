@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import { searchIn } from "@/lib/repo/routeAdapters";
-import { MANAGE_ROLES } from "@/lib/roles";
+import { MAX_SEARCH_QUERY, RECORD_SEARCH_ROLES } from "@/lib/searchModel";
 
 /** GET /api/search?q=… for the search overlay. Pages are matched client-side from the
  *  tabs the header already holds; this answers only what needs the database. Each half
  *  applies its own role and scope rules in lib/repo/search.ts. The role list here is
  *  just the union, so a driver is refused at the door. */
 export async function GET(req: NextRequest) {
-  const guard = await requireRole(req, [...MANAGE_ROLES, "phone_sales"]);
+  const guard = await requireRole(req, RECORD_SEARCH_ROLES);
   if (!guard.ok) return guard.response;
 
-  const q = (new URL(req.url).searchParams.get("q") ?? "").slice(0, 80);
+  const q = (new URL(req.url).searchParams.get("q") ?? "").slice(0, MAX_SEARCH_QUERY);
   return NextResponse.json(
     {
       ok: true,

@@ -13,9 +13,9 @@ import { useTutorials } from "./TutorialProvider";
 /** The «آموزش برنامه» list: «اولین قدم‌ها» first with how far the person is, then every other tutorial.
  *  «ببین» runs it with hints (and the ghost hand for longer jobs); a finished one also offers «تمرین»,
  *  the same job on fresh demo data with no hints and no timer (idea I9). */
-export default function TutorialList() {
+export default function TutorialList({ initialQuery = "" }: { initialQuery?: string }) {
   const { role, progress, start } = useTutorials();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const all = useMemo(() => (role ? tutorialsFor(role, TUTORIALS) : []), [role]);
   const found = useMemo(() => (role && q.trim() ? searchTutorials(q, role, TUTORIALS) : null), [q, role]);
 

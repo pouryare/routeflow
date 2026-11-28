@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Icon } from "@/components/meridian/Icon";
@@ -33,8 +33,17 @@ export default function CatalogueBrowser({ items, asOf, hasVan }: { items: Item[
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [shown, setShown] = useState<Item | null>(null);
+  const results = useRef<HTMLUListElement>(null);
   const categories = useMemo(() => [...new Set(items.map((i) => i.category).filter((c): c is string => !!c))], [items]);
   const list = items.filter((i) => (!cat || i.category === cat) && (!q.trim() || matchesQuery([i.name, i.category ?? "", i.points.join(" ")].join(" "), q)));
+  const useCarousel = q.trim().length > 0 && list.length > 1;
+  const scrollResults = (direction: 1 | -1) => {
+    const element = results.current;
+    const item = element?.firstElementChild;
+    if (element && item) {
+      element.scrollBy({ left: -direction * (item.getBoundingClientRect().width + 12) });
+    }
+  };
 
   return (
     <div className="catalogue" dir="rtl">
@@ -57,7 +66,20 @@ export default function CatalogueBrowser({ items, asOf, hasVan }: { items: Item[
       {list.length === 0 ? (
         <p className="acad__muted">{items.length === 0 ? "هنوز کالایی با قیمت ثبت نشده است." : "کالایی با این جستجو پیدا نشد."}</p>
       ) : (
-        <ul className="catalogue__list">
+        <section aria-label={q.trim() ? "نتیجه‌های جستجوی کالا" : "کالاها"}>
+        {useCarousel && (
+          <div className="catalogue__result-tools">
+            <p role="status">{faNum(list.length)} کالا</p>
+            <button type="button" className="btn ghost touch" aria-controls="catalogue-search-results" onClick={() => scrollResults(-1)}>
+              <Icon name="chevron-right" size="sm" /> کالاهای قبلی
+            </button>
+            <button type="button" className="btn ghost touch" aria-controls="catalogue-search-results" onClick={() => scrollResults(1)}>
+              <Icon name="chevron-left" size="sm" /> کالاهای بعدی
+            </button>
+          </div>
+        )}
+        <ul ref={results} id="catalogue-search-results" key={`${cat}:${q}`}
+          className={`catalogue__list${useCarousel ? " catalogue__list--results" : ""}`}>
           {list.map((i) => (
             <li key={i.id} className="catalogue__card">
               <Picture id={i.imageId} size="thumb" />
@@ -78,6 +100,7 @@ export default function CatalogueBrowser({ items, asOf, hasVan }: { items: Item[
             </li>
           ))}
         </ul>
+        </section>
       )}
 
       <BottomSheet open={shown !== null} onClose={() => setShown(null)} title={shown?.name ?? ""} closeLabel="بستن نمایش به مشتری" expandable>

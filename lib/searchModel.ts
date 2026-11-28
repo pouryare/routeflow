@@ -1,5 +1,6 @@
 import type { AppTab } from "@/lib/appNav";
 import { normalisePersian } from "@/lib/persian";
+import { MANAGE_ROLES, type Role } from "@/lib/roles";
 
 /** Everything the search overlay decides, as pure functions.
  *
@@ -27,6 +28,8 @@ export const RECENT_MAX = 6;
 export const MAP_FOCUS_EVENT = "meridian:map-focus-customer";
 /** Below this the server is not asked: one letter matches most of the customer table. */
 export const MIN_REMOTE_QUERY = 2;
+export const MAX_SEARCH_QUERY = 80;
+export const RECORD_SEARCH_ROLES: Role[] = [...MANAGE_ROLES, "phone_sales"];
 
 /** The reader's reachable pages whose label contains the query. A label that starts with
  *  it outranks one that merely contains it; ties go to the shorter label, which is the

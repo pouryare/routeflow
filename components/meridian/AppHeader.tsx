@@ -25,6 +25,7 @@ import { bottomTabs, quickActionsFor } from "@/lib/mobileNav";
 import BottomNav from "@/components/mobile/BottomNav";
 import QuickActions from "@/components/mobile/QuickActions";
 import RecentsUser from "@/components/mobile/RecentsUser";
+import { RECORD_SEARCH_ROLES } from "@/lib/searchModel";
 
 /** The shell's header renders compact navigation, search, notifications and account access.
  *  The desktop navigation uses the same authorized destinations as the compact menu.
@@ -93,7 +94,9 @@ export default async function AppHeader() {
           {/* A shareholder has one page and no inbox: search finds nothing else and the bell's API refuses them. */}
           {session.role !== "shareholder" && (
             <>
-              <WidgetBoundary label="جستجو" compact><SearchSlot key={searchScope} scope={searchScope} tabs={tabs} /></WidgetBoundary>
+              <WidgetBoundary label="جستجو" compact>
+                <SearchSlot key={searchScope} scope={searchScope} tabs={tabs} canSearchRecords={RECORD_SEARCH_ROLES.includes(session.role)} />
+              </WidgetBoundary>
               <WidgetBoundary label="اعلان‌ها" compact><NotificationBell placement="header" /></WidgetBoundary>
             </>
           )}
