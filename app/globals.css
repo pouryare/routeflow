@@ -4729,6 +4729,15 @@ html[data-fx="off"] .meridian .flow-drawer { transition: none; }
 /* Full strength on the lit chip: at .75 over the accent it read 3.4:1, under the 4.5 the text needs. */
 .meridian .crm-views button[aria-pressed="true"] i { opacity: 1; }
 .meridian .crm-list { display: grid; gap: 10px; }
+.meridian .crm-pipeline {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); align-items: start; gap: 10px;
+}
+.meridian .crm-pipeline__lane {
+  display: grid; gap: 8px; min-inline-size: 0; padding: 8px;
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-secondary);
+}
+.meridian .crm-pipeline__lane h3 { display: flex; justify-content: space-between; gap: 6px; font-size: .875rem; font-weight: 600; }
+.meridian .crm-pipeline__lane h3 span { color: var(--muted); }
 .meridian .crm-card { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--sh-1); border: 1px solid transparent; }
 .meridian .crm-card.hl { border-color: var(--accent); }
 .meridian .crm-card .due { font-size: 12px; color: var(--muted); }

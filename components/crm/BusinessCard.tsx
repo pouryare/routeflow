@@ -1,6 +1,6 @@
 "use client";
 
-import RecordActions from "@/components/RecordActions";
+import RecordActions, { type RecordAction } from "@/components/RecordActions";
 import FavouriteHeart from "@/components/FavouriteHeart";
 import { Icon } from "@/components/meridian/Icon";
 import type { BusinessRow } from "@/lib/repo/crm/businesses";
@@ -12,11 +12,12 @@ import {
 
 /** "next" mode is the pocket card (the task is the headline) for the follow-up views;
  *  "business" mode leads with the business, for browsing. Two buttons only: Call, Open. */
-export default function BusinessCard({ row, mode, highlight, favourite, onFavourite, selected, onSelect, onCall, onOpen, onNavigate }: {
+export default function BusinessCard({ row, mode, highlight, favourite, onFavourite, selected, onSelect, onCall, onOpen, onNavigate, onLogVisit }: {
   row: BusinessRow; mode: "next" | "business"; highlight: boolean; favourite: boolean; onFavourite: (row: BusinessRow) => void;
   /** Set while the list is in «انتخاب» mode: the heart gives way to a tick box. */
   selected?: boolean; onSelect?: (row: BusinessRow) => void;
   onCall: (row: BusinessRow) => void; onOpen: (row: BusinessRow) => void; onNavigate: (row: BusinessRow) => void;
+  onLogVisit?: (row: BusinessRow) => void;
 }) {
   const now = new Date().toISOString();
   const overdue = !!row.next_due_at && row.next_due_at < now;
@@ -26,6 +27,13 @@ export default function BusinessCard({ row, mode, highlight, favourite, onFavour
   const contact = [row.contact_name, role].filter(Boolean).join(" · ") || "هنوز کسی را نمی‌شناسیم";
   const unverified = (row.verification ?? "unverified") === "unverified";
   const nextLine = row.next_title ? `${row.next_due_at ? labelDue(row.next_due_at, now) : ""} · ${row.next_title.split(" · ")[0]}` : "کار بعدی ندارد";
+  const actions: RecordAction[] = [];
+  if (row.phone_norm && row.lat !== null && row.lng !== null) actions.push({
+    id: "navigate", label: "مسیریابی", icon: "navigation", run: () => onNavigate(row),
+  });
+  if (onLogVisit && !row.closed_at) actions.push({
+    id: "log-visit", label: "ثبت نتیجهٔ بازدید", icon: "clipboard", run: () => onLogVisit(row),
+  });
 
   return (
     <article className={`crm-card${highlight ? " hl" : ""}${selected ? " crm-card--picked" : ""}`}>
@@ -60,11 +68,7 @@ export default function BusinessCard({ row, mode, highlight, favourite, onFavour
         <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" onClick={() => onOpen(row)}>
         <Icon name="edit" size="md" />
         مشاهده و ویرایش</button>
-        {row.phone_norm && row.lat !== null && row.lng !== null && (
-          <RecordActions title={row.business_name} actions={[
-            { id: "navigate", label: "مسیریابی", icon: "navigation", run: () => onNavigate(row) },
-          ]} />
-        )}
+        <RecordActions title={row.business_name} actions={actions} />
       </div>
     </article>
   );

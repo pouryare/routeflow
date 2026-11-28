@@ -5,6 +5,7 @@ import { ProgressBar } from "@heroui/react";
 import RecordActions from "@/components/RecordActions";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { Icon, type IconName } from "@/components/meridian/Icon";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import KeypadField from "@/components/mobile/KeypadField";
@@ -41,6 +42,7 @@ export default function PurchaseOrderCard({ order }: { order: PoRow }) {
   const [day, setDay] = useState(order.expected_date ?? tehranTodayIso());
   const [slot, setSlot] = useState<string>(order.expected_slot ?? "");
   const open = PO_OPEN.includes(order.status);
+  const images = [...new Set(order.lines.map((line) => line.product_image_id).filter((id): id is number => Boolean(id)))].slice(0, 4);
 
   async function act(action: "send" | "cancel" | "close") {
     setBusy(true); setError(null);
@@ -48,7 +50,10 @@ export default function PurchaseOrderCard({ order }: { order: PoRow }) {
     const j = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
     setBusy(false);
     if (res?.ok) router.refresh();
-    else setError(friendlyError(j?.error, "انجام نشد؛ دوباره تلاش کنید"));
+    else {
+      setError(friendlyError(j?.error, "انجام نشد؛ دوباره تلاش کنید"));
+      if (res?.status === 409 || res?.status === 404) router.refresh();
+    }
   }
 
   async function schedule() {
@@ -84,6 +89,10 @@ export default function PurchaseOrderCard({ order }: { order: PoRow }) {
       <p className="m-0 text-[length:var(--text-sm)] text-[var(--muted)]">
         {order.expected_date ? `انتظار رسیدن: ${faJalaliDate(order.expected_date)}${order.expected_slot ? ` · ${SLOT_LABEL[order.expected_slot]}` : ""}` : "بدون تاریخ رسیدن"}{order.total_toman > 0 ? ` · ${faToman(order.total_toman)}` : ""}
       </p>
+      {images.length > 0 && <div className="flex flex-wrap gap-1" aria-hidden="true">
+        {images.map((id) => <Image key={id} unoptimized width={44} height={44} className="size-11 rounded object-cover"
+          src={`/api/content-images/${id}/file?size=thumb`} alt="" loading="lazy" />)}
+      </div>}
       <ul className="m-0 flex list-none flex-col gap-[var(--space-1)] p-0 text-[length:var(--text-sm)]">
         {order.lines.map((line) => {
           const received = Math.max(0, Math.min(line.received_qty, line.base_qty));
