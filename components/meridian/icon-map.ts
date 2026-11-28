@@ -11,7 +11,7 @@ import {
   List, LayoutGrid, Repeat, PanelBottom, PanelRight, Phone, Maximize, Minimize, Eye, EyeOff,
   Save, Copy, ClipboardPaste, Send, Upload, RefreshCw, LogIn, Navigation, Pin, PinOff,
   AlarmClock, StickyNote, MessageCircle, CalendarPlus, CheckCheck, Archive, KeyRound, Unlink, CircleStop,
-  House, Delete, Volume2, VolumeX, Play, Heart,
+  House, Delete, Volume2, VolumeX, Play, Pause, Heart,
   type LucideIcon,
 } from "lucide-react";
 
@@ -151,6 +151,7 @@ export const ICONS = {
   volume: Volume2,
   "volume-off": VolumeX,
   play: Play,
+  pause: Pause,
 } as const satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

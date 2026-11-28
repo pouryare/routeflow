@@ -124,7 +124,7 @@ export default async function SalesTodayPage() {
 
       {wrapUp && (isPhoneSales(session.role) || !wrapUpEmpty(wrapUp)) && <WrapUpCard w={wrapUp} />}
 
-      {whatsNew && <WhatsNewCard entry={whatsNew} />}
+      {whatsNew && <WhatsNewCard key={whatsNew.version} entry={whatsNew} />}
       {setup && setup.percent < 100 && <SetupChecklistCard steps={setup.steps} percent={setup.percent} minutesLeft={setup.minutesLeft} />}
       <FirstStepsCard />
 
