@@ -101,7 +101,9 @@ export const openOrdersOf = async (organizationId: number, customerId: number) =
 async function searchFiles(session: Session, q: string, limit: number): Promise<SearchHit[]> {
   if (normalisePersian(q.trim()).length < MIN_REMOTE_QUERY) return [];
   const photos = await listPhotos(await entityGroupFilter(session, "p"), null, null);
-  const matches = photos.filter((photo) => matchesQuery(`${photo.label} ${photo.caption ?? ""}`, q));
+  const matches = photos.filter((photo) =>
+    (photo.entity_type === "customer" || photo.entity_type === "district") &&
+    matchesQuery(`${photo.label} ${photo.caption ?? ""}`, q));
   const access = new Map<string, boolean>();
   const allowed = [];
   for (const photo of matches) {
