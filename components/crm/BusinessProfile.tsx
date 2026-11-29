@@ -10,6 +10,7 @@ import type { Profile, ContactRow } from "@/lib/repo/crm/profile";
 import type { TimelineItem } from "@/lib/crm/timeline";
 import ActivityTimeline from "@/components/ActivityTimeline";
 import PhotoGallery from "@/components/PhotoGallery";
+import AddReminder from "@/components/AddReminder";
 import AfterCallFlow from "./AfterCallFlow";
 import { faJalaliDate } from "@/lib/jalali";
 import { BUSINESS_TYPES, BUSINESS_TYPE_LABEL, CONTACT_ROLES, CONTACT_ROLE_LABEL, isOneOf } from "@/lib/crm/vocab";
@@ -209,6 +210,8 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
         ))}</div> : undefined,
         icon: item.kind === "order" || item.kind === "payment" ? "receipt" : "clock",
       }))} />
+      {profile.canWrite && <AddReminder entityType="customer" entityId={profile.business.id}
+        onAdded={() => void reload().catch((error) => setError(error.message))} />}
       {history.nextBefore && <button className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" style={TOUCH} disabled={busy} onClick={() => void more()}>
       <Icon name="clock" size="md" />
       رویدادهای قدیمی‌تر</button>}
