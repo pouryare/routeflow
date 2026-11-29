@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
     const entityId = Number(formData?.get("entity_id"));
     const activityInput = formData?.get("activity_id");
     const activityId = typeof activityInput === "string" && activityInput !== "" ? Number(activityInput) : null;
-    if (activityInput != null && (typeof activityInput !== "string" || (activityInput !== "" && (!Number.isSafeInteger(activityId) || activityId! < 1)))) {
+    if (activityInput != null && (typeof activityInput !== "string" || (activityInput !== "" && (activityId === null || !Number.isSafeInteger(activityId) || activityId < 1)))) {
       return NextResponse.json({ ok: false, error: "شناسهٔ بازدید نامعتبر است" }, { status: 400 });
     }
     const captionInput = formData?.get("caption");
