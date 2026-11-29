@@ -26,6 +26,7 @@ export default function RecordChat({ type, id, name }: { type: ChatRecord; id: n
   const sending = useRef(false);
   const lastId = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const url = `/api/chat/${type}/${id}`;
 
   const countUnread = useCallback(async () => {
@@ -73,6 +74,18 @@ export default function RecordChat({ type, id, name }: { type: ChatRecord; id: n
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [messages.length]);
 
+  function insertBullet() {
+    const field = composer.current;
+    if (!field || busy) return;
+    const start = field.selectionStart;
+    const end = field.selectionEnd;
+    const prefix = start > 0 && text[start - 1] !== "\n" ? "\n• " : "• ";
+    const next = text.slice(0, start) + prefix + text.slice(end);
+    if (next.length > MAX_CHAT_CHARS) return;
+    setText(next);
+    requestAnimationFrame(() => { field.focus(); field.setSelectionRange(start + prefix.length, start + prefix.length); });
+  }
+
   async function send() {
     if (sending.current || !text.trim()) return;
     sending.current = true;
@@ -118,8 +131,13 @@ export default function RecordChat({ type, id, name }: { type: ChatRecord; id: n
               ))}
             </div>
             {error ? <p role="alert" className="m-0 text-[length:var(--text-xs)]" style={{ color: "var(--danger)" }}>{error}</p> : null}
+            <div role="toolbar" aria-label="ابزار نوشتن پیام" className="flex flex-wrap gap-2">
+              <button type="button" className="btn ghost touch" disabled={busy} onClick={insertBullet}>
+                <Icon name="list" size="sm" /> افزودن مورد فهرست
+              </button>
+            </div>
             <form className="flex items-center gap-[var(--space-2)]" onSubmit={(e) => { e.preventDefault(); if (text.trim() && !busy) void send(); }}>
-              <div className="min-w-0 flex-1"><FieldArea value={text} rows={3} disabled={busy} onChange={(e) => setText(e.target.value)}
+              <div className="min-w-0 flex-1"><FieldArea ref={composer} value={text} rows={3} disabled={busy} onChange={(e) => setText(e.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
                     event.preventDefault(); void send();
