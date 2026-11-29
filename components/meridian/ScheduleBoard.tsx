@@ -150,21 +150,43 @@ export default function ScheduleBoard({
   const agenda = agendaMode === "search" ? (
     <ScheduleEventSearch query={eventQuery} onQuery={setEventQuery} visits={visits} runs={runs} onChooseDay={showDay} />
   ) : agendaMode === "week" ? (
-    <ul className="m-0 grid list-none gap-2 p-0">
-      {weekDates.map((date) => {
-        const visitCount = visits.filter((visit) => visit.planned_date === date).length;
-        const runCount = runs.filter((run) => run.run_date === date).length;
-        return (
-          <li key={date}>
-            <Button variant="secondary" className="touch w-full justify-between gap-2"
-              onPress={() => showDay(date)}>
-              <span className="inline-flex items-center gap-2"><Icon name="calendar" size="sm" />{faJalaliDate(date)}</span>
-              <span>{faNum(visitCount)} بازدید · {faNum(runCount)} سفر</span>
-            </Button>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="overflow-x-auto" role="region" aria-label="برنامه هفتگی" tabIndex={0}>
+      <ul className="m-0 grid min-w-[56rem] grid-cols-7 list-none gap-2 p-0">
+        {weekDates.map((date) => {
+          const dayVisits = visits.filter((visit) => visit.planned_date === date);
+          const dayRuns = runs.filter((run) => run.run_date === date);
+          return (
+            <li key={date} className="rounded-lg border border-border bg-surface p-2">
+              <Button variant="secondary" className="touch w-full" onPress={() => showDay(date)}
+                aria-label={`نمای روز ${faJalaliDate(date)}`}>
+                {faJalaliDate(date)}
+              </Button>
+              <ul className="m-0 mt-2 grid list-none gap-2 p-0">
+                {dayVisits.map((visit) => (
+                  <li key={`visit-${visit.id}`}>
+                    <button type="button" className="touch w-full rounded-md bg-surface-secondary p-2 text-start"
+                      onClick={() => showDay(date)}>
+                      <strong className="block">{visit.who}</strong>
+                      <span>{tripPurpose(visit.purpose)?.label ?? "بازدید"}</span>
+                    </button>
+                  </li>
+                ))}
+                {dayRuns.map((run) => (
+                  <li key={`run-${run.id}`}>
+                    <button type="button" className="touch w-full rounded-md bg-surface-secondary p-2 text-start"
+                      onClick={() => showDay(date)}>
+                      <strong className="block">مسیر {run.driver}</strong>
+                      <span>{faNum(run.stops)} توقف</span>
+                    </button>
+                  </li>
+                ))}
+                {dayVisits.length === 0 && dayRuns.length === 0 && <li className="p-2 text-sm text-text-muted">برنامه‌ای ثبت نشده</li>}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   ) : (
         <div className="rail">
           {visitsForDay.length === 0 && runsForDay.length === 0 ? (
