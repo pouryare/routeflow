@@ -1555,6 +1555,7 @@ export interface PeriodOpenings {
 }
 
 export interface Photos {
+  activity_id: number | null;
   caption: string | null;
   created_at: string;
   entity_id: number;

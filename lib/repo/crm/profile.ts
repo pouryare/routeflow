@@ -1,6 +1,6 @@
 import { getDb, plain } from "@/lib/db";
 import { MANAGE_ROLES, isOwner } from "@/lib/roles";
-import { canWriteBusiness, isCrmManager, orderFilter, type Session } from "@/lib/session";
+import { canReachEntity, canWriteBusiness, isCrmManager, orderFilter, type Session } from "@/lib/session";
 import { readCustomerSummary, type CustomerSummary } from "@/lib/customerSummary";
 import { ORDER_STATUS_LABEL } from "@/lib/orderStateMachine";
 import { outcomeLabel, taskKindLabel } from "@/lib/tasks/labels";
@@ -141,7 +141,7 @@ export async function timelineFor(session: Session, id: number,
       a.occurred_at AS at, u.display_name AS who FROM activities a LEFT JOIN users u ON u.id = a.user_id
       WHERE a.customer_id = ? AND a.organization_id = ?${s.sql}
       ORDER BY a.occurred_at DESC, a.id DESC LIMIT ?`).all(id, org, ...s.params, limit + 1) as unknown as ActRow[];
-    for (const a of rows) items.push({ kind: "activity", id: a.id, at: a.at, who: a.who, href: null, ...activityLine(a) });
+    for (const a of rows) items.push({ kind: "activity", id: a.id, at: a.at, who: a.who, href: null, activityType: a.type, ...activityLine(a) });
   }
   if (want("task")) {
     const s = seek("COALESCE(t.done_at, t.created_at)", "t.id", "task");
@@ -176,5 +176,16 @@ export async function timelineFor(session: Session, id: number,
   }
   items.sort(compareTimeline);
   const page = items.slice(0, limit);
+  const visitIds = page.filter((item) => item.kind === "activity" && item.activityType === "visit").map((item) => item.id);
+  if (visitIds.length && await canReachEntity(session, "customer", id)) {
+    const photos = await db.prepare(`SELECT id, activity_id, caption FROM photos
+      WHERE entity_type = 'customer' AND entity_id = ? AND activity_id IN (${visitIds.map(() => "?").join(",")})
+      ORDER BY taken_at DESC, id DESC`).all(id, ...visitIds) as unknown as { id: number; activity_id: number; caption: string | null }[];
+    for (const item of page) {
+      if (item.kind === "activity" && item.activityType === "visit") {
+        item.photos = photos.filter((photo) => photo.activity_id === item.id).map(({ id: photoId, caption }) => ({ id: photoId, caption }));
+      }
+    }
+  }
   return { items: page, nextBefore: items.length > limit ? encodeTimelineCursor(page[page.length - 1]) : null };
 }

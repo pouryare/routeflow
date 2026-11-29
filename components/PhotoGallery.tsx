@@ -9,6 +9,7 @@ import { Icon } from "@/components/meridian/Icon";
 import Image from "next/image";
 import ActivityTimeline from "@/components/ActivityTimeline";
 import { FieldInput } from "@/components/FieldInput";
+import SmartPicker from "@/components/mobile/SmartPicker";
 import { useRef, useState, useCallback } from "react";
 import { useToast } from "./ToastProvider";
 import { faNum } from "@/lib/format";
@@ -37,17 +38,22 @@ export default function PhotoGallery({
   entityId,
   editable = true,
   grid = false,
+  visits = [],
+  onPhotosChanged,
 }: {
   entityType: "district" | "customer";
   entityId: number;
   editable?: boolean;
   grid?: boolean;
+  visits?: { id: number; label: string }[];
+  onPhotosChanged?: () => void;
 }) {
   const [photos, setPhotos] = useState<PhotoItem[] | null>(null);
   const [view, setView] = useState<"grid" | "timeline">("grid");
   const [loadError, setLoadError] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [caption, setCaption] = useState("");
+  const [activityId, setActivityId] = useState("");
   const [origin, setOrigin] = useState<PhotoOrigin>(null);
   const [lightbox, setLightbox] = useState<PhotoItem | null>(null);
   // The viewer's code loads with the first photo opened and then stays, so it can animate out.
@@ -99,14 +105,17 @@ export default function PhotoGallery({
     fd.append("entity_type", entityType);
     fd.append("entity_id", String(entityId));
     if (caption.trim()) fd.append("caption", caption.trim());
+    if (activityId) fd.append("activity_id", activityId);
     const res = await postWithProgress("/api/photos", fd, (percent) => setSending((s) => s && { ...s, percent }));
     setUploading(false);
     if (inputRef.current) inputRef.current.value = "";
     if (res.status >= 200 && res.status < 300) {
       setSending((s) => s && { ...s, percent: 100, state: "done" });
       setCaption("");
+      setActivityId("");
       toast("عکس اضافه شد.", "success");
       await load();
+      onPhotosChanged?.();
       window.setTimeout(() => {
         URL.revokeObjectURL(src);
         setSending((s) => (s?.src === src ? null : s));
@@ -133,7 +142,7 @@ export default function PhotoGallery({
         return res.ok ? { ok: true } : { ok: false };
       },
       failure: "عکس حذف نشد؛ دوباره تلاش کنید",
-      onDone: () => load(),
+      onDone: () => { void load(); onPhotosChanged?.(); },
     });
   }
 
@@ -156,6 +165,12 @@ export default function PhotoGallery({
             onChange={(event) => setCaption(event.target.value)} />
         </label>
       )}
+
+      {editable && visits.length > 0 && <div className="mb-3">
+        <SmartPicker scope={`photo-visit-${entityId}`} label="بازدید مرتبط با عکس" placeholder="بدون بازدید مرتبط"
+          clearLabel="بدون بازدید مرتبط" items={visits.map((visit) => ({ id: String(visit.id), label: visit.label }))}
+          value={activityId} onChange={setActivityId} />
+      </div>}
 
       {sending ? (
         <div className="mb-2">

@@ -99,6 +99,7 @@ export interface Reminder {
 
 export interface Photo {
   id: number;
+  activity_id: number | null;
   entity_type: EntityType;
   entity_id: number;
   file_stem: string;

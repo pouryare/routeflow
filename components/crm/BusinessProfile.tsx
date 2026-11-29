@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { friendlyError } from "@/lib/userMessage";
 import { Icon } from "@/components/meridian/Icon";
 import Link from "next/link";
+import Image from "next/image";
 import type { Profile, ContactRow } from "@/lib/repo/crm/profile";
 import type { TimelineItem } from "@/lib/crm/timeline";
 import ActivityTimeline from "@/components/ActivityTimeline";
@@ -200,13 +201,21 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
         title: item.href ? <Link href={item.href}>{item.title}</Link> : item.title,
         actor: item.who,
         detail: item.sub,
+        attachment: item.photos?.length ? <div className="flex flex-wrap gap-2">{item.photos.map((photo) => (
+          <a key={photo.id} href={`/api/photos/${photo.id}/file`} aria-label={`دیدن ${photo.caption || "تصویر بازدید"}`} className="grid gap-1">
+            <Image unoptimized width={128} height={96} className="h-24 w-32 rounded-lg object-cover" src={`/api/photos/${photo.id}/file?size=thumb`} alt="" />
+            {photo.caption && <span className="max-w-32 break-words">{photo.caption}</span>}
+          </a>
+        ))}</div> : undefined,
         icon: item.kind === "order" || item.kind === "payment" ? "receipt" : "clock",
       }))} />
       {history.nextBefore && <button className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" style={TOUCH} disabled={busy} onClick={() => void more()}>
       <Icon name="clock" size="md" />
       رویدادهای قدیمی‌تر</button>}
     </section>
-    <PhotoGallery entityType="customer" entityId={profile.business.id} editable={canManagePhotos && profile.canWrite} grid />
+    <PhotoGallery entityType="customer" entityId={profile.business.id} editable={canManagePhotos && profile.canWrite} grid
+      visits={history.items.filter((item) => item.kind === "activity" && item.activityType === "visit").map((item) => ({ id: item.id, label: `${faJalaliDate(item.at)} · ${item.title}` }))}
+      onPhotosChanged={() => void reload().catch((error) => setError(error.message))} />
     {visit.key > 0 && <AfterCallFlow key={visit.key} customerId={profile.business.id} entry="talked_now" open={visit.open}
       onHide={() => setVisit((state) => ({ ...state, open: false }))}
       onReopen={() => setVisit((state) => ({ ...state, open: true }))}

@@ -8,6 +8,7 @@ process.env.ROUTEFLOW_DB_PATH = file;
 process.env.SESSION_SECRET = "test-secret";
 const { getDb } = await import("@/lib/db");
 const { profileFor, timelineFor } = await import("@/lib/repo/crm/profile");
+const { isCustomerVisit } = await import("@/lib/repo/photosAdmin");
 type TimelinePage = NonNullable<Awaited<ReturnType<typeof timelineFor>>>;
 type Session = import("@/lib/session").Session;
 const db = getDb();
@@ -115,5 +116,24 @@ describe("stable timeline", async () => {
     const orders = (await timelineFor(session, c, { kind: "order" }))!.items;
     expect(orders).toHaveLength(1);
     expect(orders[0].title).toContain(`profile-order-${a}`);
+  });
+});
+
+
+describe("visit photo attachments", () => {
+  it("only attaches photos to visits of the same customer and shows them in the timeline", async () => {
+    const customerId = await customer(a);
+    const otherCustomer = await customer(a);
+    const visitId = Number((await db.prepare("INSERT INTO activities (organization_id,customer_id,user_id,type,note,occurred_at,created_at) VALUES (1,?,?,'visit','بازدید',?,?)")
+      .run(customerId, a, NOW, NOW)).lastInsertRowid);
+    const noteId = await activity(customerId);
+    expect(await isCustomerVisit(visitId, customerId)).toBe(true);
+    expect(await isCustomerVisit(visitId, otherCustomer)).toBe(false);
+    expect(await isCustomerVisit(noteId, customerId)).toBe(false);
+    const photoId = Number((await db.prepare("INSERT INTO photos (entity_type,entity_id,file_stem,caption,taken_at,created_at,activity_id) VALUES ('customer',?,'visit-photo-test','توضیح',?,?,?)")
+      .run(customerId, NOW, NOW, visitId)).lastInsertRowid);
+    const item = (await timelineFor(session, customerId))!.items.find((entry) => entry.id === visitId && entry.kind === "activity");
+    expect(item?.photos).toEqual([{ id: photoId, caption: "توضیح" }]);
+    expect(await timelineFor({ ...session, organizationId: 999 }, customerId)).toBeNull();
   });
 });
