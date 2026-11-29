@@ -100,7 +100,7 @@ export default async function OrderDetailPage({
   const code = MANAGE_ROLES.includes(session.role) || isPhoneSales(session.role) ? await codeForOrder(session.organizationId, order.id) : null;
 
   return (
-    <div className="flex flex-col gap-[var(--space-4)]">
+    <div className="flex flex-col gap-[var(--space-4)]" data-preline-demo>
       <LiveRefresh topics={["orders"]} id={order.id} />
       {canTransfer && groups.length > 0 && <div><TransferRequest orderId={order.id} groups={groups} /></div>}
       {code && (

@@ -27,7 +27,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   if (!inv) notFound();
   const cell = "border-b border-[var(--border)] py-[var(--space-2)]";
   return (
-    <div className="flex flex-col gap-[var(--space-4)]" dir="rtl">
+    <div className="flex flex-col gap-[var(--space-4)]" dir="rtl" data-preline-demo>
       <div className="card flex flex-wrap items-baseline justify-between gap-[var(--space-2)] p-[var(--space-4)]">
         <h1 className="sechead__title tabular-nums">فاکتور رسمی {invoiceNumberText(inv.invoice_year, inv.invoice_no)}</h1>
         <Link href={`/sales/orders/${id}`} className="inline-flex min-h-11 items-center gap-2 text-[length:var(--text-sm)] text-[var(--muted)] no-underline">

@@ -53,6 +53,7 @@ export default async function RepsPage({
   return (
     <>
     <PageHeader route="/sales/reps" />
+      <span hidden data-preline-demo />
     {canDefine ? (
       <nav className="jmode" aria-label="نمای نمایندگان">
         <Link className={`btn ${mode === "perform" ? "solid" : "ghost"}`} aria-current={mode === "perform" ? "page" : undefined} href="/sales/reps">

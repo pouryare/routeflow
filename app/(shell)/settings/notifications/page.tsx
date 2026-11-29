@@ -45,6 +45,7 @@ export default async function NotificationSettingsPage() {
   return (
     <>
       <PageHeader route="/settings/notifications" />
+      <span hidden data-preline-demo />
       <NotificationSettings initial={initial} />
       {rows.length > 0 ? <NotificationTemplates rows={rows} /> : null}
     </>

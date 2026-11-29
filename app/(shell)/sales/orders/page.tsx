@@ -462,6 +462,7 @@ export default async function OrdersPage({
   return (
     <>
       <PageHeader route="/sales/orders" />
+      <span hidden data-preline-demo />
       <LiveRefresh topics={["orders"]} />
       <ViewTabs tabs={VIEW_TABS} current={view} />
       {view === "board" ? (
