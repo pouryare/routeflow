@@ -134,14 +134,16 @@ describe("storage settings routes", () => {
 describe("trash", () => {
   it("lists a deleted photo and puts it back where it was", async () => {
     await files.saveFile(ORG, "photo", "trashme1", [{ ext: "webp", body: Buffer.from("pic"), contentType: "image/webp" }]);
-    await files.trashFile("trashme1", "photo", owner, { table: "photos", entity_type: "customer", entity_id: customer, caption: "ویترین", taken_at: "2026-11-01" });
+    const visitId = Number((await getDb().prepare("INSERT INTO activities (organization_id,customer_id,user_id,type,occurred_at,created_at) VALUES (?,?,?,'visit',?,?)")
+      .run(ORG, customer, owner, "2026-11-01", "2026-11-01")).lastInsertRowid);
+    await files.trashFile("trashme1", "photo", owner, { table: "photos", entity_type: "customer", entity_id: customer, caption: "ویترین", taken_at: "2026-11-01", activity_id: visitId });
     const list = await (await trashRoute.GET(await req("/api/storages/trash", owner, "owner"))).json();
     const item = list.files.find((f: { stem: string }) => f.stem === "trashme1");
     expect(item.restorable).toBe(true);
     expect((await trashOne.GET(await req(`/api/storages/trash/${item.id}`, owner, "owner"), ctx(item.id))).status).toBe(200);
     expect((await trashOne.POST(await req(`/api/storages/trash/${item.id}`, owner, "owner", "POST", {}), ctx(item.id))).status).toBe(200);
-    const photo = await getDb().prepare("SELECT entity_id, caption FROM photos WHERE file_stem = 'trashme1'").get() as { entity_id: number; caption: string };
-    expect(photo).toEqual({ entity_id: customer, caption: "ویترین" });
+    const photo = await getDb().prepare("SELECT entity_id, caption, activity_id FROM photos WHERE file_stem = 'trashme1'").get() as { entity_id: number; caption: string; activity_id: number };
+    expect(photo).toEqual({ entity_id: customer, caption: "ویترین", activity_id: visitId });
   });
 });
 
