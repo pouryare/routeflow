@@ -13,6 +13,7 @@ vi.mock("@/lib/session", () => ({ getSession: async () => ({ organizationId: 1, 
 
 const { getDb } = await import("@/lib/db");
 const { once, onceAtomic } = await import("@/lib/repo/idempotency");
+const { recordTransfer } = await import("@/lib/repo/ledgerPostings");
 
 afterAll(() => {
   for (const s of ["", "-wal", "-shm"]) fs.rmSync(`${testDbPath}${s}`, { force: true });
@@ -62,6 +63,17 @@ describe("Z2 one-time key", () => {
 
 
 describe("atomic idempotency", () => {
+  it("replays one committed transfer instead of posting a second journal", async () => {
+    const submit = async () => NextResponse.json({ ok: true, id: await recordTransfer({
+      organizationId: 1, from: "1101", to: "1102", amountToman: 1000,
+      postedAt: "2026-06-01T12:00:00.000Z", by: userId,
+    }) });
+    const first = await (await onceAtomic(req("key-atomic-transfer"), submit)).json();
+    const second = await (await onceAtomic(req("key-atomic-transfer"), submit)).json();
+    expect(second).toEqual(first);
+    const journals = await getDb().prepare("SELECT id FROM journals WHERE id = ?").all(first.id);
+    expect(journals).toHaveLength(1);
+  });
   it("rolls back writes when the operation refuses the request", async () => {
     const db = getDb();
     const response = await onceAtomic(req("key-atomic-refused"), async () => {
