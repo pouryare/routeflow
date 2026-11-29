@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
 import { getSessionFromCookies, type Session } from "@/lib/session";
 import { planViewData, runsViewData } from "@/lib/repo/scheduleView";
-import { faJalaliDate, toJalali, jalaliToIsoDate, jalaliMonthGrid, jalaliMonthLength } from "@/lib/jalali";
+import { faJalaliDate, toJalali, jalaliToIsoDate, jalaliMonthGrid, jalaliMonthLength, tehranTodayIso } from "@/lib/jalali";
 import { monthConditions, worstCondition, CONDITION_LABEL } from "@/lib/weather/calendarForecast";
 import { snapshotsInRange } from "@/lib/repo/weather";
 import { listHolidaysForMonth } from "@/lib/repo/holidays";
@@ -153,7 +153,7 @@ async function RunsView({ session }: { session: Session }) {
  *  is the fix — two views, two components, one place that renders the chrome.
  */
 async function PlanView({ session, month, day }: { session: Session; month?: string; day?: string }) {
-  const today = toJalali(new Date().toISOString())!;
+  const today = toJalali(tehranTodayIso())!;
   const requested = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month ?? "");
   const year = Number(requested?.[1]);
   const validMonth = requested && year >= 1000 && year < 3178;
