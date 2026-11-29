@@ -280,7 +280,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
   }
 
   return (
-    <div dir="rtl" className="mx-auto flex max-w-3xl flex-col gap-6 p-4">
+    <div dir="rtl" className="mx-auto flex max-w-3xl flex-col gap-6 p-4" data-preline-demo>
       {/* On a phone the form is replaced by the tap flow; the full form stays from md up,
           where backdating a receipt or typing a note is comfortable. */}
       <button data-tour="open:payment"

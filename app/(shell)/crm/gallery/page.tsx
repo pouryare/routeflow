@@ -81,7 +81,7 @@ export default function GalleryPage() {
 
   return (
     <>
-    <div dir="rtl" className="pagewrap">
+    <div dir="rtl" className="pagewrap" data-preline-demo>
       <div className="mx-auto flex max-w-5xl flex-col gap-5">
         <div className="flex items-center justify-between">
           <div>

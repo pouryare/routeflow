@@ -122,7 +122,7 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
     } catch { setError("تاریخچه خوانده نشد؛ دوباره تلاش کنید"); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <main dir="rtl" style={{ padding: "24px 16px 96px", display: "grid", gap: 18, maxWidth: 900, margin: "auto" }}>
+  return <main dir="rtl" data-preline-demo style={{ padding: "24px 16px 96px", display: "grid", gap: 18, maxWidth: 900, margin: "auto" }}>
     <div className="profile-topbar">
       <Link href="/crm" className="btn ghost" style={TOUCH}><Icon name="arrow-right" size="md" />بازگشت به فهرست</Link>
       {canOrder && <Link className="btn solid" style={TOUCH} href={`/sales/orders/new?customer=${profile.business.id}`}><Icon name="plus" size="md" />ثبت سفارش تازه</Link>}

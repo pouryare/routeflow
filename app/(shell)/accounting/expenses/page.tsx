@@ -82,6 +82,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader route="/accounting/expenses" />
+      <span hidden data-preline-demo />
       <SectionHead
         title="هزینه‌ها"
         sub={

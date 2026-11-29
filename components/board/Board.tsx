@@ -178,7 +178,7 @@ export default function Board({
   );
 
   return (
-    <div className="kblock" style={{ marginTop: 16 }}>
+    <div className="kblock" style={{ marginTop: 16 }} data-preline-demo>
       <div className="bhead">
         <div>
           <h2>تختهٔ کارها</h2>

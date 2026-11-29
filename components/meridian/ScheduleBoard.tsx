@@ -263,7 +263,7 @@ export default function ScheduleBoard({
   );
 
   return (
-    <div className="sched">
+    <div className="sched" data-preline-demo>
       <div className="kblock">
         <div className="bhead">
           <div>

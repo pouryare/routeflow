@@ -173,7 +173,7 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
   );
 
   return (
-    <div className={`crm-board${selectionOpen ? " crm-board--selecting" : ""}`}>
+    <div className={`crm-board${selectionOpen ? " crm-board--selecting" : ""}`} data-preline-demo>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         <div className="min-w-0 flex-1" data-tour="crm:search">
           <AnswerSearch

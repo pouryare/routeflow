@@ -39,7 +39,7 @@ Additional adaptations:
 
 ## Palette and CSS
 
-The pilot sets the background and accent at the `.meridian` scope on pages with `data-preline-demo`. The marked pages are Users, full search, Today and Sales Summary. Light mode uses a white canvas and blue-700 accent. Dark mode uses neutral-800 and blue-500 with blue-400 accent text. The extended contrast setting uses the app's high-contrast palette. Both in-page controls and the search overlay inherit the same tokens.
+The pilot sets the background and accent at the `.meridian` scope on pages with `data-preline-demo`. Marked pages include Users, full search, Today, Sales Summary, CRM, the gallery, Schedule, the task board, Payments, Expenses and purchase orders. Light mode uses a white canvas and blue-700 accent. Dark mode uses neutral-800 and blue-500 with blue-400 accent text. The extended contrast setting uses the app's high-contrast palette. Both in-page controls and the search overlay inherit the same tokens.
 
 Review the skin and accent overrides, the mobile chrome rules, `.acct-cards--tiles`, `.sheet-on-mobile` and the responsive sidebar before adding global styles. Add block overrides within the component scope. Keep the app's Persian font, logical inline directions, minimum hit sizes and existing map tile sources.
 

@@ -39,6 +39,7 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
   return (
     <>
       <PageHeader route="/operations/stock/orders" />
+      <span hidden data-preline-demo />
       <SectionHead title="سفارش‌های خرید" sub={orders.length ? undefined : all ? "هنوز سفارش خریدی ثبت نشده است." : "سفارشی در راه نیست. از «فهرست خرید» پیش‌نویس بسازید."} />
       <PurchaseOrderForm
         suppliers={(await listSuppliers(session.organizationId)).map((x) => ({ id: String(x.id), label: x.name }))}
