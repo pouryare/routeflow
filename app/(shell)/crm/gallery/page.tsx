@@ -30,6 +30,7 @@ interface PhotoItem {
 
 export default function GalleryPage() {
   const [photos, setPhotos] = useState<PhotoItem[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [origin, setOrigin] = useState<PhotoOrigin>(null);
   const [lightbox, setLightbox] = useState<PhotoItem | null>(null);
   // The viewer's code loads with the first photo opened and then stays, so it can animate out.
@@ -51,9 +52,15 @@ export default function GalleryPage() {
   }
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/photos");
-    const data = await res.json();
-    setPhotos(data.photos ?? []);
+    setLoadError(false);
+    try {
+      const res = await fetch("/api/photos", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !Array.isArray(data.photos)) throw new Error("Photos unavailable");
+      setPhotos(data.photos);
+    } catch {
+      setLoadError(true);
+    }
   }, []);
 
   useRunAfterMount(load);
@@ -94,7 +101,11 @@ export default function GalleryPage() {
           </Link>
         </div>
 
-        {photos === null ? (
+        {loadError ? (
+          <div role="alert"><p>تصاویر بارگذاری نشدند.</p>
+            <button type="button" className="btn ghost touch" onClick={() => void load()}><Icon name="refresh" size="sm" /> تلاش دوباره</button>
+          </div>
+        ) : photos === null ? (
           <>
             <SkeletonThumbs count={9} className="sm:grid-cols-4" />
             <SkeletonLabel>در حال بارگذاری تصاویر…</SkeletonLabel>
@@ -129,6 +140,7 @@ export default function GalleryPage() {
                 </div>
                 <div className="p-2">
                   <div className="truncate text-[length:var(--text-sm)] text-text">{p.label}</div>
+                  {p.caption && <div className="break-words text-sm text-text-muted">{p.caption}</div>}
                   <div dir="ltr" className="mt-0.5 inline-block font-mono text-[length:var(--text-xs)] text-text-faint">
                     {faJalaliDate(p.taken_at)}
                   </div>

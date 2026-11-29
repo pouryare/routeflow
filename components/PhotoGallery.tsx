@@ -43,6 +43,7 @@ export default function PhotoGallery({
   const [photos, setPhotos] = useState<PhotoItem[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [caption, setCaption] = useState("");
   const [origin, setOrigin] = useState<PhotoOrigin>(null);
   const [lightbox, setLightbox] = useState<PhotoItem | null>(null);
   // The viewer's code loads with the first photo opened and then stays, so it can animate out.
@@ -93,11 +94,13 @@ export default function PhotoGallery({
     fd.append("file", file);
     fd.append("entity_type", entityType);
     fd.append("entity_id", String(entityId));
+    if (caption.trim()) fd.append("caption", caption.trim());
     const res = await postWithProgress("/api/photos", fd, (percent) => setSending((s) => s && { ...s, percent }));
     setUploading(false);
     if (inputRef.current) inputRef.current.value = "";
     if (res.status >= 200 && res.status < 300) {
       setSending((s) => s && { ...s, percent: 100, state: "done" });
+      setCaption("");
       toast("عکس اضافه شد.", "success");
       await load();
       window.setTimeout(() => {
@@ -141,6 +144,14 @@ export default function PhotoGallery({
         </h3>
         {editable && <PhotoUploadInput inputRef={inputRef} uploading={uploading} choose={choose} />}
       </div>
+
+      {editable && (
+        <label className="mb-3 grid gap-1 text-sm">
+          توضیح عکس بعدی (اختیاری)
+          <input className="field touch w-full" value={caption} maxLength={500} disabled={uploading}
+            onChange={(event) => setCaption(event.target.value)} />
+        </label>
+      )}
 
       {sending ? (
         <div className="mb-2">

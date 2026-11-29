@@ -33,7 +33,11 @@ export async function POST(req: NextRequest) {
     const file = formData?.get("file");
     const entityType = formData?.get("entity_type") as EntityType | null;
     const entityId = Number(formData?.get("entity_id"));
-    const caption = (formData?.get("caption") as string | null) ?? null;
+    const captionInput = formData?.get("caption");
+    if (captionInput != null && (typeof captionInput !== "string" || captionInput.length > 500)) {
+      return NextResponse.json({ ok: false, error: "توضیح عکس نامعتبر است" }, { status: 400 });
+    }
+    const caption = typeof captionInput === "string" ? captionInput.trim() || null : null;
 
     if (!file || !(file instanceof File)) {
       return NextResponse.json({ ok: false, error: "فایلی انتخاب نشده است" }, { status: 400 });

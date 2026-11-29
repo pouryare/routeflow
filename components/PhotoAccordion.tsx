@@ -67,6 +67,7 @@ export default function PhotoThumbs({
         >
           <Image fill unoptimized src={`/api/photos/${p.id}/file?size=thumb`} alt={p.caption ?? ""} loading="lazy" decoding="async" className="h-full w-full object-cover" />
         </button>
+        {grid && p.caption && <p className="m-0 break-words px-1 pt-1 text-sm">{p.caption}</p>}
         {grid && p.taken_at && <time className="block px-1 py-1 text-xs text-text-muted" dateTime={p.taken_at}>{faJalaliDate(p.taken_at)}</time>}
         {onRemove && !picked && <button type="button" className="btn ghost touch" aria-label={`حذف ${p.caption || `عکس ${i + 1}`}`}
           onClick={() => onRemove(p.id)}><Icon name="trash" size="sm" /> حذف عکس</button>}
