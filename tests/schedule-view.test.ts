@@ -35,6 +35,17 @@ beforeAll(async () => {
 });
 
 describe("planViewData", () => {
+  it("keeps overlapping visits and adjacent-month days in the requested range", async () => {
+    const db = getDb();
+    const insert = db.prepare("INSERT INTO visit_plans (entity_type, entity_id, planned_date, status, sort_order, created_at) VALUES ('customer', ?, ?, 'planned', 0, '2026-01-01')");
+    const ids = [
+      Number((await insert.run(a.customerId, "2025-12-31")).lastInsertRowid),
+      Number((await insert.run(a.customerId, "2026-01-02")).lastInsertRowid),
+      Number((await insert.run(a.customerId, "2026-01-02")).lastInsertRowid),
+    ];
+    const visits = (await planViewData(owner(a.ownerId, a.orgId), "2025-12-31", "2026-01-03")).visits;
+    expect(visits.map((visit) => visit.id).sort((x, y) => x - y)).toEqual(ids.sort((x, y) => x - y));
+  });
   it("lists only the caller's company's visits", async () => {
     const seenByA = (await planViewData(owner(a.ownerId, a.orgId), "2026-01-01", "2026-01-31")).visits;
     expect(seenByA).toHaveLength(1);
