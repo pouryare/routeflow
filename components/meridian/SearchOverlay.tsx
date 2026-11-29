@@ -314,7 +314,7 @@ function Panel({ onClose, storageKey, tabs, canSearchRecords }: {
             aria-expanded={!asking && flat.length > 0}
             aria-controls={asking ? undefined : "sov-list"}
             aria-activedescendant={!asking && active >= 0 ? optionId(active) : undefined}
-            placeholder="جستجوی صفحه، مشتری یا سفارش…" aria-label="جستجوی صفحه، مشتری یا سفارش"
+            placeholder="جستجوی صفحه، مشتری، سفارش یا تصویر…" aria-label="جستجوی صفحه، مشتری، سفارش یا تصویر"
             maxLength={MAX_SEARCH_QUERY}
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -389,7 +389,7 @@ function Panel({ onClose, storageKey, tabs, canSearchRecords }: {
         )}
         {!loading && !failed && flat.length === 0 && (
           <div className="sov__feedback">
-            <p role="status">{q.trim() ? "چیزی پیدا نشد" : "نام صفحه، مشتری یا شمارهٔ سفارش را بنویسید"}</p>
+            <p role="status">{q.trim() ? "چیزی پیدا نشد" : "نام صفحه، مشتری، شمارهٔ سفارش یا توضیح تصویر را بنویسید"}</p>
             {(q || topic !== "all") && (
               <button type="button" className="btn ghost touch" onClick={() => { setQ(""); setTopic("all"); input.current?.focus(); }}>
                 <Icon name="x" size="sm" /> پاک کردن جستجو
