@@ -164,7 +164,7 @@ export default function ScheduleBoard({
               <ul className="m-0 mt-2 grid list-none gap-2 p-0">
                 {dayVisits.map((visit) => (
                   <li key={`visit-${visit.id}`}>
-                    <button type="button" className="touch w-full rounded-md bg-surface-secondary p-2 text-start"
+                    <button type="button" className="touch w-full rounded-md bg-surface-raised p-2 text-start"
                       onClick={() => showDay(date)}>
                       <strong className="block">{visit.who}</strong>
                       <span>{tripPurpose(visit.purpose)?.label ?? "بازدید"}</span>
@@ -173,7 +173,7 @@ export default function ScheduleBoard({
                 ))}
                 {dayRuns.map((run) => (
                   <li key={`run-${run.id}`}>
-                    <button type="button" className="touch w-full rounded-md bg-surface-secondary p-2 text-start"
+                    <button type="button" className="touch w-full rounded-md bg-surface-raised p-2 text-start"
                       onClick={() => showDay(date)}>
                       <strong className="block">مسیر {run.driver}</strong>
                       <span>{faNum(run.stops)} توقف</span>
