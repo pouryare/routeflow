@@ -35,7 +35,7 @@ Additional adaptations:
 | [Milestone Timeline with Images](https://preline.co/blocks/data-display/timelines/#milestone-timeline-with-images) | `PhotoGallery`, `ActivityTimeline` | Customer images in chronological order; the model does not associate images with individual visits |
 | [Week Calendar View with Event Columns](https://preline.co/blocks/productivity/calendar-views/#week-calendar-view-with-event-columns) | `ScheduleBoard` | Seven Jalali day columns show visits and delivery runs, including adjacent months |
 | [Payment Timeline with Detail Panel](https://preline.co/blocks/data-display/timelines/#payment-timeline-with-detail-panel) and [Receipt Breakdown Timeline](https://preline.co/blocks/data-display/timelines/#receipt-breakdown-timeline) | `PaymentDetails` | Persisted receipt and allocation events |
-| [Expense Breakdown Card with Pie Chart and Category List](https://preline.co/blocks/data-display/pie-radial-charts/#expense-breakdown-card-with-pie-chart-and-category-list) | `ExpensesComposition` | Actual expense categories with accessible table equivalent |
+| [Expense Breakdown Card with Pie Chart and Category List](https://preline.co/blocks/data-display/pie-radial-charts/#expense-breakdown-card-with-pie-chart-and-category-list) | Accounting Expenses, `DonutChart` | Actual expense categories with accessible table equivalent |
 
 ## Palette and CSS
 
