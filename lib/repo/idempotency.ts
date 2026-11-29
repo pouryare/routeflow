@@ -65,24 +65,24 @@ export async function onceAtomic(req: NextRequest, run: () => Promise<NextRespon
   const db = getDb();
   try {
     return await db.tx(async () => {
-    const claimed = await db.prepare(
-      `INSERT INTO idempotency_keys (organization_id, key, user_id, path, created_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (organization_id, key) DO NOTHING`,
-    ).run(session.organizationId, key, session.user.id, req.nextUrl.pathname, new Date().toISOString());
-    if (!claimed.changes) {
-      const prior = await db.prepare(
-        "SELECT status, response_json FROM idempotency_keys WHERE organization_id = ? AND key = ?",
-      ).get(session.organizationId, key) as { status: number | null; response_json: string | null } | undefined;
-      if (prior?.status != null && prior.response_json != null) {
-        return new NextResponse(prior.response_json, { status: prior.status, headers: { "Content-Type": "application/json", "Idempotent-Replay": "1" } });
+      const claimed = await db.prepare(
+        `INSERT INTO idempotency_keys (organization_id, key, user_id, path, created_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (organization_id, key) DO NOTHING`,
+      ).run(session.organizationId, key, session.user.id, req.nextUrl.pathname, new Date().toISOString());
+      if (!claimed.changes) {
+        const prior = await db.prepare(
+          "SELECT status, response_json FROM idempotency_keys WHERE organization_id = ? AND key = ?",
+        ).get(session.organizationId, key) as { status: number | null; response_json: string | null } | undefined;
+        if (prior?.status != null && prior.response_json != null) {
+          return new NextResponse(prior.response_json, { status: prior.status, headers: { "Content-Type": "application/json", "Idempotent-Replay": "1" } });
+        }
+        return NextResponse.json({ ok: false, error: "ثبت قبلی هنوز در حال انجام است؛ چند لحظه صبر کنید" }, { status: 409 });
       }
-      return NextResponse.json({ ok: false, error: "ثبت قبلی هنوز در حال انجام است؛ چند لحظه صبر کنید" }, { status: 409 });
-    }
-    const response = await run();
-    if (response.status >= 400) throw new AtomicRefusal(response);
-    await db.prepare("UPDATE idempotency_keys SET status = ?, response_json = ? WHERE organization_id = ? AND key = ?")
-      .run(response.status, await response.clone().text(), session.organizationId, key);
-    return response;
+      const response = await run();
+      if (response.status >= 400) throw new AtomicRefusal(response);
+      await db.prepare("UPDATE idempotency_keys SET status = ?, response_json = ? WHERE organization_id = ? AND key = ?")
+        .run(response.status, await response.clone().text(), session.organizationId, key);
+      return response;
     });
   } catch (error) {
     if (error instanceof AtomicRefusal) return error.response;
