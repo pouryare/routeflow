@@ -60,12 +60,13 @@ export default async function SearchPage({ searchParams }: {
   let recordSearchFailed = false;
   if (canSearchRecords && show("records") && normalisePersian(q).length >= MIN_REMOTE_QUERY) {
     try {
-      const { districts, customers, orders, notes } = await searchRecordsIn(session, q, LIMIT);
+      const { districts, customers, orders, notes, files } = await searchRecordsIn(session, q, LIMIT);
       sections.push(
         { id: "districts", category: "records", label: "مناطق", icon: "map-pin", items: districts },
         { id: "customers", category: "records", label: "مشتریان", icon: "building", items: customers },
         { id: "orders", category: "records", label: "سفارش‌ها", icon: "receipt", items: orders },
         { id: "notes", category: "records", label: "یادداشت‌ها", icon: "clipboard", items: notes },
+        { id: "files", category: "records", label: "تصاویر", icon: "image", items: files },
       );
     } catch {
       recordSearchFailed = true;

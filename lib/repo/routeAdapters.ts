@@ -22,7 +22,10 @@ import { readImpersonatable, readImpersonationTarget } from "@/lib/repo/imperson
 import { deliveredOrdersForCustomer } from "@/lib/repo/payments";
 import { searchCustomers, searchDistricts, searchNotes, searchOrders, searchUsers } from "@/lib/repo/search";
 import { logPlatformAccess } from "@/lib/platformAccess";
-import type { Session } from "@/lib/session";
+import { canReachEntity, entityGroupFilter, type Session } from "@/lib/session";
+import { listPhotos } from "@/lib/repo/photosAdmin";
+import { matchesQuery, normalisePersian } from "@/lib/persian";
+import { MIN_REMOTE_QUERY, type SearchHit } from "@/lib/searchModel";
 import type { Db } from "@/lib/database/client";
 import { orgOfUser } from "@/lib/repo/userOrg";
 import { postCommissionPayment, syncCommissionAccrual, syncOnePerson, type CommissionKind } from "@/lib/repo/ledgerCommission";
@@ -95,23 +98,43 @@ export const logAccess = async (session: Session, path: string, organizationId: 
 
 export const openOrdersOf = async (organizationId: number, customerId: number) => await deliveredOrdersForCustomer(getDb(), organizationId, customerId);
 
+async function searchFiles(session: Session, q: string, limit: number): Promise<SearchHit[]> {
+  if (normalisePersian(q.trim()).length < MIN_REMOTE_QUERY) return [];
+  const photos = await listPhotos(await entityGroupFilter(session, "p"), null, null);
+  const matches = photos.filter((photo) => matchesQuery(`${photo.label} ${photo.caption ?? ""}`, q));
+  const access = new Map<string, boolean>();
+  const allowed = [];
+  for (const photo of matches) {
+    const key = `${photo.entity_type}:${photo.entity_id}`;
+    if (!access.has(key)) access.set(key, await canReachEntity(session, photo.entity_type, photo.entity_id));
+    if (access.get(key)) allowed.push(photo);
+    if (allowed.length === limit) break;
+  }
+  return allowed.map((photo) => ({
+    kind: "file", id: `file:${photo.id}`, label: photo.caption || photo.label,
+    sub: photo.caption ? photo.label : undefined, href: `/crm/gallery?p=${photo.id}`,
+  }));
+}
+
 export const searchIn = async (session: Session, q: string) => ({
   districts: await searchDistricts(getDb(), session, q),
   customers: await searchCustomers(getDb(), session, q),
   orders: await searchOrders(getDb(), session, q),
   users: await searchUsers(getDb(), session, q),
   notes: await searchNotes(getDb(), session, q),
+  files: await searchFiles(session, q, 6),
 });
 
 export async function searchRecordsIn(session: Session, q: string, limit: number) {
   const db = getDb();
-  const [districts, customers, orders, notes] = await Promise.all([
+  const [districts, customers, orders, notes, files] = await Promise.all([
     searchDistricts(db, session, q, limit),
     searchCustomers(db, session, q, limit),
     searchOrders(db, session, q, limit),
     searchNotes(db, session, q, limit),
+    searchFiles(session, q, limit),
   ]);
-  return { districts, customers, orders, notes };
+  return { districts, customers, orders, notes, files };
 }
 
 export const shareholdersOf = async (organizationId: number) => await listShareholders(getDb(), organizationId);

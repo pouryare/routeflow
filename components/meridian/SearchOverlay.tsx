@@ -22,9 +22,9 @@ import {
   type SearchHit, type SearchKind,
 } from "@/lib/searchModel";
 
-const KIND_ICON: Record<SearchKind, IconName> = { page: "link", customer: "building", order: "receipt", user: "user", district: "map-pin", note: "clipboard", tutorial: "sparkle", action: "plus" };
+const KIND_ICON: Record<SearchKind, IconName> = { page: "link", customer: "building", order: "receipt", user: "user", district: "map-pin", note: "clipboard", file: "image", tutorial: "sparkle", action: "plus" };
 const SECTION: Record<SearchKind | "recent", string> = {
-  recent: "اخیر", page: "صفحه‌ها", district: "مناطق", customer: "مشتریان", order: "سفارش‌ها", user: "ورود به‌جای کاربر", note: "یادداشت‌ها", tutorial: "آموزش", action: "کارها",
+  recent: "اخیر", page: "صفحه‌ها", district: "مناطق", customer: "مشتریان", order: "سفارش‌ها", user: "ورود به‌جای کاربر", note: "یادداشت‌ها", file: "تصاویر", tutorial: "آموزش", action: "کارها",
 };
 
 type Section = { key: SearchKind | "recent"; hits: SearchHit[] };
@@ -36,9 +36,9 @@ const TOPICS: { value: Topic; label: string }[] = [
   { value: "tutorial", label: "آموزش‌ها" },
   { value: "records", label: "رکوردها" },
 ];
-const RECORD_KINDS = new Set<SearchKind>(["district", "customer", "order", "user", "note"]);
-type Remote = { customers: SearchHit[]; orders: SearchHit[]; users: SearchHit[]; districts: SearchHit[]; notes: SearchHit[] };
-const NO_REMOTE: Remote = { customers: [], orders: [], users: [], districts: [], notes: [] };
+const RECORD_KINDS = new Set<SearchKind>(["district", "customer", "order", "user", "note", "file"]);
+type Remote = { customers: SearchHit[]; orders: SearchHit[]; users: SearchHit[]; districts: SearchHit[]; notes: SearchHit[]; files: SearchHit[] };
+const NO_REMOTE: Remote = { customers: [], orders: [], users: [], districts: [], notes: [], files: [] };
 
 /** One search for the whole app (spec D4): pages, customers and orders, full-screen.
  *
@@ -135,7 +135,7 @@ function Panel({ onClose, storageKey, tabs, canSearchRecords }: {
         })
         .then((j) => {
           if (!ctl.signal.aborted) {
-            setRemote({ customers: j.customers ?? [], orders: j.orders ?? [], users: j.users ?? [], districts: j.districts ?? [], notes: j.notes ?? [], for: q, attempt, failed: false });
+            setRemote({ customers: j.customers ?? [], orders: j.orders ?? [], users: j.users ?? [], districts: j.districts ?? [], notes: j.notes ?? [], files: j.files ?? [], for: q, attempt, failed: false });
           }
         })
         .catch(() => {
@@ -198,6 +198,7 @@ function Panel({ onClose, storageKey, tabs, canSearchRecords }: {
       { key: "user", hits: fresh ? remote.users : [] },
       // F98: call and visit notes last, after the records themselves.
       { key: "note", hits: fresh ? remote.notes : [] },
+      { key: "file", hits: fresh ? remote.files : [] },
     ] as Section[]).filter((s) => s.hits.length > 0 && (
       topic === "all" || s.key === topic || (topic === "records" && s.key !== "recent" && RECORD_KINDS.has(s.key))
     ));

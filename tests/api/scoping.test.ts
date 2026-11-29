@@ -137,6 +137,7 @@ const { PATCH: patchFacility } = await import("@/app/api/facilities/[id]/route")
 const { GET: getReminders, POST: postReminder } = await import("@/app/api/reminders/route");
 const { PATCH: patchReminder, DELETE: deleteReminder } = await import("@/app/api/reminders/[id]/route");
 const { GET: getPhotos } = await import("@/app/api/photos/route");
+const { GET: search } = await import("@/app/api/search/route");
 const { DELETE: deletePhoto } = await import("@/app/api/photos/[id]/route");
 const { GET: getPhotoFile } = await import("@/app/api/photos/[id]/file/route");
 const { GET: getPlans, POST: postPlan } = await import("@/app/api/visit-plans/route");
@@ -366,6 +367,19 @@ describe("GET /api/photos", () => {
   it("refuses the raw image bytes of another group's photo", async () => {
     const req = as(eastMgrId, "group_manager", east, `http://localhost/api/photos/${westPhotoId}/file`);
     expect((await getPhotoFile(req, idCtx(westPhotoId))).status).toBe(404);
+  });
+});
+
+describe("image search visibility", () => {
+  it("only returns images the group manager can open", async () => {
+    const response = await search(as(eastMgrId, "group_manager", east, "http://localhost/api/search?q=%D8%B9%DA%A9%D8%B3"));
+    const { files } = await response.json();
+    expect(files.map((item: { label: string }) => item.label)).toEqual(["عکس شرق"]);
+    expect(files[0].href).toMatch(/^\/crm\/gallery\?p=\d+$/);
+  });
+  it("refuses a driver", async () => {
+    const response = await search(as(driverId, "delivery_driver", east, "http://localhost/api/search?q=photo"));
+    expect(response.status).toBe(403);
   });
 });
 
