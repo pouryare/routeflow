@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterAll } from "vitest";
+import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -15,6 +15,10 @@ const { getDb } = await import("@/lib/db");
 const { once, onceAtomic } = await import("@/lib/repo/idempotency");
 const { recordTransfer } = await import("@/lib/repo/ledgerPostings");
 
+beforeAll(async () => {
+  userId = Number((await getDb().prepare("INSERT INTO users (username,password_hash,display_name,role,active,created_at,organization_id) VALUES ('idem','x','i','owner',1,'2026-01-01T00:00:00.000Z',1)").run()).lastInsertRowid);
+});
+
 afterAll(() => {
   for (const s of ["", "-wal", "-shm"]) fs.rmSync(`${testDbPath}${s}`, { force: true });
 });
@@ -24,9 +28,6 @@ const req = (key?: string) =>
 
 describe("Z2 one-time key", () => {
   it("runs once for a repeated key and gives the first answer back", async () => {
-    userId = Number(
-      (await getDb().prepare("INSERT INTO users (username,password_hash,display_name,role,active,created_at,organization_id) VALUES ('idem','x','i','owner',1,'2026-01-01T00:00:00.000Z',1)").run()).lastInsertRowid
-    );
     let runs = 0;
     const run = async () => NextResponse.json({ ok: true, id: ++runs });
     const a = await once(req("key-aaaaaaaa"), run);
