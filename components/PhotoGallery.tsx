@@ -178,8 +178,8 @@ export default function PhotoGallery({
       ) : (
         <>
           {grid && <div role="group" aria-label="نمای تصاویر" className="mb-3 flex flex-wrap gap-2">
-            <button type="button" className="btn ghost touch" aria-pressed={view === "grid"} onClick={() => setView("grid")}>شبکه تصاویر</button>
-            <button type="button" className="btn ghost touch" aria-pressed={view === "timeline"} onClick={() => setView("timeline")}>خط زمانی تصاویر</button>
+            <button type="button" className={`btn touch ${view === "grid" ? "solid" : "ghost"}`} aria-pressed={view === "grid"} onClick={() => setView("grid")}>شبکه تصاویر</button>
+            <button type="button" className={`btn touch ${view === "timeline" ? "solid" : "ghost"}`} aria-pressed={view === "timeline"} onClick={() => setView("timeline")}>خط زمانی تصاویر</button>
           </div>}
           {grid && view === "timeline" ? <ActivityTimeline label="خط زمانی تصاویر" entries={photos.map((photo) => ({
             id: photo.id, title: photo.caption || "تصویر", at: photo.taken_at, icon: "image" as const,
