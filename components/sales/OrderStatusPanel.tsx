@@ -175,7 +175,7 @@ function OrderTracker({ status }: { status: string }) {
         <ol className="order-tracker">
           {checkpoints.map((step, index) => (
             <li key={step.label} aria-current={index === current ? "step" : undefined} data-done={index < current || undefined}>
-              <Icon name={index < current ? "check" : index === current ? "flag" : "circle"} size="sm" />
+              <Icon name={index < current ? "check" : index === current ? "flag" : "dot"} size="sm" />
               <span>{step.label}</span>
               {index === current && label !== step.label && <small>{label}</small>}
             </li>

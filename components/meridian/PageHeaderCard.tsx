@@ -23,9 +23,6 @@ export default function PageHeaderCard({
   tabs?: AppTab[];
   currentHref?: string;
 }) {
-  return () => ro.disconnect();
-  }, [carve]);
-
   return (
     <div className="phcwrap">
       {tabs.length > 0 && (

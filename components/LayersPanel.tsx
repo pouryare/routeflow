@@ -171,7 +171,7 @@ export default function LayersPanel({
             value={basemap} className="coverage-basemap" onChange={(value) => { if (isBasemapId(value)) onBasemap(value); }}>
             {BASEMAPS.map((b) => (
               <Radio key={b.id} value={b.id}>
-                <Radio.Content className="coverage-basemap__option" title={b.hint}>
+                <Radio.Content className="coverage-basemap__option">
                   <Icon name={b.icon} size="sm" />
                   <span>{b.label}</span>
                   <Radio.Control><Radio.Indicator /></Radio.Control>
