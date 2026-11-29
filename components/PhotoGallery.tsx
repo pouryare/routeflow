@@ -6,6 +6,8 @@ import { useUndoableAction } from "@/components/tapflow/useUndoableAction";
 import { useRunAfterMount } from "@/lib/useRunAfterMount";
 import { friendlyError } from "@/lib/userMessage";
 import { Icon } from "@/components/meridian/Icon";
+import Image from "next/image";
+import ActivityTimeline from "@/components/ActivityTimeline";
 import { useRef, useState, useCallback } from "react";
 import { useToast } from "./ToastProvider";
 import { faNum } from "@/lib/format";
@@ -41,6 +43,7 @@ export default function PhotoGallery({
   grid?: boolean;
 }) {
   const [photos, setPhotos] = useState<PhotoItem[] | null>(null);
+  const [view, setView] = useState<"grid" | "timeline">("grid");
   const [loadError, setLoadError] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [caption, setCaption] = useState("");
@@ -172,10 +175,22 @@ export default function PhotoGallery({
       ) : photos.length === 0 ? (
         <EmptyState icon="image" title="هنوز عکسی ثبت نشده" className="py-4" />
       ) : (
-        <PhotoBrowser photos={photos} grid={grid} onRemove={grid && editable ? remove : undefined} onView={(id, event) => {
-          setOrigin(photoOrigin(event));
-          setLightbox(photos.find((p) => p.id === id) ?? null);
-        }} />
+        <>
+          {grid && <div role="group" aria-label="نمای تصاویر" className="mb-3 flex flex-wrap gap-2">
+            <button type="button" className="btn ghost touch" aria-pressed={view === "grid"} onClick={() => setView("grid")}>شبکه تصاویر</button>
+            <button type="button" className="btn ghost touch" aria-pressed={view === "timeline"} onClick={() => setView("timeline")}>خط زمانی تصاویر</button>
+          </div>}
+          {grid && view === "timeline" ? <ActivityTimeline label="خط زمانی تصاویر" entries={photos.map((photo) => ({
+            id: photo.id, title: photo.caption || "تصویر", at: photo.taken_at, icon: "image" as const,
+            attachment: <button type="button" className="touch overflow-hidden rounded-lg border border-border" aria-label={`دیدن ${photo.caption || "تصویر"}`}
+              onClick={(event) => { setOrigin(photoOrigin(event)); setLightbox(photo); }}>
+              <Image unoptimized width={160} height={120} src={`/api/photos/${photo.id}/file?size=thumb`} alt="" className="h-24 w-32 object-cover" />
+            </button>,
+          }))} /> : <PhotoBrowser photos={photos} grid={grid} onRemove={grid && editable ? remove : undefined} onView={(id, event) => {
+            setOrigin(photoOrigin(event));
+            setLightbox(photos.find((p) => p.id === id) ?? null);
+          }} />}
+        </>
       )}
 
       <PhotoCropSheet file={framing} onCancel={() => setFraming(null)} onDone={(f) => { setFraming(null); void handleFile(f); }} />
