@@ -12,7 +12,7 @@ let userId = 0;
 vi.mock("@/lib/session", () => ({ getSession: async () => ({ organizationId: 1, user: { id: userId } }) }));
 
 const { getDb } = await import("@/lib/db");
-const { once } = await import("@/lib/repo/idempotency");
+const { once, onceAtomic } = await import("@/lib/repo/idempotency");
 
 afterAll(() => {
   for (const s of ["", "-wal", "-shm"]) fs.rmSync(`${testDbPath}${s}`, { force: true });
@@ -57,5 +57,25 @@ describe("Z2 one-time key", () => {
     expect(second.status).toBe(409);
     release();
     expect((await first).status).toBe(200);
+  });
+});
+
+
+describe("atomic idempotency", () => {
+  it("rolls back the operation and claim together on an exception", async () => {
+    const db = getDb();
+    const operation = async () => {
+      await db.prepare("INSERT INTO groups (name, slug, active, created_at, organization_id) VALUES (?, ?, 1, ?, 1)")
+        .run("atomic", "atomic-idem-test", "2026-01-01");
+      throw new Error("interrupted");
+    };
+    await expect(onceAtomic(req("key-atomic-rollback"), operation)).rejects.toThrow("interrupted");
+    expect(await db.prepare("SELECT id FROM groups WHERE slug = ?").get("atomic-idem-test")).toBeUndefined();
+    let calls = 0;
+    const success = async () => NextResponse.json({ ok: true, id: ++calls });
+    await onceAtomic(req("key-atomic-rollback"), success);
+    const replay = await onceAtomic(req("key-atomic-rollback"), success);
+    expect(calls).toBe(1);
+    expect(await replay.json()).toEqual({ ok: true, id: 1 });
   });
 });

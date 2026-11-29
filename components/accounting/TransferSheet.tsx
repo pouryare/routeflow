@@ -29,6 +29,7 @@ export default function TransferSheet() {
   const [date, setDate] = useState(tehranTodayIso);
   const [tracking, setTracking] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
   const inFlight = useRef(false);
   const [step, setStep] = useState<"edit" | "review" | "done">("edit");
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +42,7 @@ export default function TransferSheet() {
   const toLabel = opts.find(({ id }) => id === to)?.label ?? to;
   function close() {
     if (inFlight.current) return;
+    if (uncertain) { setOpen(false); return; }
     if (step === "done") {
       setAmount("");
       setFee("");
@@ -61,10 +63,17 @@ export default function TransferSheet() {
     inFlight.current = false;
     setBusy(false);
     if (res?.ok) {
+      setUncertain(false);
       idem.renew();
       setStep("done");
       router.refresh();
-    } else setError(friendlyError(j?.error, "انتقال ثبت نشد؛ دوباره تلاش کنید"));
+    } else if (!res || res.status === 409 || res.status >= 500) {
+      setUncertain(true);
+      setError("نتیجهٔ انتقال هنوز مشخص نیست. همین درخواست را دوباره بررسی کنید تا از ثبت تکراری جلوگیری شود.");
+    } else {
+      setUncertain(false);
+      setError(friendlyError(j?.error, "انتقال ثبت نشد؛ دوباره تلاش کنید"));
+    }
   }
 
   return (
@@ -113,9 +122,9 @@ export default function TransferSheet() {
               ) : (
                 <>
                   <GoButton icon="repeat" isDisabled={busy} onPress={() => void save()}>
-                    {busy ? "در حال ثبت انتقال…" : "ثبت انتقال"}
+                    {busy ? "در حال ثبت انتقال…" : uncertain ? "بررسی دوبارهٔ انتقال" : "ثبت انتقال"}
                   </GoButton>
-                  <Button variant="secondary" className="touch" isDisabled={busy} onPress={() => { setError(null); setStep("edit"); }}>
+                  <Button variant="secondary" className="touch" isDisabled={busy || uncertain} onPress={() => { setError(null); setStep("edit"); }}>
                     <Icon name="edit" size="sm" /> ویرایش انتقال
                   </Button>
                 </>
