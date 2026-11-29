@@ -62,6 +62,16 @@ describe("Z2 one-time key", () => {
 
 
 describe("atomic idempotency", () => {
+  it("rolls back writes when the operation refuses the request", async () => {
+    const db = getDb();
+    const response = await onceAtomic(req("key-atomic-refused"), async () => {
+      await db.prepare("INSERT INTO groups (name, slug, active, created_at, organization_id) VALUES (?, ?, 1, ?, 1)")
+        .run("refused", "atomic-refused-test", "2026-01-01");
+      return NextResponse.json({ ok: false }, { status: 400 });
+    });
+    expect(response.status).toBe(400);
+    expect(await db.prepare("SELECT id FROM groups WHERE slug = ?").get("atomic-refused-test")).toBeUndefined();
+  });
   it("rolls back the operation and claim together on an exception", async () => {
     const db = getDb();
     const operation = async () => {

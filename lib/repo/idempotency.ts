@@ -53,13 +53,18 @@ export async function once(req: NextRequest, run: () => Promise<NextResponse>): 
 /** Keep the operation and its replay record in one database transaction. This is used for
  * transfers: a lost response or a server restart must not leave a committed journal without
  * the key that makes a retry return that journal. Concurrent claims wait for the first commit. */
+class AtomicRefusal {
+  constructor(readonly response: NextResponse) {}
+}
+
 export async function onceAtomic(req: NextRequest, run: () => Promise<NextResponse>): Promise<NextResponse> {
   const key = req.headers.get("idempotency-key");
   if (!key || !KEY.test(key)) return await run();
   const session = await getSession(req);
   if (!session) return await run();
   const db = getDb();
-  return await db.tx(async () => {
+  try {
+    return await db.tx(async () => {
     const claimed = await db.prepare(
       `INSERT INTO idempotency_keys (organization_id, key, user_id, path, created_at) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT (organization_id, key) DO NOTHING`,
@@ -74,12 +79,13 @@ export async function onceAtomic(req: NextRequest, run: () => Promise<NextRespon
       return NextResponse.json({ ok: false, error: "ثبت قبلی هنوز در حال انجام است؛ چند لحظه صبر کنید" }, { status: 409 });
     }
     const response = await run();
-    if (response.status >= 400) {
-      await db.prepare("DELETE FROM idempotency_keys WHERE organization_id = ? AND key = ?").run(session.organizationId, key);
-    } else {
-      await db.prepare("UPDATE idempotency_keys SET status = ?, response_json = ? WHERE organization_id = ? AND key = ?")
-        .run(response.status, await response.clone().text(), session.organizationId, key);
-    }
+    if (response.status >= 400) throw new AtomicRefusal(response);
+    await db.prepare("UPDATE idempotency_keys SET status = ?, response_json = ? WHERE organization_id = ? AND key = ?")
+      .run(response.status, await response.clone().text(), session.organizationId, key);
     return response;
-  });
+    });
+  } catch (error) {
+    if (error instanceof AtomicRefusal) return error.response;
+    throw error;
+  }
 }
