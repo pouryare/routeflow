@@ -11,10 +11,10 @@ export async function listPhotos(filter: Filter, entityType: string | null, enti
   const rows = (
     entityType && entityId
       ? await db
-          .prepare(`SELECT p.* FROM photos p${filter.joins} WHERE p.entity_type = ? AND p.entity_id = ?${filter.sql} ORDER BY p.taken_at DESC`)
+          .prepare(`SELECT p.* FROM photos p${filter.joins} WHERE p.entity_type = ? AND p.entity_id = ?${filter.sql} ORDER BY p.taken_at DESC, p.id DESC`)
           .all(entityType, Number(entityId), ...filter.params)
       : await db
-          .prepare(`SELECT p.* FROM photos p${filter.joins} WHERE 1 = 1${filter.sql} ORDER BY p.taken_at DESC LIMIT 500`)
+          .prepare(`SELECT p.* FROM photos p${filter.joins} WHERE 1 = 1${filter.sql} ORDER BY p.taken_at DESC, p.id DESC LIMIT 500`)
           .all(...filter.params)
   ) as unknown as Photo[];
   // A display label for the standalone gallery view.
