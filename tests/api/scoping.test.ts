@@ -136,7 +136,7 @@ const { GET: getFacilities } = await import("@/app/api/facilities/route");
 const { PATCH: patchFacility } = await import("@/app/api/facilities/[id]/route");
 const { GET: getReminders, POST: postReminder } = await import("@/app/api/reminders/route");
 const { PATCH: patchReminder, DELETE: deleteReminder } = await import("@/app/api/reminders/[id]/route");
-const { GET: getPhotos } = await import("@/app/api/photos/route");
+const { GET: getPhotos, POST: postPhoto } = await import("@/app/api/photos/route");
 const { GET: search } = await import("@/app/api/search/route");
 const { DELETE: deletePhoto } = await import("@/app/api/photos/[id]/route");
 const { GET: getPhotoFile } = await import("@/app/api/photos/[id]/file/route");
@@ -363,6 +363,18 @@ describe("GET /api/photos", () => {
   it("hides another group's photo behind a 404 on DELETE", async () => {
     const req = as(eastMgrId, "group_manager", east, `http://localhost/api/photos/${westPhotoId}`, { method: "DELETE" });
     expect((await deletePhoto(req, idCtx(westPhotoId))).status).toBe(404);
+  });
+  it("rejects linking a customer photo to another customer's visit", async () => {
+    const now = new Date().toISOString();
+    const result = await getDb().prepare("INSERT INTO activities (organization_id,customer_id,user_id,type,occurred_at,created_at) VALUES (1,?,?,'visit',?,?)")
+      .run(westCustomerId, ownerId, now, now);
+    const body = new FormData();
+    body.set("file", new File(["placeholder"], "photo.webp", { type: "image/webp" }));
+    body.set("entity_type", "customer");
+    body.set("entity_id", String(eastCustomerId));
+    body.set("activity_id", String(result.lastInsertRowid));
+    const response = await postPhoto(as(ownerId, "owner", null, "http://localhost/api/photos", { method: "POST", body }));
+    expect(response.status).toBe(404);
   });
   it("refuses the raw image bytes of another group's photo", async () => {
     const req = as(eastMgrId, "group_manager", east, `http://localhost/api/photos/${westPhotoId}/file`);
