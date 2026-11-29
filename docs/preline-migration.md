@@ -23,6 +23,20 @@ Routeflow uses original React markup and existing HeroUI, React Aria and MapLibr
 | [Compact Invoice Page with Detail Grid and Totals](https://preline.co/blocks/billing-and-payments/invoice-layouts/#compact-invoice-page-with-detail-grid-and-totals) | `/sales/orders/[id]/invoice` | Authorized invoice content, A4 export and embedded OFL Vazirmatn |
 | [Account Shortcut Grid with Icons and Descriptions](https://preline.co/blocks/feedback-states/action-cards-and-shortcut-links/#account-shortcut-grid-with-icons-and-descriptions) and [Selected Contacts Action Bar with Dark Background](https://preline.co/blocks/feedback-states/action-cards-and-shortcut-links/#selected-contacts-action-bar-with-dark-background) | Today and `CrmBoard` | Role-gated shortcuts and a counted mobile selection bar |
 
+
+Additional adaptations:
+
+| Preline demo | Routeflow surface | Adaptation |
+| --- | --- | --- |
+| [Search Results Panel with App Shortcuts User Rows and Files](https://preline.co/blocks/command-palettes/search/#search-results-panel-with-app-shortcuts-user-rows-and-files) | `SearchOverlay`, `/settings/search` | Scoped customer and district images open the gallery; results cover its latest 500 images |
+| [Event Result List with Time Slots and Attendees](https://preline.co/blocks/command-palettes/search/#event-result-list-with-time-slots-and-attendees) | `ScheduleEventSearch` | Scoped visits and runs open their selected day; no times are invented |
+| [Removable Input Row List](https://preline.co/blocks/forms/advanced/#removable-input-row-list) | `DiscountSection` | Commission split rows use stable payer identities and a focus destination after removal |
+| [Image Upload Card with Removable Media Grid](https://preline.co/blocks/forms/image-upload-forms/#image-upload-card-with-removable-media-grid) | `PhotoGallery` | Captioned customer media, progress, retry and scoped removal |
+| [Milestone Timeline with Images](https://preline.co/blocks/data-display/timelines/#milestone-timeline-with-images) | `PhotoGallery`, `ActivityTimeline` | Customer images in chronological order; the model does not associate images with individual visits |
+| [Week Calendar View with Event Columns](https://preline.co/blocks/productivity/calendar-views/#week-calendar-view-with-event-columns) | `ScheduleBoard` | Seven Jalali day columns show visits and delivery runs, including adjacent months |
+| [Payment Timeline with Detail Panel](https://preline.co/blocks/data-display/timelines/#payment-timeline-with-detail-panel) and [Receipt Breakdown Timeline](https://preline.co/blocks/data-display/timelines/#receipt-breakdown-timeline) | `PaymentDetails` | Persisted receipt and allocation events |
+| [Expense Breakdown Card with Pie Chart and Category List](https://preline.co/blocks/data-display/pie-radial-charts/#expense-breakdown-card-with-pie-chart-and-category-list) | `ExpensesComposition` | Actual expense categories with accessible table equivalent |
+
 ## Palette and CSS
 
 The pilot sets the background and accent at the `.meridian` scope on pages with `data-preline-demo`. The marked pages are Users, full search, Today and Sales Summary. Light mode uses a white canvas and blue-700 accent. Dark mode uses neutral-800 and blue-500 with blue-400 accent text. The extended contrast setting uses the app's high-contrast palette. Both in-page controls and the search overlay inherit the same tokens.
