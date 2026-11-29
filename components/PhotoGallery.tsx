@@ -8,6 +8,7 @@ import { friendlyError } from "@/lib/userMessage";
 import { Icon } from "@/components/meridian/Icon";
 import Image from "next/image";
 import ActivityTimeline from "@/components/ActivityTimeline";
+import { FieldInput } from "@/components/FieldInput";
 import { useRef, useState, useCallback } from "react";
 import { useToast } from "./ToastProvider";
 import { faNum } from "@/lib/format";
@@ -151,7 +152,7 @@ export default function PhotoGallery({
       {editable && (
         <label className="mb-3 grid gap-1 text-sm">
           توضیح عکس بعدی (اختیاری)
-          <input className="field touch w-full" value={caption} maxLength={500} disabled={uploading}
+          <FieldInput className="touch w-full" value={caption} maxLength={500} disabled={uploading}
             onChange={(event) => setCaption(event.target.value)} />
         </label>
       )}
