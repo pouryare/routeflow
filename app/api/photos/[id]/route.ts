@@ -23,7 +23,7 @@ export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/photos/[i
   await deletePhoto(photoId);
   // To the 30-day trash, with what restoring needs to put the photo back (docs/storage.md, decision 12).
   await trashFile(row.file_stem, (row.entity_type as string) === "payment" ? "receipt" : "photo", guard.session.user.id, {
-    table: "photos", entity_type: row.entity_type, entity_id: row.entity_id, caption: row.caption, taken_at: row.taken_at,
+    table: "photos", entity_type: row.entity_type, entity_id: row.entity_id, caption: row.caption, taken_at: row.taken_at, activity_id: row.activity_id,
   });
   return NextResponse.json({ ok: true });
 }

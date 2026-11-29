@@ -3,6 +3,7 @@ import { isId } from "@/lib/inputChecks";
 import { canReachEntity } from "@/lib/session";
 import { storageOwner, bad } from "@/lib/storage/routeGuard";
 import { readFile } from "@/lib/storage/files";
+import { isCustomerVisit } from "@/lib/repo/photosAdmin";
 import { logStorageEvent, restorePhotoRow, trashedFile, untrash } from "@/lib/repo/storages";
 
 /** The picture of a file in the trash, so the owner can see what they would put back. */
@@ -31,7 +32,10 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/storages/tr
   const entityType = ref.entity_type as "customer" | "district";
   const entityId = Number(ref.entity_id);
   if (!await canReachEntity(g.session, entityType, entityId)) return bad("صاحب این عکس دیگر پیدا نمی‌شود", 409);
-  await restorePhotoRow(entityType, entityId, f.stem, (ref.caption as string | null) ?? null, (ref.taken_at as string) ?? new Date().toISOString());
+  const activityId = Number(ref.activity_id);
+  const linkedVisit = entityType === "customer" && Number.isSafeInteger(activityId) && activityId > 0 && await isCustomerVisit(activityId, entityId)
+    ? activityId : null;
+  await restorePhotoRow(entityType, entityId, f.stem, (ref.caption as string | null) ?? null, (ref.taken_at as string) ?? new Date().toISOString(), linkedVisit);
   await untrash(g.org, f.id);
   await logStorageEvent(g.org, f.storage_id, "restored", `${f.file_kind} ${f.stem}`, g.session.user.id);
   return NextResponse.json({ ok: true });

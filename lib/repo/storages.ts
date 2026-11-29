@@ -441,10 +441,10 @@ export async function markTrashed(id: number, userId: number | null, ref: string
 }
 
 /** Puts a trashed photo's row back as it was (the file itself never left its storage). */
-export async function restorePhotoRow(entityType: string, entityId: number, stem: string, caption: string | null, takenAt: string): Promise<void> {
+export async function restorePhotoRow(entityType: string, entityId: number, stem: string, caption: string | null, takenAt: string, activityId: number | null = null): Promise<void> {
   await db()
-    .prepare("INSERT INTO photos (entity_type, entity_id, file_stem, caption, taken_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(entityType, entityId, stem, caption, takenAt, now());
+    .prepare("INSERT INTO photos (entity_type, entity_id, file_stem, caption, taken_at, created_at, activity_id) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run(entityType, entityId, stem, caption, takenAt, now(), activityId);
 }
 
 /** Live, uploaded files on one storage (null: the dev disk), to be moved. */
