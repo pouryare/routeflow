@@ -43,8 +43,12 @@ describe("planViewData", () => {
       Number((await insert.run(a.customerId, "2026-01-02")).lastInsertRowid),
       Number((await insert.run(a.customerId, "2026-01-02")).lastInsertRowid),
     ];
-    const visits = (await planViewData(owner(a.ownerId, a.orgId), "2025-12-31", "2026-01-03")).visits;
-    expect(visits.map((visit) => visit.id).sort((x, y) => x - y)).toEqual(ids.sort((x, y) => x - y));
+    try {
+      const visits = (await planViewData(owner(a.ownerId, a.orgId), "2025-12-31", "2026-01-03")).visits;
+      expect(visits.map((visit) => visit.id).sort((x, y) => x - y)).toEqual(ids.sort((x, y) => x - y));
+    } finally {
+      for (const id of ids) await db.prepare("DELETE FROM visit_plans WHERE id = ?").run(id);
+    }
   });
   it("lists only the caller's company's visits", async () => {
     const seenByA = (await planViewData(owner(a.ownerId, a.orgId), "2026-01-01", "2026-01-31")).visits;
