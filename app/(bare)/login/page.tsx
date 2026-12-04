@@ -150,6 +150,8 @@ function LoginForm() {
         setLoading(false);
         return;
       }
+      const { invalidatePrefs } = await import("@/lib/prefsOnce");
+      invalidatePrefs();
       flash();
       router.push(nextPathRef.current || "/");
       router.refresh();

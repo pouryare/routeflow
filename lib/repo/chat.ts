@@ -1,14 +1,18 @@
 import { getDb } from "@/lib/db";
 import { publishLive } from "@/lib/repo/live";
-import { CHAT_PAGE, type ChatMessage, type ChatRecord } from "@/lib/chat";
+import { CHAT_PAGE, chatRanges, chatTextStyle, type ChatMessage, type ChatRecord, type ChatTextStyle, type ChatRange } from "@/lib/chat";
 import type { Session } from "@/lib/session";
 
-interface Row { id: number; author_id: number; author: string; body: string; created_at: string }
-const message = (r: Row): ChatMessage => ({ id: Number(r.id), authorId: Number(r.author_id), author: r.author, body: r.body, at: r.created_at });
+interface Row { id: number; author_id: number; author: string; body: string; created_at: string; text_style: string | null; format_ranges: string | null }
+const message = (r: Row): ChatMessage => {
+  let ranges: ChatRange[] = [];
+  try { ranges = chatRanges(JSON.parse(r.format_ranges ?? "[]"), r.body) ?? []; } catch { /* invalid legacy metadata is plain text */ }
+  return { id: Number(r.id), authorId: Number(r.author_id), author: r.author, body: r.body, at: r.created_at, textStyle: chatTextStyle(r.text_style), ranges };
+};
 
 /** Messages of one thread, oldest first: the latest page, or those after `afterId`. The caller has already checked the person may see the record. */
 export async function threadOf(orgId: number, type: ChatRecord, recordId: number, afterId: number | null): Promise<ChatMessage[]> {
-  const sql = `SELECT m.id, m.author_id, u.display_name AS author, m.body, m.created_at
+  const sql = `SELECT m.id, m.author_id, u.display_name AS author, m.body, m.created_at, m.text_style, m.format_ranges
       FROM chat_messages m JOIN users u ON u.id = m.author_id
      WHERE m.organization_id = ? AND m.record_type = ? AND m.record_id = ?`;
   const rows = (afterId === null
@@ -18,15 +22,15 @@ export async function threadOf(orgId: number, type: ChatRecord, recordId: number
 }
 
 /** Saves a message (a repeat of the same clientKey saves once and returns the first) and tells everyone who may see the record. */
-export async function postMessage(session: Session, type: ChatRecord, recordId: number, body: string, clientKey: string | null): Promise<number> {
+export async function postMessage(session: Session, type: ChatRecord, recordId: number, body: string, clientKey: string | null, textStyle: ChatTextStyle | null = null, ranges: ChatRange[] = []): Promise<number> {
   const db = getDb();
   const org = session.organizationId;
   const row = (await db
     .prepare(
-      `INSERT INTO chat_messages (organization_id, record_type, record_id, author_id, body, client_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO chat_messages (organization_id, record_type, record_id, author_id, body, client_key, created_at, text_style, format_ranges) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (author_id, client_key) WHERE client_key IS NOT NULL DO NOTHING RETURNING id`
     )
-    .get(org, type, recordId, session.user.id, body, clientKey, new Date().toISOString())) as { id: number } | undefined;
+    .get(org, type, recordId, session.user.id, body, clientKey, new Date().toISOString(), textStyle, ranges.length ? JSON.stringify(ranges) : null)) as { id: number } | undefined;
   if (!row) {
     const first = (await db.prepare("SELECT id FROM chat_messages WHERE author_id = ? AND client_key = ?").get(session.user.id, clientKey)) as { id: number };
     return Number(first.id);

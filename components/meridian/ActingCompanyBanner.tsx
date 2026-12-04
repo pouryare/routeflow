@@ -18,11 +18,16 @@ export default function ActingCompanyBanner({ name }: { name: string }) {
 
   async function all() {
     setBusy(true);
-    await fetch("/api/admin/acting-org", {
+    const response = await fetch("/api/admin/acting-org", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ organization_id: null }),
     }).catch(() => null);
+    if (response?.ok) {
+      delete document.documentElement.dataset.prelineColor;
+      const { invalidatePrefs } = await import("@/lib/prefsOnce");
+      invalidatePrefs();
+    }
     router.refresh();
     setBusy(false);
   }

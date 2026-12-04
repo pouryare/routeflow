@@ -64,7 +64,6 @@ export const HERO_OVERLAY_REASONS = {
   "components/meridian/TeamProfilePopover.tsx": "the profile uses a shared bottom sheet on phones and an anchored popover on desktop",
   "components/meridian/HelpHint.tsx": "a few lines of help anchored to the (?) that asked for them; a sheet would cover the component it explains, and a Tooltip never opens on touch",
   "components/meridian/ProfileMenu.tsx": "the account and appearance panel hangs from the avatar in the top bar on every width; the phone's own way to these links is the «بیشتر» sheet",
-  "components/AccentPicker.tsx": "ten swatches hanging from the colour button inside the profile panel and on the map; a sheet would hide the page the colour is being judged against",
   "components/FontPicker.tsx": "four faces hanging from the «آ» button inside the profile panel and on the map; a sheet would hide the text the face is being judged against",
   "components/NotificationBell.tsx": "the feed hangs from the bell it belongs to, kept on screen by React Aria; a sheet from the top bar would open at the opposite edge from the tap",
 };

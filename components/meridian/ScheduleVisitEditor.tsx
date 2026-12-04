@@ -1,18 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@heroui/react";
+import { Button, Radio, RadioGroup } from "@heroui/react";
 import JalaliDatePicker from "@/components/JalaliDatePicker";
 import BottomSheet from "@/components/mobile/BottomSheet";
-import { ChipGroup } from "@/components/mobile/ChipGroup";
 import { Icon } from "@/components/meridian/Icon";
 import { friendlyError } from "@/lib/userMessage";
 import type { ScheduleVisit } from "./ScheduleBoard";
 
 const STATUS = [
-  { id: "planned", label: "برنامه‌ریزی‌شده" },
-  { id: "done", label: "انجام شد" },
-  { id: "skipped", label: "رد شد" },
+  { id: "planned", label: "برنامه‌ریزی‌شده", color: "var(--info)" },
+  { id: "done", label: "انجام شد", color: "var(--success)" },
+  { id: "skipped", label: "رد شد", color: "var(--danger)" },
 ];
 
 export default function ScheduleVisitEditor({ visit, onClose, onSaved }: {
@@ -57,8 +56,17 @@ export default function ScheduleVisitEditor({ visit, onClose, onSaved }: {
       closeLabel="بستن ویرایش بازدید" onClose={() => { if (!busy) onClose(); }}>
       <fieldset className="m-0 grid gap-3 border-0 p-0" disabled={busy} aria-busy={busy}>
         <JalaliDatePicker id="schedule-visit-date" label="روز بازدید" value={date} onChange={setDate} />
-        <ChipGroup wrap group={{ id: "schedule-visit-status", label: "وضعیت بازدید", mode: "single",
-          neutral: "", value: status, options: STATUS, onChange: (value) => { if (typeof value === "string" && value) setStatus(value); } }} />
+        <RadioGroup aria-label="وضعیت بازدید" value={status} onChange={setStatus}>
+          {STATUS.map((option) => (
+            <Radio key={option.id} value={option.id} className="rounded-lg border border-border p-2">
+              <Radio.Content className="touch flex items-center gap-2">
+                <Radio.Control><Radio.Indicator /></Radio.Control>
+                <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: option.color }} />
+                <span>{option.label}</span>
+              </Radio.Content>
+            </Radio>
+          ))}
+        </RadioGroup>
         {error && <p role="alert" className="m-0 text-sm text-crit">{error}</p>}
         <Button variant="primary" className="touch" isDisabled={!changed || busy} onPress={() => void save()}>
           <Icon name="save" size="sm" /> {busy ? "در حال ذخیرهٔ بازدید…" : "ذخیرهٔ بازدید"}

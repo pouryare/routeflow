@@ -37,11 +37,78 @@ Additional adaptations:
 | [Payment Timeline with Detail Panel](https://preline.co/blocks/data-display/timelines/#payment-timeline-with-detail-panel) and [Receipt Breakdown Timeline](https://preline.co/blocks/data-display/timelines/#receipt-breakdown-timeline) | `PaymentDetails` | Persisted receipt and allocation events |
 | [Expense Breakdown Card with Pie Chart and Category List](https://preline.co/blocks/data-display/pie-radial-charts/#expense-breakdown-card-with-pie-chart-and-category-list) | Accounting Expenses, `DonutChart` | Actual expense categories with accessible table equivalent |
 
+## Remaining selected demo mappings
+
+These entries identify the existing Routeflow adaptation and explicitly name conditional or unfinished behavior. They describe original implementations; they do not imply licensed source was copied.
+
+| Preline demo | Routeflow use or remaining work |
+| --- | --- |
+| [Sliding Client Logos](https://preline.co/blocks/marketing/marquee/#sliding-client-logos) | Deferred: public landing page requires approved client assets. |
+| [Mixed Search Results List with Avatars Breadcrumbs and Badges](https://preline.co/blocks/command-palettes/search/#mixed-search-results-list-with-avatars-breadcrumbs-and-badges) | SearchOverlay — mixed customer, order, user, note and image results. |
+| [Sectioned Search Results Panel with Actions Categories and Resources](https://preline.co/blocks/command-palettes/search/#sectioned-search-results-panel-with-actions-categories-and-resources) | SearchOverlay and /settings/search — grouped actions, pages, tutorials and records. |
+| [Status Menu with Color Dots](https://preline.co/blocks/ui-components/selection-menus/#status-menu-with-color-dots) | ScheduleVisitEditor — labeled visit-status radios with color dots. |
+| [Assignment Menu with Avatars](https://preline.co/blocks/ui-components/selection-menus/#assignment-menu-with-avatars) | BulkEditSheet and task-board filters — people choices and avatars. |
+| [Move to Menu with Label List](https://preline.co/blocks/ui-components/selection-menus/#move-to-menu-with-label-list) | Board and BoardMobile — permitted lane moves with outcomes. |
+| [Snooze Menu with Preset Times](https://preline.co/blocks/ui-components/selection-menus/#snooze-menu-with-preset-times) | SnoozeChoices — Tehran-local preset and custom reminder times. |
+| [Checkbox List Menu with Search](https://preline.co/blocks/ui-components/selection-menus/#checkbox-list-menu-with-search) | UserRoleField — searchable role choices with descriptions. |
+| [View Mode Select](https://preline.co/blocks/ui-components/select-menus/#view-mode-select) | ViewTabs and task board — labeled view switches. |
+| [People Tagging Select](https://preline.co/blocks/ui-components/tagging-selects/#people-tagging-select) | Board — searchable multi-person filters and removable chips. |
+| [Floating Canvas Toolbar](https://preline.co/blocks/ui-components/editor-and-toolbar-menus/#floating-canvas-toolbar) | LayersPanel — map layers and basemap controls. |
+| [Icon Segmented Control](https://preline.co/blocks/ui-components/segmented-controls/#icon-segmented-control) | ScheduleBoard and CrmBoard — short view switches. |
+| [Tag Chip Group with Overflow Menu](https://preline.co/blocks/ui-components/tag-chips/#tag-chip-group-with-overflow-menu) | ActiveTags and task-board filters — removable selections. |
+| [Soft Badge](https://preline.co/blocks/ui-components/badge-styles/#soft-badge) | StatusBadge — reusable labeled role/category surfaces. |
+| [Soft Status Badges](https://preline.co/blocks/ui-components/status-badges/#soft-status-badges) | StatusBadge and OrderStatusPanel — labeled workflow state. |
+| [Avatar Radio Group with Check Badge](https://preline.co/blocks/forms/option-pickers/#avatar-radio-group-with-check-badge) | DriverPicker — avatar radio choices for assigning a driver. |
+| [Segmented Recurrence Picker](https://preline.co/blocks/forms/option-pickers/#segmented-recurrence-picker) | TaskRecurrences — recurrence editing for supported tasks. |
+| [Radio List with Descriptions](https://preline.co/blocks/forms/selectable-cards-and-lists/#radio-list-with-descriptions) | UserRoleField — role selection with descriptions. |
+| [Account Profile Form](https://preline.co/blocks/forms/pages-and-settings/#account-profile-form) | Users AvatarCell — account avatar upload and crop. |
+| [Receipt Dropzone with Preview](https://preline.co/blocks/forms/file-upload-forms/#receipt-dropzone-with-preview) | ExpenseFlow and PaymentAttachment — receipt preview, retry and progress. |
+| [Banner Image Upload Card](https://preline.co/blocks/forms/file-upload-forms/#banner-image-upload-card) | LessonManager — crop, preview, replace and remove Academy covers. |
+| [Add Expense Modal](https://preline.co/blocks/forms/create-and-edit-form-modals/#add-expense-modal) | ExpenseEntry and ExpenseFlow — shared expense workflows. |
+| [Discount Modal](https://preline.co/blocks/forms/create-and-edit-form-modals/#discount-modal) | DiscountSection and DiscountSettingsForm — order and policy editing. |
+| [Search and Date Filter Toolbar](https://preline.co/blocks/forms/filter-bars/#search-and-date-filter-toolbar) | SearchDateToolbar — Orders and Payments. |
+| [Transaction Filter Panel](https://preline.co/blocks/forms/filter-panels/#transaction-filter-panel) | PaymentsPanel and CrmBoard — filters and clear actions. |
+| [Price Range Filter with Chart](https://preline.co/blocks/forms/range-controls/#price-range-filter-with-chart) | CatalogueBrowser and RangeBar — histogram plus exact numeric inputs. |
+| [Setup Flow Card with Action List](https://preline.co/blocks/authentication/set-up-flows/#setup-flow-card-with-action-list) | SetupChecklistCard — next action and progress on Today. |
+| [Collapsible Activity Feed](https://preline.co/blocks/data-display/activity-feeds/#collapsible-activity-feed) | AuditHistoryCard — collapsible scoped audit events. |
+| [Customer Activity Timeline](https://preline.co/blocks/data-display/activity-feeds/#customer-activity-timeline) | BusinessProfile and ActivityTimeline — customer history. |
+| [Support Activity Timeline](https://preline.co/blocks/data-display/activity-feeds/#support-activity-timeline) | ComplaintsPanel — complaint status and support timeline. |
+| [Compact Activity Feed Panel](https://preline.co/blocks/data-display/activity-feeds/#compact-activity-feed-panel) | Today and ActivityTimeline — compact recent activity. |
+| [Comment Thread with Images](https://preline.co/blocks/data-display/activity-feeds/#comment-thread-with-images) | PhotoGallery — customer-image preview and scoped comment thread; photos may be linked to visits. Shared district geography does not yet have a safe tenant-specific discussion scope. |
+| [Activity Feed with Rich Text Editor](https://preline.co/blocks/data-display/activity-feeds/#activity-feed-with-rich-text-editor) | RecordChat and AddReminder — list composer, bold and italic formatting for selected text or the whole message, and editable follow-up draft. Text stays plain in storage; validated formatting ranges are stored separately and rendered without HTML. |
+| [History Timeline Slider](https://preline.co/blocks/data-display/timelines/#history-timeline-slider) | BusinessProfile — customer milestone navigation. |
+| [Changelog Timeline](https://preline.co/blocks/data-display/timelines/#changelog-timeline) | /settings/updates — release timeline. |
+| [Order Status Timeline](https://preline.co/blocks/data-display/timelines/#order-status-timeline) | OrderStatusPanel — chronological order events and exceptions. |
+| [Career Timeline with Logo Markers](https://preline.co/blocks/data-display/timelines/#career-timeline-with-logo-markers) | Staff profile — documented access changes in the activity timeline. |
+| [Daily Expense Bar Chart with Range Filter and Period Stepper](https://preline.co/blocks/data-display/bar-charts/#daily-expense-bar-chart-with-range-filter-and-period-stepper) | ExpensesComposition — daily bars and period stepper. |
+| [Dual Series Area Chart Card with Legends](https://preline.co/blocks/data-display/line-and-area-charts/#dual-series-area-chart-card-with-legends) | Sales Summary and SplineChart — comparison trends with legends. |
+| [Stacked Column Chart Card with Side Breakdown](https://preline.co/blocks/data-display/chart-compositions/#stacked-column-chart-card-with-side-breakdown) | ExpensesComposition — stacked daily values and totals. |
+| [Report KPI Cards with Icons](https://preline.co/blocks/data-display/kpi-cards/#report-kpi-cards-with-icons) | Today and Sales Summary — labeled KPI cards. |
+| [KPI Cards with Line Sparklines](https://preline.co/blocks/data-display/spark-charts/#kpi-cards-with-line-sparklines) | Sales Summary and Sparkline — historical trends. |
+| [Category Spending Comparison List with Share Bars](https://preline.co/blocks/data-display/ranking-cards/#category-spending-comparison-list-with-share-bars) | Lead Sources — conversion rankings and share bars. |
+| [Goal Progress Bar Card](https://preline.co/blocks/data-display/progress-cards/#goal-progress-bar-card) | SetupChecklistCard — measurable setup progress. |
+| [Project Table with Progress Bars](https://preline.co/blocks/data-display/project-tables/#project-table-with-progress-bars) | PurchaseOrderCard and batches — line-level progress. |
+| [Market Cap Table with Trend Sparklines](https://preline.co/blocks/data-display/analytics-tables/#market-cap-table-with-trend-sparklines) | Representatives — per-row delivery sparklines. |
+| [Month Calendar View with Event Grid](https://preline.co/blocks/productivity/calendar-views/#month-calendar-view-with-event-grid) | ScheduleBoard — Jalali month grid. |
+| [Day Calendar View with Event Timeline](https://preline.co/blocks/productivity/calendar-views/#day-calendar-view-with-event-timeline) | ScheduleBoard — selected-day visit and run agenda. |
+| [Admin Project Kanban Board with Filter Bar and Progress Cards](https://preline.co/blocks/productivity/kanban-board-layouts/#admin-project-kanban-board-with-filter-bar-and-progress-cards) | Board — task lanes and participant filters. |
+| [CRM Pipeline Board with Company Cards and Value Metrics](https://preline.co/blocks/productivity/kanban-board-layouts/#crm-pipeline-board-with-company-cards-and-value-metrics) | CrmBoard — customer pipeline using existing outcome workflow. |
+| [Purchase Order Kanban Board with Product Cards](https://preline.co/blocks/productivity/kanban-board-layouts/#purchase-order-kanban-board-with-product-cards) | Stock Orders — purchase-order lanes. |
+| [Task Card with Issue Tags and Progress Bar](https://preline.co/blocks/productivity/kanban-board-cards/#task-card-with-issue-tags-and-progress-bar) | Board and BoardMobile — task cards and permitted transitions. |
+| [Purchase Order Card with Product Image Group](https://preline.co/blocks/productivity/kanban-board-cards/#purchase-order-card-with-product-image-group) | PurchaseOrderCard — product image group and received quantities. |
+| [Transfer Amount Form with Quick Amount Buttons](https://preline.co/blocks/forms/transfer-forms/#transfer-amount-form-with-quick-amount-buttons) | TransferSheet — amount and quick choices. |
+| [Transfer Review Card with Editable Transfer and Recipient Details](https://preline.co/blocks/billing-and-payments/payment-transaction-details/#transfer-review-card-with-editable-transfer-and-recipient-details) | TransferSheet — review before confirmation. |
+| [Received Transaction Detail Card with Update Timeline and Download Action](https://preline.co/blocks/billing-and-payments/payment-transaction-details/#received-transaction-detail-card-with-update-timeline-and-download-action) | PaymentDetails and PaymentAttachment — scoped detail, timeline and receipt download. |
+| [Transfer Success Message with Action Buttons](https://preline.co/blocks/feedback-states/success-states/#transfer-success-message-with-action-buttons) | TransferSheet — success after persistence. |
+| [Carded Invoice Page with Header Actions and Totals](https://preline.co/blocks/billing-and-payments/invoice-layouts/#carded-invoice-page-with-header-actions-and-totals) | Official invoice page — staff detail and customer PDF actions. |
+
 ## Palette and CSS
 
-The pilot sets the background and accent at the `.meridian` scope on pages with `data-preline-demo`. Marked pages include Users, full search, Today, Sales Summary, CRM, the gallery, Schedule, the task board, Payments, Expenses and purchase orders, Groups, Representatives, notification and rule settings, Discounts, Orders and invoices. Light mode uses a white canvas and blue-700 accent. Dark mode uses neutral-800 and blue-500 with blue-400 accent text. The extended contrast setting uses the app's high-contrast palette. Both in-page controls and the search overlay inherit the same tokens.
+The pilot sets the background and accent at the `.meridian` scope on pages with `data-preline-demo`. Marked pages include Users, full search, Today, Sales Summary, CRM, the gallery, Schedule, the task board, Payments, Expenses and purchase orders, Groups, Representatives, notification and rule settings, Discounts, Orders and invoices. Migrated screens use Preline’s standard 4/6/8/12/16 px circular radius scale for small through 2xl corners, while explicit pills and pocket document faces keep their shapes. Cards use subtle neutral borders and shadows; buttons and inputs follow the same rounded, lightly bordered treatment while retaining Persian typography and 44 px touch targets. Light mode uses a white canvas and blue-700 accent. Dark mode uses neutral-800 and blue-500 with blue-400 accent text. The extended contrast setting uses the app's high-contrast palette. Both in-page controls and the search overlay inherit the same tokens.
 
 Review the skin and accent overrides, the mobile chrome rules, `.acct-cards--tiles`, `.sheet-on-mobile` and the responsive sidebar before adding global styles. Add block overrides within the component scope. Keep the app's Persian font, logical inline directions, minimum hit sizes and existing map tile sources.
+
+The profile color picker offers the nine named Preline block themes. An owner sets the organization default; each member can follow it or save a personal override. The server stores these choices per organization and user, with blue as the fallback. The setting changes the app's accent and leaves semantic success, warning and error colors intact. Light/dark and high-contrast preferences remain independent; map geometry retains its separate visibility palette.
 
 ## Overlay ownership
 

@@ -282,7 +282,12 @@ export async function updateStoredFile(id: number, fields: Partial<Pick<StoredFi
 }
 
 export async function deleteStoredFile(id: number): Promise<void> {
-  await db().prepare("DELETE FROM stored_files WHERE id = ?").run(id);
+  // Delete the associated discussion only when the stored file is permanently removed;
+  // trashing and restoring retain the same stem and therefore retain the thread.
+  await db().prepare(`WITH removed AS (
+    DELETE FROM stored_files WHERE id = ? RETURNING organization_id, stem, file_kind
+  ) DELETE FROM photo_comments c USING removed r
+    WHERE r.file_kind = 'photo' AND c.organization_id = r.organization_id AND c.photo_stem = r.stem`).run(id);
 }
 
 // ---- jobs ----

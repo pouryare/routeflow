@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { startDevServer, BASE } from "./server";
 import { sessionCookie } from "./session";
+import { getDb } from "@/lib/db";
 
 /** The bulk import path, end to end, in a real browser.
  *
@@ -29,6 +30,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
+  await getDb().close();
   await stop?.();
 });
 

@@ -17,14 +17,14 @@ import { getDb } from "@/lib/db";
  */
 export async function sessionCookie(): Promise<{ name: string; value: string }> {
   const db = getDb();
-  /* The highest-privilege active user, because a فروشنده is shown fewer panels and would
-     leave most of the layout untested. Read-only: this suite never writes. */
+  /* A company owner can both see and change the company's data. A platform owner with
+     no acting company is read-only, which makes the write-path smoke tests fail. */
   const user = await db
     .prepare(
       `SELECT id, role, group_id, organization_id, token_version, display_name AS name
          FROM users
-        WHERE active = 1
-        ORDER BY CASE role WHEN 'platform_owner' THEN 0 WHEN 'owner' THEN 1 ELSE 2 END, id
+        WHERE active = 1 AND role = 'owner'
+        ORDER BY id
         LIMIT 1`,
     )
     .get() as

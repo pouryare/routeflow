@@ -4496,6 +4496,11 @@ body {
 }
 .meridian .photo-lightbox__label { flex: 1 1 100%; text-align: center; }
 .meridian .photo-lightbox__actions > button { min-height: 44px; color: #fff; border-color: rgba(255, 255, 255, .7); }
+.meridian .photo-lightbox__comment {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px;
+  border-radius: var(--radius-lg); border: 1px solid rgba(255, 255, 255, .7);
+  color: #fff; background: rgba(0, 0, 0, .55); cursor: pointer;
+}
 .meridian .photo-lightbox__delete {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px;
   border-radius: var(--radius-sm); border: 1px solid var(--danger); color: #fff;
@@ -6031,19 +6036,20 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
 .meridian .preline-header {
   --preline-navbar: #fff;
   --preline-line: var(--color-neutral-200);
-  --preline-primary: var(--color-blue-700);
+  --preline-primary: var(--accent-text);
   min-height: 60px;
   margin-inline: 0;
   padding: 6px 12px;
   border: 1px solid var(--preline-line);
-  border-radius: 16px;
+  /* The selected floating-header demo uses rounded-4xl (2rem). */
+  border-radius: 2rem;
   background: var(--preline-navbar);
   box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 }
 :root[data-skin="dark"] .meridian .preline-header {
   --preline-navbar: var(--color-neutral-800);
   --preline-line: var(--color-neutral-700);
-  --preline-primary: var(--color-blue-400);
+  --preline-primary: var(--accent-text);
 }
 .meridian .preline-header > .topright { margin-inline-start: auto; }
 .meridian .preline-header__menu {
@@ -6053,7 +6059,7 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   min-height: 44px;
   padding-inline: 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 999px;
   background: transparent;
   color: var(--preline-primary);
   font: inherit;
@@ -6067,6 +6073,68 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   .meridian .preline-header > .segwrap { display: none; }
   .meridian .preline-header__menu { display: inline-flex; }
 }
+
+/* Preline/Tailwind's standard circular radius scale on migrated screens. Keep explicit
+   pills and the pocket's document faces unchanged. */
+.meridian:has([data-preline-demo]) {
+  --r-sm: .25rem;
+  --r-md: .375rem;
+  --r-lg: .5rem;
+  --r-xl: .75rem;
+  --r-2xl: 1rem;
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+  --radius-xl: var(--r-xl);
+  --radius-2xl: var(--r-2xl);
+  --radius: var(--radius-lg);
+  --preline-card-line: var(--color-neutral-200);
+  --preline-soft-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+:root[data-skin="dark"] .meridian:has([data-preline-demo]) { --preline-card-line: var(--color-neutral-700); }
+:root[data-contrast="high"] .meridian:has([data-preline-demo]) { --preline-card-line: var(--border); }
+.meridian:has([data-preline-demo]) .btn:not(.rounded-full) {
+  border-radius: var(--radius-lg);
+  padding: .5rem .75rem;
+  font-weight: 500;
+  box-shadow: var(--preline-soft-shadow);
+}
+.meridian:has([data-preline-demo]) .btn.ghost { background: var(--surface); border-color: var(--preline-card-line); }
+.meridian:has([data-preline-demo]) .btn.ghost:hover { background: var(--surface-secondary); }
+.meridian:has([data-preline-demo]) .btn.solid:hover { transform: none; }
+.meridian:has([data-preline-demo]) .fieldinput {
+  padding-block: .5rem;
+  border: 1px solid var(--preline-card-line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--preline-soft-shadow);
+}
+.meridian:has([data-preline-demo]) .fieldinput:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-color: var(--focus); }
+.meridian:has([data-preline-demo]) .fieldinput[aria-invalid="true"] { border-color: var(--danger); }
+.meridian:has([data-preline-demo]) :is(.kblock, .card:not(.face):not(.doc), .tile) {
+  corner-shape: round;
+  border: 1px solid var(--preline-card-line);
+  box-shadow: var(--preline-soft-shadow);
+}
+.meridian:has([data-preline-demo]) .gcard {
+  --gcard-ink: var(--foreground);
+  --gcard-k: var(--muted);
+  --gcard-glass: var(--surface-secondary);
+  --gcard-chip: var(--accent-soft);
+  --gcard-chip-ink: var(--accent-text);
+  --gcard-chip-sky: var(--accent-text);
+  --gcard-chip-amber: var(--warning);
+  border: 1px solid var(--preline-card-line);
+  border-radius: var(--radius-xl);
+  corner-shape: round;
+  background: var(--surface);
+  box-shadow: var(--preline-soft-shadow);
+}
+.meridian:has([data-preline-demo]) .gcard[style*="--sq-clip"] { clip-path: none; }
+.meridian:has([data-preline-demo]) .gcard::before,
+:root[data-skin="dark"] .meridian:has([data-preline-demo]) .gcard::before { background: none; }
+.meridian:has([data-preline-demo]) :is(.kblock, .card:not(.face):not(.doc), .tile)[style*="--sq-clip"] { clip-path: none; }
 
 .meridian .app:has([data-preline-demo]) { min-height: 100dvh; background: var(--background); }
 :root[data-contrast="high"] .meridian .preline-header {
@@ -6087,6 +6155,37 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   --accent: var(--color-blue-500);
   --accent-text: var(--color-blue-400);
   --accent-foreground: var(--color-neutral-950);
+}
+
+/* The selected demo theme follows the signed-in account. Status colors remain separate. */
+:root[data-preline-color="default"] { --preline-color-light: #1d4ed8; --preline-color-dark: #60a5fa; }
+:root[data-preline-color="harvest"] { --preline-color-light: #b45309; --preline-color-dark: #fbbf24; }
+:root[data-preline-color="retro"] { --preline-color-light: #a21caf; --preline-color-dark: #e879f9; }
+:root[data-preline-color="ocean"] { --preline-color-light: #0e7490; --preline-color-dark: #22d3ee; }
+:root[data-preline-color="autumn"] { --preline-color-light: #a16207; --preline-color-dark: #facc15; }
+:root[data-preline-color="moon"] { --preline-color-light: #374151; --preline-color-dark: #d1d5db; }
+:root[data-preline-color="bubblegum"] { --preline-color-light: #be185d; --preline-color-dark: #f472b6; }
+:root[data-preline-color="cashmere"] { --preline-color-light: oklch(45.5% .04 342.1); --preline-color-dark: oklch(71.7% .038 340.7); }
+:root[data-preline-color="olive"] { --preline-color-light: oklch(42.4% .07 120); --preline-color-dark: oklch(64.6% .075 120); }
+:root[data-preline-color]:not([data-contrast="high"]) .meridian {
+  --accent: var(--preline-color-light);
+  --accent-text: var(--preline-color-light);
+  --accent-foreground: #fff;
+  --accent-ink: #fff;
+  --accent-2: color-mix(in srgb, var(--preline-color-light) 85%, #000);
+  --accent-soft: color-mix(in srgb, var(--preline-color-light) 6%, var(--surface));
+  --accent-dim: color-mix(in srgb, var(--preline-color-light) 45%, var(--surface));
+  --focus: var(--preline-color-light);
+}
+:root[data-preline-color][data-skin="dark"]:not([data-contrast="high"]) .meridian {
+  --accent: var(--preline-color-dark);
+  --accent-text: var(--preline-color-dark);
+  --accent-foreground: #111827;
+  --accent-ink: #111827;
+  --accent-2: color-mix(in srgb, var(--preline-color-dark) 85%, #fff);
+  --accent-soft: color-mix(in srgb, var(--preline-color-dark) 9%, var(--surface));
+  --accent-dim: color-mix(in srgb, var(--preline-color-dark) 45%, var(--surface));
+  --focus: var(--preline-color-dark);
 }
 
 .meridian .preline-sidebar { display: none; }

@@ -40,6 +40,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
+  await getDb().close();
   await stop?.();
 });
 

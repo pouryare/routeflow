@@ -231,6 +231,9 @@ function Panel({ onClose, storageKey, tabs, canSearchRecords }: {
         setSwitchError(true);
         return;
       }
+      const { invalidatePrefs } = await import("@/lib/prefsOnce");
+      delete document.documentElement.dataset.prelineColor;
+      invalidatePrefs();
       onClose();
       router.push("/reports/sales-summary");
       router.refresh();

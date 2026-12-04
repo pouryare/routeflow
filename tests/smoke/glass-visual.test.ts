@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { BASE, startDevServer } from "./server";
 import { sessionCookie } from "./session";
+import { getDb } from "@/lib/db";
 
 /** Visual proof for the Tier 2b scroll-driven entrances and the superellipse corners.
  *
@@ -48,6 +49,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await ctx?.close();
   await browser?.close();
+  await getDb().close();
   // Only tear down a server this file started.
   if (stop) await stop();
 });

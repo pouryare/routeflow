@@ -10,7 +10,7 @@ import Image from "next/image";
 import ActivityTimeline from "@/components/ActivityTimeline";
 import { FieldInput } from "@/components/FieldInput";
 import SmartPicker from "@/components/mobile/SmartPicker";
-import { useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useToast } from "./ToastProvider";
 import { faNum } from "@/lib/format";
 import { SkeletonLabel, SkeletonThumbs } from "./Skeleton";
@@ -21,6 +21,7 @@ import { photoProblem } from "@/lib/photoCrop";
 import { useDropFile } from "@/lib/useDropFile";
 import { postWithProgress } from "@/lib/uploadProgress";
 import UploadTile from "@/components/UploadTile";
+import PhotoComments from "@/components/PhotoComments";
 
 // Cast back to the generic component: dynamic() drops the type parameter.
 import PhotoBrowser from "@/components/PhotoBrowser";
@@ -52,6 +53,8 @@ export default function PhotoGallery({
   const [loadError, setLoadError] = useState(false);
   const [origin, setOrigin] = useState<PhotoOrigin>(null);
   const [lightbox, setLightbox] = useState<PhotoItem | null>(null);
+  const [commentPhoto, setCommentPhoto] = useState<PhotoItem | null>(null);
+  const photoTrigger = useRef<HTMLElement | null>(null);
   // The viewer's code loads with the first photo opened and then stays, so it can animate out.
   const [viewerUsed, setViewerUsed] = useState(false);
   if (lightbox && !viewerUsed) setViewerUsed(true);
@@ -77,7 +80,7 @@ export default function PhotoGallery({
   }, [entityType, entityId]);
 
   useRunAfterMount(load);
-  const { uploading, caption, setCaption, activityId, setActivityId, sending, handleFile, dismissSending } = usePhotoUpload({
+  const { uploading, caption, setCaption, activityId, setActivityId, sending, handleFile, dismissSending, cancelSending } = usePhotoUpload({
     entityType, entityId, inputRef, load, onPhotosChanged, toast,
   });
 
@@ -124,7 +127,7 @@ export default function PhotoGallery({
 
       {sending ? (
         <div className="mb-2">
-          <UploadTile src={sending.src} percent={sending.percent} state={sending.state} onRetry={() => void handleFile(sending.file)} onDismiss={dismissSending} />
+          <UploadTile src={sending.src} percent={sending.percent} state={sending.state} onRetry={() => void handleFile(sending.file)} onDismiss={dismissSending} onCancel={cancelSending} />
         </div>
       ) : null}
 
@@ -142,6 +145,7 @@ export default function PhotoGallery({
         <EmptyState icon="image" title="هنوز عکسی ثبت نشده" className="py-4" />
       ) : (
         <GalleryPhotos photos={photos} grid={grid} editable={editable} onRemove={remove} onView={(photo, event) => {
+          photoTrigger.current = event.currentTarget;
           setOrigin(photoOrigin(event)); setLightbox(photo);
         }} />
       )}
@@ -154,14 +158,21 @@ export default function PhotoGallery({
           photos={photos ?? []}
           index={lightbox && photos ? photos.indexOf(lightbox) : -1}
           onClose={() => setLightbox(null)}
-          actions={editable ? (p) => (
-            <button type="button" onClick={() => remove(p.id)} className="photo-lightbox__delete">
+          actions={(p) => (<>
+            {entityType === "customer" && <button type="button" className="photo-lightbox__comment" onClick={() => { setLightbox(null); setCommentPhoto(p); }}>
+              <Icon name="message-circle" size="sm" /> دیدگاه‌های عکس
+            </button>}
+            {editable && <button type="button" onClick={() => remove(p.id)} className="photo-lightbox__delete">
               <Icon name="trash" size="sm" />
               حذف عکس
-            </button>
-          ) : undefined}
+            </button>}
+          </>)}
         />
       )}
+      {commentPhoto && <PhotoComments photo={commentPhoto} onClose={() => {
+        setCommentPhoto(null);
+        requestAnimationFrame(() => { if (photoTrigger.current?.isConnected) photoTrigger.current.focus(); });
+      }} />}
     </div>
   );
 }
@@ -173,12 +184,29 @@ function usePhotoUpload({ entityType, entityId, inputRef, load, onPhotosChanged,
   const [uploading, setUploading] = useState(false);
   const [caption, setCaption] = useState("");
   const [activityId, setActivityId] = useState("");
+  const active = useRef<AbortController | null>(null);
+  const objectUrl = useRef<string | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      active.current?.abort();
+      if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+      objectUrl.current = null;
+    };
+  }, []);
   /* The photo being sent, shown as a tile with a % ring; it stays, red with «دوباره», if sending fails. */
   const [sending, setSending] = useState<{ file: File; src: string; percent: number; state: "sending" | "done" | "failed" } | null>(null);
 
   async function handleFile(file: File) {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
     setUploading(true);
     const src = sending?.file === file ? sending.src : URL.createObjectURL(file);
+    if (objectUrl.current && objectUrl.current !== src) URL.revokeObjectURL(objectUrl.current);
+    objectUrl.current = src;
     setSending({ file, src, percent: 0, state: "sending" });
     const fd = new FormData();
     fd.append("file", file);
@@ -186,9 +214,20 @@ function usePhotoUpload({ entityType, entityId, inputRef, load, onPhotosChanged,
     fd.append("entity_id", String(entityId));
     if (caption.trim()) fd.append("caption", caption.trim());
     if (activityId) fd.append("activity_id", activityId);
-    const res = await postWithProgress("/api/photos", fd, (percent) => setSending((s) => s && { ...s, percent }));
+    const res = await postWithProgress("/api/photos", fd, (percent) => setSending((s) => s && { ...s, percent }), controller.signal);
+    if (active.current === controller) active.current = null;
+    if (!mounted.current) return;
     setUploading(false);
     if (inputRef.current) inputRef.current.value = "";
+    if (controller.signal.aborted) {
+      URL.revokeObjectURL(src);
+      if (objectUrl.current === src) objectUrl.current = null;
+      setSending(null);
+      toast("درخواست بارگذاری متوقف شد؛ فهرست عکس‌ها را بررسی کنید.", "info");
+      await load();
+      onPhotosChanged?.();
+      return;
+    }
     if (res.status >= 200 && res.status < 300) {
       setSending((s) => s && { ...s, percent: 100, state: "done" });
       setCaption("");
@@ -198,7 +237,8 @@ function usePhotoUpload({ entityType, entityId, inputRef, load, onPhotosChanged,
       onPhotosChanged?.();
       window.setTimeout(() => {
         URL.revokeObjectURL(src);
-        setSending((s) => (s?.src === src ? null : s));
+        if (objectUrl.current === src) objectUrl.current = null;
+        if (mounted.current) setSending((s) => (s?.src === src ? null : s));
       }, 700);
       return;
     }
@@ -209,10 +249,12 @@ function usePhotoUpload({ entityType, entityId, inputRef, load, onPhotosChanged,
 
   function dismissSending() {
     if (sending) URL.revokeObjectURL(sending.src);
+    if (objectUrl.current === sending?.src) objectUrl.current = null;
     setSending(null);
   }
 
-  return { uploading, caption, setCaption, activityId, setActivityId, sending, handleFile, dismissSending };
+  const cancelSending = () => active.current?.abort();
+  return { uploading, caption, setCaption, activityId, setActivityId, sending, handleFile, dismissSending, cancelSending };
 }
 
 function GalleryPhotos({ photos, grid, editable, onRemove, onView }: {

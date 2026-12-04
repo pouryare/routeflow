@@ -34,6 +34,7 @@ export const TENANT_TABLES = [
   "custom_field_values",
   "chat_messages",
   "chat_reads",
+  "photo_comments",
   "reconciled_entries",
   "reconciliations",
   "change_requests",

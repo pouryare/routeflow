@@ -11,6 +11,9 @@ export default function NewPasswordPage() {
 
   async function signOut() {
     await fetch("/api/logout", { method: "POST" }).catch(() => null);
+    delete document.documentElement.dataset.prelineColor;
+    const { invalidatePrefs } = await import("@/lib/prefsOnce");
+    invalidatePrefs();
     router.push("/login");
   }
 

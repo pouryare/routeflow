@@ -4,6 +4,7 @@ import { chromium, type Browser } from "playwright";
 import { startDevServer, BASE } from "./server";
 import { sessionCookie } from "./session";
 import { appTabs } from "../../lib/appNav";
+import { getDb } from "@/lib/db";
 
 /** Every page the nav can reach, loaded in a real browser, must log nothing.
  *
@@ -49,6 +50,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
+  await getDb().close();
   await stop?.();
 });
 

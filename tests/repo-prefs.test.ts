@@ -55,6 +55,14 @@ describe("prefs repo", () => {
     await expect((async () => await setPrefs(uid, { sound: "loud" } as never))()).rejects.toThrow();
   });
 
+  it("persists a personal Preline theme and allows returning to the company default", async () => {
+    await setPrefs(uid, { preline_color: "retro" });
+    expect((await getPrefs(uid)).preline_color).toBe("retro");
+    await setPrefs(uid, { preline_color: "company" });
+    expect((await getPrefs(uid)).preline_color).toBe("company");
+    await expect(setPrefs(uid, { preline_color: "unknown" } as never)).rejects.toThrow();
+  });
+
   it("keeps a person's favourite customers and refuses junk", async () => {
     await setPrefs(uid, { favourite_customers: [3, 5, 8] });
     expect((await getPrefs(uid)).favourite_customers).toEqual([3, 5, 8]);
@@ -85,5 +93,18 @@ describe("company sound skin", () => {
     expect(await soundSkinFor(1)).toBe("press");
     await expect((async () => await setSoundSkin(1, "plain" as never))()).rejects.toThrow();
     await setSoundSkin(1, "bubble");
+  });
+});
+
+describe("company color", () => {
+  it("keeps each company's default separate and falls back to blue", async () => {
+    const db = getDb();
+    const { companyLookFor } = await import("@/lib/repo/effects");
+    const org = Number((await db.prepare("INSERT INTO organizations (name, slug, created_at) VALUES (?, ?, ?)")
+      .run("رنگ آزمایشی", `color-${Date.now()}`, new Date().toISOString())).lastInsertRowid);
+    expect((await companyLookFor(org)).prelineColor).toBe("default");
+    await db.prepare("UPDATE organizations SET preline_color = ? WHERE id = ?").run("harvest", org);
+    expect((await companyLookFor(org)).prelineColor).toBe("harvest");
+    expect((await companyLookFor(1)).prelineColor).toBe("default");
   });
 });

@@ -252,7 +252,7 @@ describe("search overlay", () => {
     expect(box!.height).toBeGreaterThanOrEqual(899);
 
     await page.keyboard.type("سفارش");
-    await page.locator('a[role="option"][href="/sales/orders"]').waitFor({ timeout: 5000 });
+    await dialog.getByRole("option", { name: "سفارش‌ها", exact: false }).waitFor({ timeout: 5000 });
 
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached", timeout: 5000 });
@@ -545,8 +545,9 @@ describe("global services", () => {
     await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
     const field = page.locator(".jdate__field").first();
     await field.click();
-    await page.locator(".jdate__pop").waitFor({ state: "visible", timeout: 5000 });
-    await page.locator(".jdate__day").nth(9).click();
+    const dateDialog = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "امروز", exact: true }) });
+    await dateDialog.waitFor({ state: "visible", timeout: 5000 });
+    await dateDialog.getByRole("button", { name: "امروز", exact: true }).click();
     const shown = (await field.textContent()) ?? "";
     const native = await page.locator('input[type="date"]').count();
     await close();
@@ -566,14 +567,14 @@ describe("global services", () => {
     expect(started.status(), await started.text()).toBe(200);
 
     await page.goto(`${BASE}/work/pocket`, { waitUntil: "networkidle" });
-    const banner = page.locator(".actas");
+    const banner = page.locator(".actas").filter({ hasText: "در حال دیدن برنامه به‌جای" });
     await banner.waitFor({ state: "visible", timeout: 10_000 });
     const text = (await banner.textContent()) ?? "";
 
     await page.getByRole("button", { name: "بازگشت به حساب خودم" }).click();
     await page.waitForURL(/\/reports\/sales-summary$/, { timeout: 15_000 });
     await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
-    const after = await page.locator(".actas").count();
+    const after = await page.locator(".actas").filter({ hasText: "در حال دیدن برنامه به‌جای" }).count();
     await close();
 
     const kinds = ((await getDb().prepare("SELECT kind FROM events WHERE kind LIKE 'auth.impersonation_%' ORDER BY id").all()) as { kind: string }[]).map((r) => r.kind);

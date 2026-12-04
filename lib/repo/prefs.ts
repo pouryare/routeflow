@@ -3,11 +3,14 @@ import { WHATS_NEW_VERSIONS } from "@/lib/whatsNew";
 import type { TutorialProgress } from "@/lib/tutorials/types";
 import { isProgress } from "@/lib/tutorials/engine";
 import { TUTORIAL_IDS } from "@/lib/tutorials/catalog";
+import { PRELINE_COLORS, type PrelineColor } from "@/lib/prelineColors";
 
 /** Per-member UI preferences for the Board & Pocket. Stored server-side (a blob on
  *  `users`) so a member's board choice follows them across devices. Merge-patched;
  *  unknown keys and bad values are rejected rather than stored. */
 export interface BoardPrefs {
+  /** A personal color or the company default; follows the user across devices. */
+  preline_color?: PrelineColor | "company";
   board_mobile_mode?: "pager" | "stack";
   board_default_view?: "status" | "time" | "workflow";
   /** F112: the newest what's-new version this person dismissed. */
@@ -38,6 +41,7 @@ const ALLOWED: Record<Exclude<keyof BoardPrefs, "favourite_customers" | "tutoria
   sound: ["on", "off"],
   sound_volume: ["20", "30", "40", "50", "60", "70", "80", "90", "100"],
   effects: ["on", "off"],
+  preline_color: ["company", ...PRELINE_COLORS.map((color) => color.id)],
 };
 
 export async function getPrefs(userId: number): Promise<BoardPrefs> {

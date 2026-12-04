@@ -69,11 +69,16 @@ export default function AccountSwitcher({ variant = "page" }: { variant?: "menu"
     if (row.isSelf || busy !== null) return;
     setAsking(null);
     setBusy(row.id);
-    await fetch("/api/admin/impersonate", {
+    const response = await fetch("/api/admin/impersonate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ user_id: row.id }),
     }).catch(() => null);
+    if (response?.ok) {
+      const { invalidatePrefs } = await import("@/lib/prefsOnce");
+      delete document.documentElement.dataset.prelineColor;
+      invalidatePrefs();
+    }
     // refresh() re-runs every server component against the new cookie, so the tabs, the
     // briefing and the data are the TARGET's — not just the URL.
     router.push("/");

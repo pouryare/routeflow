@@ -27,4 +27,14 @@ describe("prefsOnce", () => {
     await expect(prefsOnce()).resolves.toMatchObject({ status: 200 });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it("refetches after an account or preference change", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { prefsOnce, invalidatePrefs } = await import("@/lib/prefsOnce");
+    await prefsOnce();
+    invalidatePrefs();
+    await prefsOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });
