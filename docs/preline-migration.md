@@ -50,6 +50,6 @@ Review the skin and accent overrides, the mobile chrome rules, `.acct-cards--til
 | Compact menu, schedule, account and group editors | HeroUI Drawer through `BottomSheet` |
 | Global search | React Aria `FocusScope` contains focus. `SearchSlot` returns focus after exit. |
 | Map layers | React Aria `FocusScope` returns focus and contains it on phones. Desktop can interact with the map while the panel stays open. |
-| Team profile and help | HeroUI Popover manages placement, dismissal and focus return. |
+| Team profile and help | Team profiles use the shared sheet on phones and HeroUI Popover on desktop; help uses Popover. Each owns dismissal and focus return. |
 
 Use native controls first and check keyboard behavior against the relevant APG pattern. WAI-ARIA 1.3 is a Working Draft. Verify behavior in the browsers and assistive technology Routeflow uses. For any future block that needs a Preline DOM plugin, initialize it after that block mounts and clean up when it unmounts or the route changes. [WAI-ARIA 1.3](https://www.w3.org/TR/wai-aria-1.3/) · [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/) · [Preline Next.js guide](https://preline.co/docs/guides/nextjs.html)

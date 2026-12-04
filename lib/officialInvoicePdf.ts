@@ -42,10 +42,9 @@ function linesFor(ctx: CanvasRenderingContext2D, value: string, width: number): 
 
 function pageImage(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob(async (blob) => {
+    canvas.toBlob((blob) => {
       if (!blob) { reject(new Error("Invoice page could not be encoded")); return; }
-      try { resolve(new Uint8Array(await blob.arrayBuffer())); }
-      catch (error) { reject(error); }
+      void blob.arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject);
     }, "image/jpeg", 0.94);
   });
 }

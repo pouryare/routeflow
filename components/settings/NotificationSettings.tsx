@@ -268,7 +268,7 @@ export default function NotificationSettings({ initial }: { initial: PrefsMatrix
               </label>
               <Button variant="secondary" className="touch" isDisabled={off || channelSaving || !changed}
                 onPress={() => void saveQuietHours(ch)}>
-                <Icon name="check" size="sm" /> ذخیره ساعات سکوت
+                <Icon name="save" size="sm" /> ذخیره ساعات سکوت
               </Button>
               <CheckField
                 checked={s.critical_breaks_quiet}

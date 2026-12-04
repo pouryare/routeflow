@@ -71,7 +71,7 @@ export default function BottomNav({ primary, more, account, compact = false, sec
         <nav aria-label="همهٔ بخش‌های برنامه">
           {sections.map((g) => (
             <section key={g.id} className="mobilemore__group">
-              <h3 className="tf-group">{g.label}</h3>
+              <h3 className="tf-group sechead__title">{g.label}</h3>
               <div className="tf-grid one">
                 {g.tabs.map((t) => (
                   <AnswerLink key={t.href} href={t.href} icon="arrow-left" current={t.href === selectedSection} onPress={t.href === pathname ? () => setMoreOpen(false) : undefined}>{t.label}</AnswerLink>
@@ -81,7 +81,7 @@ export default function BottomNav({ primary, more, account, compact = false, sec
           ))}
           {account.length > 0 && (
             <section className="mobilemore__group">
-              <h3 className="tf-group">حساب من</h3>
+              <h3 className="tf-group sechead__title">حساب من</h3>
               <div className="tf-grid one">
                 {account.map((l) => (
                   <AnswerLink key={l.href} href={l.href} icon={l.icon} current={l.href === pathname && !selectedSection} onPress={l.href === pathname ? () => setMoreOpen(false) : undefined}>{l.label}</AnswerLink>

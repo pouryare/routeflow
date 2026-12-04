@@ -209,7 +209,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
     } catch {
       if (ticket === listRequest.current) setFailedKey(listKey);
     }
-  }, [listKey, page]);
+  }, [listKey, page, setPage]);
 
   useRunAfterMount(load);
 

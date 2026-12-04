@@ -347,7 +347,7 @@ function Panel({ onClose, storageKey, tabs, canSearchRecords }: {
           {TOPICS.filter(({ value }) => canSearchRecords || value !== "records").map(({ value, label }) => (
             <button key={value} type="button" className="btn ghost touch" aria-pressed={value === topic}
               onClick={() => { setTopic(value); setCursor({ i: -1, for: "" }); }}>
-              {label}
+              <Icon name="filter" size="sm" /> {label}
             </button>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import { Icon } from "@/components/meridian/Icon";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -51,8 +52,8 @@ export default async function PurchaseOrdersPage({ searchParams }: { searchParam
         <Link href="/operations/stock/buy-list" className="inline-flex min-h-[44px] items-center text-[var(--accent-text)]">فهرست خرید</Link>
       </div>
       <nav aria-label="نمای سفارش‌های خرید" className="mb-3 flex flex-wrap gap-2">
-        <Link href={href(all, false)} aria-current={!board ? "page" : undefined} className={`btn touch ${!board ? "solid" : "ghost"}`}>فهرست سفارش‌ها</Link>
-        <Link href={href(all, true)} aria-current={board ? "page" : undefined} className={`btn touch ${board ? "solid" : "ghost"}`}>تابلوی سفارش‌ها</Link>
+        <Link href={href(all, false)} aria-current={!board ? "page" : undefined} className={`btn touch ${!board ? "solid" : "ghost"}`}><Icon name="list" size="sm" /> فهرست سفارش‌ها</Link>
+        <Link href={href(all, true)} aria-current={board ? "page" : undefined} className={`btn touch ${board ? "solid" : "ghost"}`}><Icon name="grid" size="sm" /> تابلوی سفارش‌ها</Link>
       </nav>
       {board ? (
         <div className="purchase-order-board grid items-start gap-3" aria-label="تابلوی وضعیت سفارش خرید" role="group">

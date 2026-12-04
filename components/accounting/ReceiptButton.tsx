@@ -99,7 +99,7 @@ export default function ReceiptButton({ journalId, has }: { journalId: number; h
             {error && <p className="m-0 text-sm text-crit" role="alert">{error}</p>}
             <div className="flex flex-wrap gap-2">
               <Button variant="primary" className="touch" isDisabled={state === "sending"} onPress={() => void upload()}>
-                <Icon name="upload" size="sm" /> {state === "failed" ? "ارسال دوبارهٔ رسید" : "ارسال رسید"}
+                <Icon name="send" size="sm" /> {state === "failed" ? "ارسال دوبارهٔ رسید" : "ارسال رسید"}
               </Button>
               <Button variant="secondary" className="touch" isDisabled={state === "sending"} onPress={() => input.current?.click()}>
                 <Icon name="camera" size="sm" /> انتخاب عکس دیگر

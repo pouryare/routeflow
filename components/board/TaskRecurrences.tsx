@@ -91,7 +91,7 @@ export default function TaskRecurrences({ initial, selfId }: { initial: Template
         {rows.map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-1">
           <span><strong>{row.title}</strong><small className="block text-text-muted">{describeRule(row.rrule)} · {row.active ? "فعال" : "متوقف"}</small></span>
           <button type="button" className="btn ghost touch" aria-label={`ویرایش زمان‌بندی ${row.title}`} onClick={() => start(row)}>
-            <Icon name="edit" size="sm" /> ویرایش
+            <Icon name="edit" size="sm" /> ویرایش تکرار
           </button>
         </li>)}
       </ul>}

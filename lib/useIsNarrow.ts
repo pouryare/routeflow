@@ -8,12 +8,13 @@ import { useSyncExternalStore } from "react";
 export const NARROW_QUERY = "(max-width: 620px), (pointer: coarse)";
 
 function subscribe(notify: () => void): () => void {
+  if (typeof window.matchMedia !== "function") return () => {};
   const mq = window.matchMedia(NARROW_QUERY);
   mq.addEventListener("change", notify);
   return () => mq.removeEventListener("change", notify);
 }
 
-const snapshot = () => window.matchMedia(NARROW_QUERY).matches;
+const snapshot = () => typeof window.matchMedia === "function" && window.matchMedia(NARROW_QUERY).matches;
 
 /** True on a phone-sized or touch-first screen.
  *

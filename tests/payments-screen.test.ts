@@ -52,12 +52,13 @@ describe("the payments screen", () => {
   });
 
   it("exports the FILTERED set, not everything, so the file matches the screen", () => {
-    expect(panel).toMatch(/paymentsCsv\(filtered, customerName\)/);
+    expect(panel).toContain('/api/payments?${filterQuery}&export=1');
+    expect(panel).toMatch(/paymentsCsv\(body\.payments as Payment\[\], customerName\)/);
   });
 
   it("paginates rather than rendering every receipt at once", () => {
     // The server sends one page (?page=N) and the panel draws HeroUI's pagination under it.
-    expect(panel).toMatch(/page: String\(page\)/);
+    expect(panel).toContain('${filterQuery}&page=${page}');
     expect(panel).toMatch(/<ListPager page=\{page\}/);
     expect(readFileSync("app/api/payments/route.ts", "utf8")).toMatch(/pagePayments\(/);
   });
@@ -79,12 +80,12 @@ describe("the payments screen", () => {
     );
     expect(panel).not.toMatch(/JSON\.stringify\(\{ allocations: \[\] \}\)/);
     // order_id null is on-account credit and must be an explicit field, not a silent gap.
-    expect(panel).toMatch(/d\.order_id === null/);
+    expect(panel).toMatch(/row\.order_id === null/);
     expect(panel).toMatch(/باقی‌مانده روی حساب مشتری/);
   });
 
   it("the API re-checks the payment's tenant rather than trusting the client's id", () => {
-    expect(route).toMatch(/getPayment\(guard\.session\.organizationId, paymentId\)/);
+    expect(route).toMatch(/paymentVisibleTo\(guard\.session, paymentId\)/);
     // And the repo re-reads it under its own scope, so a forged id fails there too.
     expect(route).toMatch(/replaceAllocations\(guard\.session\.organizationId/);
   });

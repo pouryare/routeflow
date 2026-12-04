@@ -71,7 +71,6 @@ export default function LessonManager({ lessons, categories, roles, people, isOw
   const pictureMode = useRef<"cover" | "inline">("inline");
   const coverId = draft?.body.split(/\r?\n/).map((line) => LESSON_COVER.exec(line.trim())?.[1]).find(Boolean);
   const fileRef = useRef<HTMLInputElement>(null);
-  const catTitle = (id: number | null) => categories.find((c) => c.id === id)?.title ?? "بدون دسته";
 
   const open = (l: Lesson) => { setDraft(l); setReread(false); setMsg(""); };
 
@@ -128,36 +127,8 @@ export default function LessonManager({ lessons, categories, roles, people, isOw
         <Icon name="plus" size="md" /> درس تازه
       </button>
 
-      {lessons.length === 0 ? (
-        <p className="acad__muted">هنوز درسی ننوشته‌اید. «درس تازه» را بزنید.</p>
-      ) : (
-        <ul className="acad__steps" aria-label="درس‌های شرکت">
-          {lessons.map((l) => (
-            <li key={l.id} className="acad__step">
-              <button type="button" className="acad__edit" onClick={() => open(l)}>
-                <Icon name="edit" size="sm" />
-                <b>{l.title}</b>
-                <span className="acad__chip acad__chip--quiet">{catTitle(l.category_id)}</span>
-                <span className="acad__chip">{l.status === "published" ? "منتشر شده" : "پیش‌نویس"}</span>
-                {l.required ? <span className="acad__chip">اجباری</span> : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <section aria-labelledby="cat-title">
-        <h3 id="cat-title" className="sechead__title sechead__title--minor">دسته‌ها</h3>
-        {categories.length > 0 && (
-          <p className="acad__muted">{categories.map((c) => c.title).join("، ")}</p>
-        )}
-        <div className="acad__library-head">
-          <FieldInput value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="نام دستهٔ تازه، مثلاً «قوانین تحویل ما»" aria-label="نام دستهٔ تازه" />
-          <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" disabled={!newCat.trim()} onClick={() => void addCategory()}>
-            <Icon name="plus" size="md" /> افزودن دسته
-          </button>
-        </div>
-      </section>
+      <LessonLibrary lessons={lessons} categories={categories} onEdit={open} newCat={newCat} setNewCat={setNewCat}
+        onAddCategory={() => void addCategory()} />
 
       {isOwner && <TrainerSection people={people} />}
 
@@ -221,24 +192,74 @@ export default function LessonManager({ lessons, categories, roles, people, isOw
               <CheckField checked={reread} onChange={setReread}>همه دوباره بخوانند (برای تغییر مهم)</CheckField>
             )}
             {msg && <p className="acad__muted" role="alert">{msg}</p>}
-            <div className="flex gap-[var(--space-2)] flex-wrap">
-              <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" disabled={busy} onClick={() => void save(true)}>
-                <Icon name="check" size="md" /> انتشار
-              </button>
-              <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" disabled={busy} onClick={() => void save(false)}>
-                <Icon name="save" size="md" /> ذخیره به‌عنوان پیش‌نویس
-              </button>
-              {draft.id > 0 && (
-                <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" disabled={busy} onClick={() => void remove()}>
-                  <Icon name="x" size="md" /> پاک کردن درس
-                </button>
-              )}
-            </div>
+            <LessonSaveActions busy={busy} existing={draft.id > 0} onSave={(publish) => void save(publish)} onRemove={() => void remove()} />
           </div>
         )}
       </BottomSheet>
       {crop && <PhotoCropSheet file={crop} initialAspect="16:9" onCancel={() => setCrop(null)}
         onDone={(file) => { setCrop(null); void addPicture(file, true); }} />}
     </div>
+  );
+}
+
+
+function LessonLibrary({ lessons, categories, onEdit, newCat, setNewCat, onAddCategory }: {
+  lessons: Lesson[]; categories: Category[]; onEdit: (lesson: Lesson) => void;
+  newCat: string; setNewCat: (value: string) => void; onAddCategory: () => void;
+}) {
+  const catTitle = (id: number | null) => categories.find((category) => category.id === id)?.title ?? "بدون دسته";
+  return <>
+      {lessons.length === 0 ? (
+        <p className="acad__muted">هنوز درسی ننوشته‌اید. «درس تازه» را بزنید.</p>
+      ) : (
+        <ul className="acad__steps" aria-label="درس‌های شرکت">
+          {lessons.map((l) => (
+            <li key={l.id} className="acad__step">
+              <button type="button" className="acad__edit" onClick={() => onEdit(l)}>
+                <Icon name="edit" size="sm" />
+                <b>{l.title}</b>
+                <span className="acad__chip acad__chip--quiet">{catTitle(l.category_id)}</span>
+                <span className="acad__chip">{l.status === "published" ? "منتشر شده" : "پیش‌نویس"}</span>
+                {l.required ? <span className="acad__chip">اجباری</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <section aria-labelledby="cat-title">
+        <h3 id="cat-title" className="sechead__title sechead__title--minor">دسته‌ها</h3>
+        {categories.length > 0 && (
+          <p className="acad__muted">{categories.map((c) => c.title).join("، ")}</p>
+        )}
+        <div className="acad__library-head">
+          <FieldInput value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="نام دستهٔ تازه، مثلاً «قوانین تحویل ما»" aria-label="نام دستهٔ تازه" />
+          <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" disabled={!newCat.trim()} onClick={onAddCategory}>
+            <Icon name="plus" size="md" /> افزودن دسته
+          </button>
+        </div>
+      </section>
+
+  </>;
+}
+
+
+function LessonSaveActions({ busy, existing, onSave, onRemove }: {
+  busy: boolean; existing: boolean; onSave: (publish: boolean) => void; onRemove: () => void;
+}) {
+  return (
+            <div className="flex gap-[var(--space-2)] flex-wrap">
+              <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" disabled={busy} onClick={() => onSave(true)}>
+                <Icon name="check" size="md" /> انتشار
+              </button>
+              <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" disabled={busy} onClick={() => onSave(false)}>
+                <Icon name="save" size="md" /> ذخیره به‌عنوان پیش‌نویس
+              </button>
+              {existing && (
+                <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" disabled={busy} onClick={onRemove}>
+                  <Icon name="x" size="md" /> پاک کردن درس
+                </button>
+              )}
+            </div>
   );
 }

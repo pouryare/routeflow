@@ -91,7 +91,7 @@ export default function TransferSheet() {
           <div className="flex flex-wrap gap-2" role="group" aria-label="مبلغ‌های پیشنهادی">
             {[1_000_000, 5_000_000, 10_000_000].map((value) => (
               <Button key={value} type="button" variant="secondary" className="touch" aria-pressed={amountN === value}
-                onPress={() => setAmount(String(value))}>{faToman(value)}</Button>
+                onPress={() => setAmount(String(value))}><Icon name="wallet" size="sm" />{faToman(value)}</Button>
             ))}
           </div>
           <JalaliDatePicker id="transfer-date" label="تاریخ" value={date} onChange={setDate} />
@@ -101,7 +101,7 @@ export default function TransferSheet() {
         </div>
         ) : (
           <Card className="gap-4" aria-busy={busy}>
-            <h2 className="text-base font-semibold">{step === "done" ? "انتقال ثبت شد" : "بازبینی انتقال وجه"}</h2>
+            <h2 className="sechead__title">{step === "done" ? "انتقال ثبت شد" : "بازبینی انتقال وجه"}</h2>
             {step === "done" && <p className="sr-only" role="status">انتقال وجه با موفقیت ثبت شد.</p>}
             <dl className="grid gap-2 text-sm">
               {[
@@ -121,7 +121,7 @@ export default function TransferSheet() {
                 <GoButton icon="check" onPress={close}>پایان انتقال</GoButton>
               ) : (
                 <>
-                  <GoButton icon="repeat" isDisabled={busy} onPress={() => void save()}>
+                  <GoButton icon={uncertain ? "refresh" : "repeat"} isDisabled={busy} onPress={() => void save()}>
                     {busy ? "در حال ثبت انتقال…" : uncertain ? "بررسی دوبارهٔ انتقال" : "ثبت انتقال"}
                   </GoButton>
                   <Button variant="secondary" className="touch" isDisabled={busy || uncertain} onPress={() => { setError(null); setStep("edit"); }}>

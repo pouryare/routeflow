@@ -76,7 +76,7 @@ export default function DiscountSettingsForm({ initial }: { initial: DiscountSet
       <div className="card mb-3 flex flex-wrap items-center gap-3 p-3">
         <button type="button" className="btn ghost touch" aria-haspopup="dialog" aria-expanded={open}
           onClick={() => { setMsg(null); setOpen(true); }}>
-          <Icon name="settings" size="sm" /> ویرایش تنظیمات تخفیف
+          <Icon name="edit" size="sm" /> ویرایش تنظیمات تخفیف
         </button>
         {msg?.ok && <p role="status" className="m-0 text-good">{msg.text}</p>}
       </div>
@@ -121,7 +121,7 @@ export default function DiscountSettingsForm({ initial }: { initial: DiscountSet
             <Icon name="save" size="sm" /> {busy ? "در حال ذخیره…" : "ذخیرهٔ تنظیمات"}
           </button>
           <button className="btn ghost touch" type="button" disabled={busy} onClick={close}>
-            <Icon name="x" size="sm" /> انصراف
+            <Icon name="x" size="sm" /> انصراف از ویرایش
           </button>
         </div>
       </form>

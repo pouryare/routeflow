@@ -380,7 +380,7 @@ export default function Board({
                                 cursor: "pointer",
                               }}
                             >
-                              <span className="me-2 inline-block size-2 rounded-full" aria-hidden="true"
+                              <Icon name="arrow-left" size="sm" /><span className="me-2 inline-block size-2 rounded-full" aria-hidden="true"
                                 style={{ background: l.id === "done" || l.id === "delivered" ? "var(--success)" : "var(--accent)" }} />
                               {l.label}
                             </button>

@@ -289,7 +289,7 @@ export default function AdminGroupsPage() {
                 <Icon name="save" size="sm" /> {renameSaving ? "در حال ذخیره…" : "ذخیرهٔ نام گروه"}
               </button>
               <button type="button" className="btn ghost touch" disabled={renameSaving} onClick={closeRename}>
-                <Icon name="x" size="sm" /> انصراف
+                <Icon name="x" size="sm" /> انصراف از ویرایش
               </button>
             </div>
           </form>

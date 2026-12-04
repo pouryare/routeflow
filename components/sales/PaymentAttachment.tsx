@@ -89,7 +89,7 @@ export default function PaymentAttachment({ id, hasReceipt, editable }: { id: nu
             <Icon name="upload" size="sm" /> {saved || draft ? "انتخاب تصویر دیگر" : "انتخاب تصویر رسید"}
           </button>
           {draft && <button type="button" className="btn solid touch" disabled={busy} onClick={() => void save()}>
-            <Icon name="save" size="sm" /> {error ? "تلاش دوباره برای ذخیره" : "ذخیرهٔ تصویر"}
+            <Icon name="refresh" size="sm" /> {error ? "تلاش دوباره برای ذخیره" : "ذخیرهٔ تصویر"}
           </button>}
           {draft && <button type="button" className="btn ghost touch" onClick={() => {
             if (upload.current) upload.current.abort();

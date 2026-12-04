@@ -8,7 +8,7 @@ function worker(cached?: Response, network = new Response("new module", { header
   const cache = { match: vi.fn(async () => cached), put: vi.fn(async () => {}), delete: vi.fn(async () => true) };
   const fetch = vi.fn(async () => network);
   vm.runInNewContext(readFileSync(new URL("../public/sw.js", import.meta.url), "utf8"), {
-    self: { addEventListener: (name: string, handler: (event: unknown) => void) => { handlers[name] = handler; } },
+    self: { location: { origin: "http://localhost:4000" }, addEventListener: (name: string, handler: (event: unknown) => void) => { handlers[name] = handler; } },
     caches: { open: async () => cache }, fetch, URL, Response,
   });
   async function request() {

@@ -89,7 +89,7 @@ export default async function SearchPage({ searchParams }: {
             <Link key={filter.value} href={`${ROUTE}?${new URLSearchParams({ q, kind: filter.value })}`}
               className={`btn touch ${filter.value === kind ? "solid" : "ghost"}`}
               aria-current={filter.value === kind ? "page" : undefined}>
-              {filter.label}
+              <Icon name="filter" size="sm" /> {filter.label}
             </Link>
           ))}
         </nav>
@@ -97,7 +97,7 @@ export default async function SearchPage({ searchParams }: {
         {visible.map((section) => (
           <section aria-labelledby={`search-results-${section.id}`} className="kblock" key={section.id}>
             <div className="bhead"><h2 id={`search-results-${section.id}`}>{section.label}</h2></div>
-            <ul className="search-page__results">
+            <div className="kblock__body"><ul className="search-page__results">
               {section.items.map((hit) => (
                 <li key={hit.id}>
                   <Link href={hit.href} className="sov__opt">
@@ -106,7 +106,7 @@ export default async function SearchPage({ searchParams }: {
                   </Link>
                 </li>
               ))}
-            </ul>
+            </ul></div>
           </section>
         ))}
         {!recordSearchFailed && visible.length === 0 && (

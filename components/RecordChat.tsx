@@ -133,7 +133,7 @@ export default function RecordChat({ type, id, name }: { type: ChatRecord; id: n
             {error ? <p role="alert" className="m-0 text-[length:var(--text-xs)]" style={{ color: "var(--danger)" }}>{error}</p> : null}
             <div role="toolbar" aria-label="ابزار نوشتن پیام" className="flex flex-wrap gap-2">
               <button type="button" className="btn ghost touch" disabled={busy} onClick={insertBullet}>
-                <Icon name="list" size="sm" /> افزودن مورد فهرست
+                <Icon name="plus" size="sm" /> افزودن مورد فهرست
               </button>
             </div>
             <form className="flex items-center gap-[var(--space-2)]" onSubmit={(e) => { e.preventDefault(); if (text.trim() && !busy) void send(); }}>

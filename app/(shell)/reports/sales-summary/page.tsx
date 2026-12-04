@@ -127,7 +127,7 @@ export default async function SalesHomePage() {
 
       <div>
         <div className="kblock">
-          <ChartFrame
+          <div className="kblock__body"><ChartFrame
             title="روند فروش"
             headingLevel={2}
             subtitle="فروش روزانه در هفت روز اخیر و هفت روز پیش از آن"
@@ -144,7 +144,7 @@ export default async function SalesHomePage() {
             empty="هنوز فروش تحویل‌شده‌ای برای رسم نمودار ثبت نشده است."
           >
             <SalesSpark points={spark} max={sparkMax} ariaLabel="نمودار فروش هفت روز گذشته" />
-          </ChartFrame>
+          </ChartFrame></div>
         </div>
 
         <SalesTeamCard

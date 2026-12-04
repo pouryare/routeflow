@@ -50,7 +50,6 @@ export default function DiscountSection({
   /** False for the owner, whose own discount applies at once. */
   needsApproval: boolean;
 }) {
-  const payerHeading = useRef<HTMLSpanElement>(null);
   if (!draft.open) {
     return (
       <section className="card p-[var(--space-4)]">
@@ -67,8 +66,6 @@ export default function DiscountSection({
   }
 
   const s = summarize(draft, total, payers, singleLinePacks);
-  const picked = new Set(draft.payers.map((p) => p.key));
-  const sharesShown = draft.payers.length > 1;
 
   return (
     <section className="card flex flex-col gap-[var(--space-3)] p-[var(--space-4)]" aria-label="تخفیف">
@@ -123,6 +120,34 @@ export default function DiscountSection({
         }}
       />
 
+      <DiscountPayers draft={draft} onChange={onChange} payers={payers} />
+
+      <div className="flex flex-col gap-[var(--space-1)] rounded-[var(--radius-md)] border border-[var(--border)] p-[var(--space-3)] text-[length:var(--text-sm)]" role="status">
+        {s.problem ? (
+          <span className="text-[var(--muted)]">{s.problem}</span>
+        ) : (
+          <>
+            <span className="tabular-nums">تخفیف {faToman(s.amount)} ({faNum(Math.round(s.percent * 100) / 100)}٪)</span>
+            <span className="tabular-nums text-[var(--muted)]">مبلغ بعد از تخفیف {faToman(s.net)}</span>
+          </>
+        )}
+        <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
+          {needsApproval
+            ? "اگر تخفیف از سقف شما بیشتر باشد، سفارش تا تأیید مسئول مربوط منتظر می‌ماند."
+            : "تخفیف شما به‌عنوان مدیرعامل با ثبت دلیل اعمال می‌شود."}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+function DiscountPayers({ draft, onChange, payers }: {
+  draft: DiscountDraft; onChange: (draft: DiscountDraft) => void; payers: Payer[];
+}) {
+  const payerHeading = useRef<HTMLSpanElement>(null);
+  const picked = new Set(draft.payers.map((payer) => payer.key));
+  const sharesShown = draft.payers.length > 1;
+  return <>
       {payers.length > 0 && (
         <div className="flex flex-col gap-[var(--space-2)]">
           <span ref={payerHeading} tabIndex={-1} className="text-[length:var(--text-xs)] text-[var(--muted)]">
@@ -161,7 +186,7 @@ export default function DiscountSection({
                 </div>
                 <button type="button" className="btn ghost touch" aria-label={`حذف سهم ${who?.name ?? "انتخاب‌شده"}`}
                   onClick={() => { payerHeading.current?.focus(); onChange(togglePayer(draft, p.key)); }}>
-                  <Icon name="minus" size="sm" /> حذف
+                  <Icon name="trash" size="sm" /> حذف سهم
                 </button>
               </li>
             );
@@ -169,23 +194,7 @@ export default function DiscountSection({
         </ul>
       )}
 
-      <div className="flex flex-col gap-[var(--space-1)] rounded-[var(--radius-md)] border border-[var(--border)] p-[var(--space-3)] text-[length:var(--text-sm)]" role="status">
-        {s.problem ? (
-          <span className="text-[var(--muted)]">{s.problem}</span>
-        ) : (
-          <>
-            <span className="tabular-nums">تخفیف {faToman(s.amount)} ({faNum(Math.round(s.percent * 100) / 100)}٪)</span>
-            <span className="tabular-nums text-[var(--muted)]">مبلغ بعد از تخفیف {faToman(s.net)}</span>
-          </>
-        )}
-        <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
-          {needsApproval
-            ? "اگر تخفیف از سقف شما بیشتر باشد، سفارش تا تأیید مسئول مربوط منتظر می‌ماند."
-            : "تخفیف شما به‌عنوان مدیرعامل با ثبت دلیل اعمال می‌شود."}
-        </span>
-      </div>
-    </section>
-  );
+  </>;
 }
 
 function DiscountExample({ kind }: { kind: keyof typeof examples }) {

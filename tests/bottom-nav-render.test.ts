@@ -33,7 +33,8 @@ describe("the phone's bottom bar", () => {
     path = "/finance/commission";
     const h = html("phone_sales");
     expect(h.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(h.slice(h.indexOf('aria-current="page"') - 120, h.indexOf('aria-current="page"') + 120)).toContain("aria-haspopup");
+    expect(h).toMatch(/data-active="true"/);
+    expect(h).toMatch(/href="\/finance\/commission"[^>]*aria-current="page"/);
   });
 
   it("the «بیشتر» sheet lists every other destination under its group heading", () => {
@@ -64,7 +65,8 @@ describe("the phone's bottom bar", () => {
     path = "/settings/security";
     const h = html("phone_sales");
     expect(h.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(h.slice(h.indexOf('aria-current="page"') - 120, h.indexOf('aria-current="page"') + 120)).toContain("aria-haspopup");
+    expect(h).toMatch(/data-active="true"/);
+    expect(h).toMatch(/href="\/settings\/security"[^>]*aria-current="page"/);
   });
 });
 

@@ -141,7 +141,7 @@ export default function ScheduleBoard({
           setAgendaOpen(false);
           setCreateFlow((flow) => ({ key: flow.key + 1, open: true }));
         }}>
-          <Icon name="calendar-plus" size="sm" /> افزودن بازدید
+          <Icon name="plus" size="sm" /> افزودن بازدید
         </Button>
       )}
     </div>
@@ -159,14 +159,14 @@ export default function ScheduleBoard({
             <li key={date} className="rounded-lg border border-border bg-surface p-2">
               <Button variant="secondary" className="touch w-full" onPress={() => showDay(date)}
                 aria-label={`نمای روز ${faJalaliDate(date)}`}>
-                {faJalaliDate(date)}
+                <Icon name="calendar" size="sm" /> {faJalaliDate(date)}
               </Button>
               <ul className="m-0 mt-2 grid list-none gap-2 p-0">
                 {dayVisits.map((visit) => (
                   <li key={`visit-${visit.id}`}>
                     <button type="button" className="touch w-full rounded-md bg-surface-raised p-2 text-start"
                       onClick={() => showDay(date)}>
-                      <strong className="block">{visit.who}</strong>
+                      <Icon name="calendar" size="sm" /><strong className="block">{visit.who}</strong>
                       <span>{tripPurpose(visit.purpose)?.label ?? "بازدید"}</span>
                     </button>
                   </li>
@@ -175,7 +175,7 @@ export default function ScheduleBoard({
                   <li key={`run-${run.id}`}>
                     <button type="button" className="touch w-full rounded-md bg-surface-raised p-2 text-start"
                       onClick={() => showDay(date)}>
-                      <strong className="block">مسیر {run.driver}</strong>
+                      <Icon name="truck" size="sm" /><strong className="block">مسیر {run.driver}</strong>
                       <span>{faNum(run.stops)} توقف</span>
                     </button>
                   </li>
@@ -372,16 +372,18 @@ export default function ScheduleBoard({
           </div>
           <CardHelp id="card.schedule-day" />
         </div>
-        <div className="hidden md:grid gap-3 px-3 pb-3">{actions}{agenda}</div>
-        <div className="md:hidden px-3 pb-3">
-          <Button variant="secondary" className="touch" aria-haspopup="dialog" aria-expanded={agendaOpen} onPress={() => setAgendaOpen(true)}>
-            <Icon name="calendar" size="sm" /> باز کردن برنامهٔ روز
-          </Button>
+        <div className="kblock__body">
+          <div className="hidden md:grid gap-3">{actions}{agenda}</div>
+          <div className="md:hidden">
+            <Button variant="secondary" className="touch" aria-haspopup="dialog" aria-expanded={agendaOpen} onPress={() => setAgendaOpen(true)}>
+              <Icon name="calendar" size="sm" /> باز کردن برنامهٔ روز
+            </Button>
+          </div>
+          <BottomSheet open={agendaOpen} title={`برنامهٔ ${faJalaliDate(selIso)}`}
+            closeLabel="بستن برنامهٔ روز" onClose={() => setAgendaOpen(false)}>
+            <div className="grid gap-3">{actions}{agenda}</div>
+          </BottomSheet>
         </div>
-        <BottomSheet open={agendaOpen} title={`برنامهٔ ${faJalaliDate(selIso)}`}
-          closeLabel="بستن برنامهٔ روز" onClose={() => setAgendaOpen(false)}>
-          <div className="grid gap-3">{actions}{agenda}</div>
-        </BottomSheet>
       </div>
       {editing && <ScheduleVisitEditor key={editing.id} visit={editing} onClose={() => setEditing(null)} onSaved={saved} />}
       {createFlow.key > 0 && (
