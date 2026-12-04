@@ -70,8 +70,9 @@ export default function BasicsStep({ api, prefillPhone, onOpenExisting, onReques
   const shown = emptyKey || checkPending ? [] : matches;
   const phoneHits = shown.filter((m) => m.kind === "phone" || m.kind === "instagram");
   const nameHits = shown.filter((m) => m.kind === "name");
-  const accepted = new Set(phoneHits.filter((match) => match.reachable && match.id === branchOf).map((match) => match.phone ?? match.kind));
-  const branchOk = phoneHits.length > 0 && phoneHits.every((match) => accepted.has(match.phone ?? match.kind));
+  const matchKey = (match: DupMatch) => match.phone ?? match.kind;
+  const accepted = new Set(phoneHits.filter((match) => match.reachable && match.id === branchOf).map(matchKey));
+  const branchOk = phoneHits.length > 0 && phoneHits.every((match) => accepted.has(matchKey(match)));
   const invalid = phones.some((phone) => !!phone.trim() && !normPhone(phone));
   const blocked = (phoneHits.length > 0 && !branchOk) || invalid || checkPending || checkFailedShown;
   const request = async (phone: string | undefined) => {
