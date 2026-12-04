@@ -164,7 +164,7 @@ export function appTabs(session: { role: Role }): AppTab[] {
     { href: "/admin/status", label: "وضعیت سامانه", group: "org", ready: isOwner(r) },
     { href: "/admin/storage", label: "فضای ذخیره‌سازی", group: "org", ready: isOwner(r) },
     { href: "/admin/data", label: "داده‌ها", group: "org", ready: isOwner(r) },
-    { href: "/admin/companies", label: "شرکت‌ها", group: "org", ready: r === "platform_owner" },
+    { href: "/admin/companies", label: r === "platform_owner" ? "شرکت‌ها" : "شرکت من", group: "org", ready: isOwner(r) },
     { href: "/admin/holidays", label: "تعطیلات", group: "org", ready: isOwner(r) },
 
     { href: "/learning/academy", label: "آموزش", group: "learning", ready: true },

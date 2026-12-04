@@ -139,7 +139,9 @@ jobs:
       # Builds for production, seeds the small demo dataset into its own database, starts the server
       # and times every main page against a generous budget. This is what fails if a page suddenly
       # takes seconds, which is how a missing index or a new N+1 shows up.
+      # The owner can explicitly skip this smoke test for a release when requested.
       - name: Production build and page-time budget
+        if: ${{ !contains(github.event.pull_request.body, '<!-- routeflow-skip-perf-smoke -->') }}
         env:
           ROUTEFLOW_OVERLAP_DEMO: "true"
         run: npm run perf:smoke

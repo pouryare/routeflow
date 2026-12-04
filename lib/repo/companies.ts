@@ -18,6 +18,7 @@ export interface CompanyRow {
   name: string;
   active: number;
   has_logo: boolean;
+  preline_color: string | null;
   created_at: string;
   users: number;
   domains: CompanyDomainRow[];
@@ -38,11 +39,11 @@ export async function listCompanies(): Promise<CompanyRow[]> {
   const db = getDb();
   const orgs = (await db
     .prepare(
-      `SELECT o.id, o.name, o.active, o.created_at, (o.logo_data IS NOT NULL) AS has_logo,
+      `SELECT o.id, o.name, o.active, o.created_at, o.preline_color, (o.logo_data IS NOT NULL) AS has_logo,
               (SELECT COUNT(*) FROM users u WHERE u.organization_id = o.id AND u.active = 1) AS users
        FROM organizations o ORDER BY o.name`
     )
-    .all()) as unknown as { id: number; name: string; active: number; created_at: string; has_logo: boolean | number; users: number | string }[];
+    .all()) as unknown as { id: number; name: string; active: number; created_at: string; preline_color: string | null; has_logo: boolean | number; users: number | string }[];
   const doms = (await db
     .prepare("SELECT id, organization_id, hostname, status, last_checked_at, last_error, arvan_cname FROM company_domains ORDER BY id")
     .all()) as unknown as (CompanyDomainRow & { organization_id: number })[];
@@ -52,11 +53,18 @@ export async function listCompanies(): Promise<CompanyRow[]> {
     active: o.active,
     created_at: o.created_at,
     has_logo: !!o.has_logo,
+    preline_color: o.preline_color,
     users: Number(o.users),
     domains: doms
       .filter((d) => d.organization_id === o.id)
       .map((d) => ({ id: d.id, hostname: d.hostname, status: d.status, last_checked_at: d.last_checked_at, last_error: d.last_error, arvan_cname: d.arvan_cname })),
   }));
+}
+
+/** The current company only, for its owner’s settings page. */
+export async function ownCompany(id: number): Promise<CompanyRow | null> {
+  const row = await getDb().prepare("SELECT id, name, active, created_at, preline_color, (logo_data IS NOT NULL) AS has_logo FROM organizations WHERE id = ?").get(id) as { id: number; name: string; active: number; created_at: string; preline_color: string | null; has_logo: boolean } | undefined;
+  return row ? { ...row, has_logo: !!row.has_logo, users: 0, domains: [] } : null;
 }
 
 interface NewCompany {
@@ -95,11 +103,12 @@ export async function createCompany(c: NewCompany): Promise<number> {
 
 export async function updateCompany(
   id: number,
-  f: { name?: string; active?: boolean; logo?: { data: Buffer; type: LogoType } | "remove" }
+  f: { name?: string; active?: boolean; preline_color?: string; logo?: { data: Buffer; type: LogoType } | "remove" }
 ): Promise<boolean> {
   const sets: string[] = [];
   const vals: (string | number)[] = [];
   if (f.name !== undefined) { sets.push("name = ?"); vals.push(f.name); }
+  if (f.preline_color !== undefined) { sets.push("preline_color = ?"); vals.push(f.preline_color); }
   if (f.active !== undefined) { sets.push("active = ?"); vals.push(f.active ? 1 : 0); }
   if (f.logo === "remove") sets.push("logo_data = NULL", "logo_type = NULL");
   else if (f.logo) { sets.push("logo_data = ?", "logo_type = ?"); vals.push(f.logo.data.toString("base64"), f.logo.type); }

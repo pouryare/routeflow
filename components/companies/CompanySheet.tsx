@@ -11,6 +11,8 @@ import SectionHead from "@/components/meridian/SectionHead";
 import { friendlyError } from "@/lib/userMessage";
 import { generatePassword, suggestOwnerUsername } from "@/lib/credentials";
 import { logoFromFile } from "./logo";
+import { DEFAULT_PRELINE_COLOR, PRELINE_COLORS, isPrelineColor } from "@/lib/prelineColors";
+import { invalidatePrefs } from "@/lib/prefsOnce";
 import type { CompanyRow } from "@/lib/repo/companies";
 
 function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
@@ -32,6 +34,7 @@ export default function CompanySheet({ editing, onClose, onSaved, onAddAddress }
   onAddAddress?: () => void;
 }) {
   const [name, setName] = useState(editing?.name ?? "");
+  const [color, setColor] = useState(() => isPrelineColor(editing?.preline_color) ? editing.preline_color : DEFAULT_PRELINE_COLOR);
   const [hostname, setHostname] = useState("");
   // The first owner's login is offered, not asked for: «taminodis.admin», «مدیر <نام شرکت>» and a strong
   // password made here. Each stays the offer until the person types in it.
@@ -46,7 +49,7 @@ export default function CompanySheet({ editing, onClose, onSaved, onAddAddress }
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const dirty = !!(name !== (editing?.name ?? "") || hostname || typedUser !== null || typedDisplay !== null || logo !== undefined);
+  const dirty = !!(name !== (editing?.name ?? "") || hostname || typedUser !== null || typedDisplay !== null || logo !== undefined || (editing && color !== (isPrelineColor(editing.preline_color) ? editing.preline_color : DEFAULT_PRELINE_COLOR)));
   const shown = logo === undefined ? null : logo;
   const ready = name.trim() && (editing || (username.trim() && displayName.trim() && password.length >= 8));
 
@@ -65,7 +68,7 @@ export default function CompanySheet({ editing, onClose, onSaved, onAddAddress }
     setError(null);
     try {
       const body = editing
-        ? { name: name.trim(), ...(logo !== undefined ? { logo } : {}) }
+        ? { name: name.trim(), preline_color: color, ...(logo !== undefined ? { logo } : {}) }
         : { name: name.trim(), hostname: hostname.trim(), logo: logo ?? undefined, username: username.trim(), display_name: displayName.trim(), password };
       const res = await sendUpload(editing ? `/api/admin/companies/${editing.id}` : "/api/admin/companies", { fields: body, attachment: "logo" }, {
         method: editing ? "PATCH" : "POST",
@@ -75,6 +78,7 @@ export default function CompanySheet({ editing, onClose, onSaved, onAddAddress }
         setError(friendlyError(data.error, "ذخیره نشد؛ دوباره تلاش کنید"));
         return;
       }
+      invalidatePrefs();
       onSaved();
     } catch {
       setError("ذخیره نشد؛ دوباره تلاش کنید");
@@ -89,6 +93,8 @@ export default function CompanySheet({ editing, onClose, onSaved, onAddAddress }
         <Field label="نام شرکت">
           <FieldInput value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="تامینو" data-tour="company-name" />
         </Field>
+
+        {editing && <fieldset className="flex flex-wrap gap-2"><legend>رنگ پیش‌فرض شرکت</legend>{PRELINE_COLORS.map((option) => <button key={option.id} type="button" className="btn ghost touch" aria-pressed={color === option.id} onClick={() => setColor(option.id)}><span aria-hidden="true" className="size-4 rounded-full border border-border" style={{ backgroundColor: option.swatch }} />{option.label}{color === option.id && <Icon name="check" size="sm" />}</button>)}</fieldset>}
 
         <div className="flex items-center gap-[var(--space-3)]" data-tour="company-logo">
           {shown ? (
