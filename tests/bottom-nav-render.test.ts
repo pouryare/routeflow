@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => path, useRouter: () => ({
 describe("the shared navigation rail", () => {
   const html = (role: Parameters<typeof appTabs>[0]["role"]) =>
     renderToStaticMarkup(createElement(AppNavigation, {
-      tabs: appTabs({ role }), account: accountLinks({ role }), banners: null, children: null,
+      tabs: appTabs({ role }), account: accountLinks({ role }), banners: null,
     }));
 
   it("shows allowed groups as labeled icon buttons", () => {

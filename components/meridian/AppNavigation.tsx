@@ -32,7 +32,7 @@ export default function AppNavigation({ tabs, account, banners, children }: {
   tabs: AppTab[];
   account: AccountLink[];
   banners: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const pathname = usePathname();
   const desktop = useSyncExternalStore(subscribe, docked, () => false);
