@@ -12,6 +12,13 @@ export interface PrefsAnswer {
 }
 
 let pending: Promise<PrefsAnswer> | null = null;
+export const PREFS_CHANGED_EVENT = "routeflow-prefs-changed";
+
+/** Drop the cache after a saved preference or an account switch. */
+export function invalidatePrefs() {
+  pending = null;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(PREFS_CHANGED_EVENT));
+}
 
 export function prefsOnce(): Promise<PrefsAnswer> {
   pending ??= fetch("/api/prefs", { cache: "no-store" }).then(async (res) => ({
@@ -19,8 +26,9 @@ export function prefsOnce(): Promise<PrefsAnswer> {
     data: (await res.json().catch(() => null)) as Record<string, unknown> | null,
   }));
   // A failed request (offline) is not kept, so the next caller tries again.
-  pending.catch(() => {
-    pending = null;
+  const request = pending;
+  request.catch(() => {
+    if (pending === request) pending = null;
   });
-  return pending;
+  return request;
 }

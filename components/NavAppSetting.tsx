@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Radio, RadioGroup } from "@heroui/react";
 import { Icon } from "@/components/meridian/Icon";
 import {
   DEFAULT_NAV_APP,
@@ -34,11 +35,15 @@ export function useNavApp(): [NavAppId, (id: NavAppId) => void] {
       }
     };
     read();
-    window.addEventListener(CHANGE_EVENT, read);
+    const apply = (event: Event) => {
+      const choice: unknown = (event as CustomEvent<unknown>).detail;
+      if (isNavAppId(choice)) setApp(choice);
+    };
+    window.addEventListener(CHANGE_EVENT, apply);
     // Fires for changes made in *other* tabs; the custom event covers this one.
     window.addEventListener("storage", read);
     return () => {
-      window.removeEventListener(CHANGE_EVENT, read);
+      window.removeEventListener(CHANGE_EVENT, apply);
       window.removeEventListener("storage", read);
     };
   }, []);
@@ -50,7 +55,7 @@ export function useNavApp(): [NavAppId, (id: NavAppId) => void] {
     } catch {
       // Not remembered, but applied for this session.
     }
-    window.dispatchEvent(new Event(CHANGE_EVENT));
+    window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: id }));
   }
 
   return [app, choose];
@@ -70,58 +75,26 @@ export default function NavAppSetting() {
         هر دکمه «مسیریابی» در برنامه با این باز می‌شود.
       </p>
 
-      <div className="flex flex-col gap-1">
-        {NAV_APPS.map((a) => {
-          const active = app === a.id;
-          return (
-            <div
-              key={a.id}
-              className={`rounded-[var(--radius-md)] border px-2.5 py-2 transition-colors duration-[var(--dur-base)] ease-[var(--ease-out)] ${
-                active ? "border-accent bg-accent/10" : "border-border"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => choose(a.id)}
-                  role="radio"
-                  aria-checked={active}
-                  className="flex min-w-0 flex-1 items-center gap-2 text-right"
-                >
-                  <Icon name="check" size="md" />
-                  <span
-                    aria-hidden="true"
-                    className={`h-3 w-3 shrink-0 rounded-full border ${
-                      active ? "border-accent bg-accent" : "border-border-strong"
-                    }`}
-                  />
-                  <span className={`text-[length:var(--text-sm)] ${active ? "text-accent" : "text-text"}`}>
-                    {a.label}
-                  </span>
-                  {/* Said out loud rather than assumed: two of these formats could not
-                      be checked against vendor documentation, and presenting them with
-                      the same confidence as the other two would be a small lie that
-                      costs a wrong turn. */}
-                  {!a.verified && (
-                    <span className="shrink-0 text-[length:var(--text-xs)] text-warn">تأییدنشده</span>
-                  )}
-                </button>
-
-                {/* Five seconds on the sofa instead of a surprise at a junction. */}
-                <a
-                  href={navigateUrl(a.id, NAV_TEST_POINT, NAV_TEST_LABEL)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 shrink-0 rounded-[var(--radius-sm)] border border-border px-2 py-1 text-[length:var(--text-xs)] text-text-muted transition-colors duration-[var(--dur-base)] ease-[var(--ease-out)] hover:border-accent hover:text-accent"
-                >
-                  <Icon name="external-link" size="sm" />
-                  امتحان
-                </a>
-              </div>
-              <p className="mt-1 text-[length:var(--text-xs)] leading-5 text-text-faint">{a.note}</p>
+      <RadioGroup aria-label="برنامه مسیریابی" value={app}
+        onChange={(value) => { if (isNavAppId(value)) choose(value); }}>
+        {NAV_APPS.map((option) => (
+          <Radio key={option.id} value={option.id} className="rounded-[var(--radius-md)] border border-border p-2 data-selected:border-accent">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <Radio.Content className="touch min-h-11 min-w-0 flex-1">
+                <Radio.Control><Radio.Indicator /></Radio.Control>
+                <span>{option.label}</span>
+                {!option.verified && <span className="text-xs text-warn">تأییدنشده</span>}
+              </Radio.Content>
+              <a href={navigateUrl(option.id, NAV_TEST_POINT, NAV_TEST_LABEL)}
+                target="_blank" rel="noopener noreferrer" aria-label={`امتحان مسیریابی با ${option.label}`}
+                className="touch inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-border px-2 text-sm">
+                <Icon name="external-link" size="sm" /> امتحان
+              </a>
             </div>
-          );
-        })}
-      </div>
+            <p className="m-0 text-sm leading-5 text-text-muted">{option.note}</p>
+          </Radio>
+        ))}
+      </RadioGroup>
 
       <p className="mt-2 text-[length:var(--text-xs)] leading-5 text-text-faint">
         دکمه «امتحان» باید {NAV_TEST_LABEL} را نشان دهد. اگر برنامه‌ای جای دیگری را باز کرد یا اصلاً باز نشد،

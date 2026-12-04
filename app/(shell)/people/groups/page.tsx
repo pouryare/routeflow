@@ -9,6 +9,8 @@ import GroupTerritoryEditor from "@/components/GroupTerritoryEditor";
 import type { DistrictProperties } from "@/lib/types";
 import { faNum } from "@/lib/format";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
+import CardTable from "@/components/CardTable";
+import BottomSheet from "@/components/mobile/BottomSheet";
 
 interface GroupRow {
   id: number;
@@ -34,9 +36,9 @@ export default function AdminGroupsPage() {
   const [name, setName] = useState("");
   // Deleting a group cannot be undone, so it takes a second tap on an explicitly worded button.
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
-  // The group being renamed, with the name as typed. An in-page form, not a browser prompt,
-  // so its buttons can say what they do.
   const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null);
+  const [renameSaving, setRenameSaving] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
   const [color, setColor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,18 +78,32 @@ export default function AdminGroupsPage() {
     }
   }
 
-  async function rename(g: GroupRow, nextName: string) {
-    const next = nextName.trim();
+  const renamedGroup = groups?.find((group) => group.id === renaming?.id);
+  function closeRename() {
+    if (renameSaving) return;
     setRenaming(null);
-    if (!next || next === g.name) return;
-    const res = await fetch(`/api/admin/groups/${g.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: next }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.ok) setError(friendlyError(data.error, "نام گروه تغییر نکرد؛ دوباره تلاش کنید"));
-    else await load();
+    setRenameError(null);
+  }
+  async function rename(event: React.FormEvent) {
+    event.preventDefault();
+    if (!renaming || renameSaving || !renaming.name.trim()) return;
+    const next = renaming.name.trim();
+    if (next === renamedGroup?.name) return closeRename();
+    setRenameError(null);
+    setRenameSaving(true);
+    try {
+      const response = await fetch(`/api/admin/groups/${renaming.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: next }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) throw new Error(friendlyError(data.error, "نام گروه تغییر نکرد؛ دوباره تلاش کنید"));
+      setGroups((current) => current?.map((group) => group.id === renaming.id ? { ...group, name: next } : group) ?? null);
+      setRenaming(null);
+    } catch (reason) {
+      setRenameError(friendlyError(reason instanceof Error ? reason.message : null, "نام گروه تغییر نکرد؛ دوباره تلاش کنید"));
+    } finally {
+      setRenameSaving(false);
+    }
   }
 
   async function recolor(g: GroupRow, next: string) {
@@ -122,7 +138,7 @@ export default function AdminGroupsPage() {
 
   return (
     <>
-    <div className="flex flex-col gap-[var(--space-4)]">
+    <div className="flex flex-col gap-[var(--space-4)]" data-preline-demo>
 
       {error && (
         <p role="alert" className="rounded-md border border-crit/40 bg-crit/10 px-3 py-2 text-sm text-crit">
@@ -178,79 +194,49 @@ export default function AdminGroupsPage() {
         ) : groups.length === 0 ? (
           <p className="text-sm text-text-muted">هنوز گروهی نساخته‌اید. نام گروه را بنویسید و «ساخت گروه» را بزنید.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <CardTable className="people-directory">
+            <thead><tr><th scope="col">گروه</th><th scope="col">اعضا و محدوده‌ها</th><th scope="col">تقسیم سرنخ</th><th scope="col">رنگ</th><th scope="col"><span className="sr-only">عملیات</span></th></tr></thead>
+            <tbody>
             {groups.map((g) => (
-              <li
-                key={g.id}
-                className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-surface-raised px-3 py-2"
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-3 shrink-0 rounded-full"
-                  style={{ background: g.color ?? "var(--neutral)" }}
-                />
-                <span className="flex-1 text-sm font-medium text-text">{g.name}</span>
-                <span className="font-mono text-xs text-text-muted">
+              <tr key={g.id}>
+                <td>
+                  <span className="people-directory__profile">
+                    <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ background: g.color ?? "var(--neutral)" }} />
+                    <strong>{g.name}</strong>
+                  </span>
+                </td>
+                <td className="text-xs text-text-muted">
                   {faNum(g.district_count)} محدوده · {faNum(g.user_count)} کاربر
-                </span>
-                <div className="w-full">
+                </td>
+                <td>
                   <p className="mb-1 text-xs text-text-muted">سرنخ تازهٔ بدون صاحب</p>
                   <ChipGroup wrap group={{ id: `assign-${g.id}`, label: `تقسیم سرنخ ${g.name}`, mode: "single", value: g.assign_mode, options: ASSIGN_OPTIONS, onChange: (v) => void setAssign(g, v as string) }} />
-                </div>
-                <div className="flex gap-1">
+                </td>
+                <td><div className="flex flex-wrap gap-1">
                   {palette.map((c) => (
                     <button
                       key={c}
                       type="button"
                       aria-label={`رنگ ${c} برای ${g.name}`}
+                      aria-pressed={g.color === c}
                       onClick={() => recolor(g, c)}
-                      style={{ background: c }}
-                      className={`grid size-5 place-items-center rounded-full ${g.color === c ? "ring-2 ring-text" : "opacity-60"}`}
+                      className="touch grid min-w-11 place-items-center rounded"
                     >
-                      {g.color === c ? <Icon name="check" size="sm" className="text-[var(--surface)]" /> : null}
+                      <span className="grid size-6 place-items-center rounded-full" style={{ background: c }}>
+                        {g.color === c ? <Icon name="check" size="sm" className="text-[var(--surface)]" /> : null}
+                      </span>
                     </button>
                   ))}
-                </div>
-                {renaming?.id === g.id ? (
-                  <span className="flex flex-wrap items-center gap-[var(--space-2)] text-xs">
-                    <FieldInput
-                      autoFocus
-                      value={renaming.name}
-                      onChange={(e) => setRenaming({ id: g.id, name: e.target.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") void rename(g, renaming.name);
-                        if (e.key === "Escape") setRenaming(null);
-                      }}
-                      placeholder="نام تازهٔ گروه" aria-label="نام تازهٔ گروه"
-                      
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void rename(g, renaming.name)}
-                      className="cursor-pointer text-accent transition-colors hover:underline"
-                    >
-                      <Icon name="save" size="md" />
-                      ذخیرهٔ نام گروه
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRenaming(null)}
-                      className="cursor-pointer text-text-muted transition-colors hover:text-text"
-                    >
-                      <Icon name="x" size="md" />
-                      انصراف از تغییر نام
-                    </button>
-                  </span>
-                ) : (
+                </div></td>
+                <td>
                   <button
                     type="button"
                     onClick={() => setRenaming({ id: g.id, name: g.name })}
-                    className="cursor-pointer text-xs text-text-muted transition-colors hover:text-accent"
+                    className="btn ghost touch text-xs"
                   >
                     <Icon name="edit" size="md" />
                     تغییر نام گروه
                   </button>
-                )}
                 {confirmingId === g.id ? (
                   <span className="flex flex-wrap items-center gap-[var(--space-2)] text-xs">
                     <span className="text-text-muted">محدوده‌های «{g.name}» بدون گروه می‌شوند و این کار برگشت ندارد.</span>
@@ -275,17 +261,40 @@ export default function AdminGroupsPage() {
                   <button
                     type="button"
                     onClick={() => setConfirmingId(g.id)}
-                    className="cursor-pointer text-xs text-text-muted transition-colors hover:text-crit"
+                    className="btn ghost touch text-xs"
                   >
                     <Icon name="trash" size="md" />
                     حذف گروه
                   </button>
                 )}
-              </li>
+                </td>
+              </tr>
             ))}
-          </ul>
+            </tbody>
+          </CardTable>
         )}
       </section>
+      {renaming && (
+        <BottomSheet open title="تغییر نام گروه" closeLabel="بستن ویرایش گروه" onClose={closeRename}
+          dirty={renaming.name !== renamedGroup?.name && !renameSaving}>
+          <form className="grid gap-3 p-3" onSubmit={rename}>
+            <label className="grid gap-1">نام گروه
+              <FieldInput value={renaming.name} disabled={renameSaving} aria-invalid={Boolean(renameError)}
+                aria-describedby={renameError ? "group-rename-error" : undefined}
+                onChange={(event) => { setRenameError(null); setRenaming({ ...renaming, name: event.target.value }); }} />
+            </label>
+            {renameError && <p id="group-rename-error" className="text-crit" role="alert">{renameError}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className="btn solid touch" disabled={renameSaving || !renaming.name.trim()}>
+                <Icon name="save" size="sm" /> {renameSaving ? "در حال ذخیره…" : "ذخیرهٔ نام گروه"}
+              </button>
+              <button type="button" className="btn ghost touch" disabled={renameSaving} onClick={closeRename}>
+                <Icon name="x" size="sm" /> انصراف از ویرایش
+              </button>
+            </div>
+          </form>
+        </BottomSheet>
+      )}
 
       {groups && groups.length > 0 && (
         <GroupTerritoryEditor districts={districts} groups={groups} onSaved={load} />

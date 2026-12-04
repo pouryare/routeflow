@@ -9,6 +9,7 @@ export const TIMELINE_KIND_LABEL: Record<TimelineKind, string> = {
 };
 export interface TimelineItem {
   kind: TimelineKind; id: number; at: string; title: string; sub: string | null;
+  activityType?: string; photos?: { id: number; caption: string | null }[];
   who: string | null; href: string | null; tone: "muted" | "bad" | "good" | null;
 }
 export type TimelineCursor = Pick<TimelineItem, "at" | "id" | "kind">;

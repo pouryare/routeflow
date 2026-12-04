@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
 import { getSessionFromCookies, type Session } from "@/lib/session";
 import { planViewData, runsViewData } from "@/lib/repo/scheduleView";
-import { faJalaliDate, toJalali, jalaliToIsoDate, jalaliMonthGrid, jalaliMonthLength } from "@/lib/jalali";
+import { faJalaliDate, toJalali, jalaliToIsoDate, jalaliMonthGrid, jalaliMonthLength, tehranTodayIso } from "@/lib/jalali";
 import { monthConditions, worstCondition, CONDITION_LABEL } from "@/lib/weather/calendarForecast";
 import { snapshotsInRange } from "@/lib/repo/weather";
 import { listHolidaysForMonth } from "@/lib/repo/holidays";
@@ -16,9 +16,11 @@ import PageHeader from "@/components/meridian/PageHeader";
 import { Icon } from "@/components/meridian/Icon";
 import ViewTabs, { type ViewTab } from "@/components/meridian/ViewTabs";
 import { oneOf, type SearchParams } from "@/lib/viewParam";
-import { isVanRole } from "@/lib/roles";
+import { MANAGE_ROLES, isVanRole } from "@/lib/roles";
 import RunsViewClient from "@/components/sales/RunsViewClient";
 import type { ReactNode } from "react";
+import { addDaysIso } from "@/lib/flows/dates";
+import { customersFor } from "@/lib/repo/sessionReads";
 import { pageMetadata } from "@/lib/pageMeta";
 import type { Metadata } from "next";
 import LiveRefresh from "@/components/LiveRefresh";
@@ -150,28 +152,38 @@ async function RunsView({ session }: { session: Session }) {
  *  every test asking "does this page have a header?" reported green. Symmetry with RunsView
  *  is the fix — two views, two components, one place that renders the chrome.
  */
-async function PlanView({ session }: { session: Session }) {
-  const today = toJalali(new Date().toISOString())!;
-  const grid = jalaliMonthGrid(today.jy, today.jm);
+async function PlanView({ session, month, day }: { session: Session; month?: string; day?: string }) {
+  const today = toJalali(tehranTodayIso())!;
+  const requested = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month ?? "");
+  const year = Number(requested?.[1]);
+  const validMonth = requested && year >= 1000 && year < 3178;
+  const jy = validMonth ? year : today.jy;
+  const jm = validMonth ? Number(requested[2]) : today.jm;
+  const currentMonth = jy === today.jy && jm === today.jm;
+  const grid = jalaliMonthGrid(jy, jm);
+  const canEdit = MANAGE_ROLES.includes(session.role);
 
   // The whole Persian month, so the calendar's marks and the rail agree.
-  const from = jalaliToIsoDate(today.jy, today.jm, 1);
-  const to = jalaliToIsoDate(today.jy, today.jm, grid.days.length);
+  const from = jalaliToIsoDate(jy, jm, 1);
+  const to = jalaliToIsoDate(jy, jm, grid.days.length);
 
-  const { runs, visits } = await planViewData(session, from, to);
+  const [{ runs, visits }, customers] = await Promise.all([
+    planViewData(session, addDaysIso(from, -grid.leadingBlanks), addDaysIso(to, (7 - (grid.leadingBlanks + grid.days.length) % 7) % 7)),
+    canEdit ? customersFor(session) : [],
+  ]);
 
   // Which day-of-month carries work, for the calendar dots.
   const marks: Record<number, string[]> = {};
   for (const r of runs) {
     const j = toJalali(r.run_date);
-    if (!j) continue;
+    if (!j || j.jy !== jy || j.jm !== jm) continue;
     (marks[j.jd] ??= []).push("var(--accent)");
   }
   /* A visit's dot is the colour of what it is FOR, so a month reads as a pattern of
      purposes before it reads as a count of appointments. */
   for (const v of visits) {
     const j = toJalali(v.planned_date);
-    if (!j) continue;
+    if (!j || j.jy !== jy || j.jm !== jm) continue;
     (marks[j.jd] ??= []).push(tripPurpose(v.purpose)?.dot ?? "var(--muted)");
   }
 
@@ -183,8 +195,8 @@ async function PlanView({ session }: { session: Session }) {
    *  independent — a holiday never touches routing, and the forecast never touches a plan. */
   const weatherIso = monthConditions(
     await snapshotsInRange(
-      jalaliToIsoDate(today.jy, today.jm, 1).slice(0, 10),
-      jalaliToIsoDate(today.jy, today.jm, jalaliMonthLength(today.jy, today.jm)).slice(0, 10),
+      jalaliToIsoDate(jy, jm, 1).slice(0, 10),
+      jalaliToIsoDate(jy, jm, jalaliMonthLength(jy, jm)).slice(0, 10),
     ),
   );
   /* Icon AND Persian name. Three conditions share the `fog` glyph, so an icon alone cannot
@@ -192,7 +204,7 @@ async function PlanView({ session }: { session: Session }) {
      signal in this app. */
   const weatherMarks: Record<number, { icon: IconName; label: string }> = {};
   for (let d = 1; d <= grid.days.length; d++) {
-    const worst = worstCondition(weatherIso[jalaliToIsoDate(today.jy, today.jm, d)] ?? []);
+    const worst = worstCondition(weatherIso[jalaliToIsoDate(jy, jm, d)] ?? []);
     if (worst) weatherMarks[d] = { icon: CONDITION_ICON[worst], label: CONDITION_LABEL[worst] };
   }
 
@@ -206,7 +218,7 @@ async function PlanView({ session }: { session: Session }) {
   const airByDay = new Map<number, AirBand>();
 
   const holidaysByDay = new Map<number, { title_fa: string; kind: "official" | "commemorative" }>();
-  for (const h of await listHolidaysForMonth(today.jy, today.jm)) {
+  for (const h of await listHolidaysForMonth(jy, jm)) {
     if (h.jd >= 1 && h.jd <= grid.days.length) holidaysByDay.set(h.jd, h);
   }
 
@@ -239,9 +251,13 @@ async function PlanView({ session }: { session: Session }) {
       </p>
 
       <ScheduleBoard
-        jy={today.jy}
-        jm={today.jm}
-        today={today.jd}
+        key={`${jy}-${jm}`}
+        jy={jy}
+        jm={jm}
+        today={currentMonth ? today.jd : 0}
+        initialDay={day && /^\d{1,2}$/.test(day) ? Number(day) : undefined}
+        canEdit={canEdit}
+        customers={customers.map(({ id, business_name, customer_code }) => ({ id, business_name, customer_code }))}
         leadingBlanks={grid.leadingBlanks}
         days={grid.days.length}
         runs={runs}
@@ -286,7 +302,7 @@ export default async function SchedulePage({
       {view === "runs" ? (
         <RunsView session={session} />
       ) : (
-        <PlanView session={session} />
+        <PlanView session={session} month={typeof params.month === "string" ? params.month : undefined} day={typeof params.day === "string" ? params.day : undefined} />
       )}
     </ScheduleChrome>
   );

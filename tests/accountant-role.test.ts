@@ -1,8 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { ACCOUNTING_ROLES, ROLE_LABEL, isAccountantPath, homePathFor } from "@/lib/roles";
-import { canReadAccounting } from "@/lib/accountingGate";
+import path from "node:path";
+import os from "node:os";
+import { randomUUID } from "node:crypto";
 
 process.env.SESSION_SECRET = "test-secret";
+process.env.ROUTEFLOW_DB_PATH = path.join(os.tmpdir(), `rf-accountant-${randomUUID()}.db`);
+const { canReadAccounting } = await import("@/lib/accountingGate");
 const { getDb } = await import("@/lib/db");
 const { accountIdByCode } = await import("@/lib/repo/ledger");
 const { postManualJournal, reverseManualJournal } = await import("@/lib/repo/manualJournal");

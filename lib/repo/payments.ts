@@ -19,6 +19,9 @@ import { postReceipt, postReceiptReversal, receiptJournalIdFor } from "./ledgerP
 import { round } from "@/lib/database/dialect";
 import { SELF_UNDO_METHODS, withinUndoWindow } from "@/lib/undoWindow";
 import { thresholdsFor } from "@/lib/repo/thresholds";
+import { escapeLike, normalisePersian } from "@/lib/persian";
+import { assignedGroupIds, type Session } from "@/lib/session";
+import { isOwner } from "@/lib/roles";
 export type { CustomerDebt };
 
 /** A refusal the caller shows the user, not a bug. */
@@ -401,9 +404,17 @@ export async function customerGroupOf(organizationId: number, customerId: number
 /** Who may see which receipts: the company's for an owner (`null`), a group's, or a salesperson's. */
 export type PaymentScope = { groupIds?: number[]; salespersonId?: number } | null;
 
+export function paymentScopeFor(session: Session): PaymentScope {
+  if (isOwner(session.role)) return null;
+  return session.role === "group_manager"
+    ? { groupIds: assignedGroupIds(session) }
+    : { salespersonId: session.user.id };
+}
+
 /** The filters the payments screen offers. Dates are Tehran calendar days, YYYY-MM-DD. */
 export interface PaymentFilter {
   customer_id?: number;
+  query?: string;
   method?: string;
   from?: string;
   to?: string;
@@ -432,6 +443,13 @@ function paymentWhere(organizationId: number, scope: PaymentScope, f: PaymentFil
       `(p.received_by = ? OR EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = p.customer_id AND o.organization_id = p.organization_id AND o.salesperson_user_id = ?))`
     );
     params.push(scope.salespersonId, scope.salespersonId);
+  }
+  const search = normalisePersian(f.query ?? "");
+  if (search) {
+    const fields = "c.business_name || ' ' || c.customer_code || ' ' || COALESCE(p.reference, '')";
+    const normalized = `LOWER(regexp_replace(translate(${fields}, 'يىكةأإآ۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩‌‍ـ', 'ییکهااا01234567890123456789'), '[ً-ْ]', '', 'g'))`;
+    clauses.push(`${normalized} LIKE ? ESCAPE '\\'`);
+    params.push(`%${escapeLike(search)}%`);
   }
   if (f.method) {
     clauses.push("p.method = ?");
@@ -462,7 +480,11 @@ export async function listPaymentsScoped(
   scope: { groupIds?: number[]; salespersonId?: number; customer_id?: number }
 ): Promise<PaymentRow[]> {
   const { customer_id, ...who } = scope;
-  const w = paymentWhere(organizationId, who, { customer_id, voided: "all" });
+  return await listFilteredPayments(organizationId, who, { customer_id, voided: "all" });
+}
+
+export async function listFilteredPayments(organizationId: number, scope: PaymentScope, filter: PaymentFilter): Promise<PaymentRow[]> {
+  const w = paymentWhere(organizationId, scope, filter);
   return await paymentsRepo
     .db()
     .prepare(
@@ -509,6 +531,13 @@ export async function getPayment(organizationId: number, id: number): Promise<Pa
   return await paymentsRepo.get(organizationId, id);
 }
 
+export async function paymentVisibleTo(session: Session, id: number): Promise<PaymentRow | undefined> {
+  const where = paymentWhere(session.organizationId, paymentScopeFor(session), { voided: "all" });
+  return await paymentsRepo.db().prepare(
+    `SELECT p.* FROM payments p JOIN customers c ON c.id = p.customer_id WHERE p.id = ? AND ${where.sql}`
+  ).get(id, ...where.params) as PaymentRow | undefined;
+}
+
 /** Record that a payment (a POS or card-to-card receipt) has a photo, and stamp the
  *  stem onto the payment. The image bytes are written by the route, like the customer
  *  photo path. One transaction. */
@@ -544,6 +573,12 @@ export async function allocationsOfPayment(
       "SELECT order_id, amount_toman FROM payment_allocations WHERE payment_id = ? ORDER BY id"
     )
     .all(paymentId) as unknown as { order_id: number | null; amount_toman: number }[];
+}
+
+export async function paymentAllocationEvents(paymentId: number) {
+  return await paymentsRepo.db().prepare(
+    "SELECT id, order_id, amount_toman, created_at FROM payment_allocations WHERE payment_id = ? ORDER BY created_at, id"
+  ).all(paymentId) as unknown as { id: number; order_id: number | null; amount_toman: number; created_at: string }[];
 }
 
 /** Replace a payment's allocations wholesale, inside one transaction.

@@ -19,4 +19,8 @@ describe("orders list filter (FB1)", () => {
     expect(filterOrders(list, { status: "void" }, "2026-11-13").map((x) => x.id)).toEqual([5]);
     expect(filterOrders(list, { day: "week" }, "2026-11-13").length).toBe(3);
   });
+  it("includes both endpoints of an explicit date range and applies text to the same rows", () => {
+    expect(filterOrders(list, { from: "2026-11-12", to: "2026-11-13", q: "۱۲۴" }, "2026-11-13").map((x) => x.id)).toEqual([124]);
+    expect(filterOrders(list, { to: "2026-11-12" }, "2026-11-13").map((x) => x.id)).toEqual([124]);
+  });
 });

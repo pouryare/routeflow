@@ -1,3 +1,4 @@
+import ChartFrame from "@/components/charts/ChartFrame";
 import { CardHelp } from "@/components/meridian/CardHelp";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -9,8 +10,8 @@ import CountUp from "@/components/meridian/CountUp";
 import { faJalaliDate, tehranTodayIso } from "@/lib/jalali";
 import GradientStat from "@/components/meridian/GradientStat";
 import SalesSpark, { type SparkPoint } from "@/components/meridian/SalesSpark";
-import CarvedCard from "@/components/meridian/CarvedCard";
-import Avatar from "@/components/meridian/Avatar";
+import SalesTeamCard from "@/components/meridian/SalesTeamCard";
+import TeamProfilePopover from "@/components/meridian/TeamProfilePopover";
 import PageHeader from "@/components/meridian/PageHeader";
 import { isVanRole, MANAGE_ROLES } from "@/lib/roles";
 import SalePings from "@/components/sales/SalePings";
@@ -78,13 +79,16 @@ export default async function SalesHomePage() {
     <PageHeader route="/reports/sales-summary" />
     {MANAGE_ROLES.includes(session.role) && <SalePings />}
     <>
-      <div className="statrow">
+      <div className="statrow" data-preline-demo>
         <GradientStat
           tone="peach"
           label="فروش امروز"
+          icon="chart"
           help="fig.sales-today"
           value={<CountUp value={today} />}
           unit="تومان"
+          trend={recent.length > 1 ? { values: recent.map((day) => day.value).reverse(),
+            label: `فروش روزانه در نمودار روند، از ${faToman(recent[0].value)} تا ${faToman(recent[recent.length - 1].value)}` } : undefined}
           chip={
             delta === null
               ? `از ابتدا ${faToman(d.revenue_toman)}`
@@ -123,40 +127,33 @@ export default async function SalesHomePage() {
 
       <div>
         <div className="kblock">
-          <div className="bhead">
-            <div>
-              <h2>روند فروش</h2>
-              <div className="n">میلیون تومان در روز · نقطه‌ها را لمس کنید</div>
-            </div>
-            <div className="acts">
-              <span className="btn ghost">هفت روز</span>
-            </div>
-            <CardHelp id="card.sales-trend" />
-          </div>
-          {spark.length > 1 ? (
-            <>
-              <SalesSpark points={spark} max={sparkMax} ariaLabel="نمودار فروش هفت روز گذشته" />
-              <div className="legend">
-                <span><i className="sw-a" />این هفته</span>
-                <span><i className="sw-b" />هفتهٔ پیش</span>
-              </div>
-            </>
-          ) : (
-            <div className="chartbox">
-              <p className="m-0 py-10 text-center" style={{ color: "var(--muted)" }}>
-                هنوز فروش تحویل‌شده‌ای برای رسم نمودار ثبت نشده است.
-              </p>
-            </div>
-          )}
+          <div className="kblock__body"><ChartFrame
+            title="روند فروش"
+            headingLevel={2}
+            subtitle="فروش روزانه در هفت روز اخیر و هفت روز پیش از آن"
+            actions={<CardHelp id="card.sales-trend" />}
+            legend={[
+              { label: "این هفته", color: "var(--accent)" },
+              { label: "هفتهٔ پیش", color: "var(--serie-b)" },
+            ]}
+            rows={spark.length > 1 ? recent.map((day, index) => ({
+              label: faJalaliDate(day.key),
+              value: `این هفته ${faToman(day.value)} · هفتهٔ پیش ${prior[index] ? faToman(prior[index].value) : "—"}`,
+            })) : []}
+            valueHeader="فروش روزانه"
+            empty="هنوز فروش تحویل‌شده‌ای برای رسم نمودار ثبت نشده است."
+          >
+            <SalesSpark points={spark} max={sparkMax} ariaLabel="نمودار فروش هفت روز گذشته" />
+          </ChartFrame></div>
         </div>
 
-        <CarvedCard
+        <SalesTeamCard
           shoulder={<>امروز <b className="mono">{faNum(todayOrders)}</b> سفارش</>}
           avatars={
             team.length === 0 ? null : (
               <>
                 {team.map((t) => (
-                  <Avatar key={t.name} name={t.name} count={t.n} size={28} />
+                  <TeamProfilePopover key={t.name} name={t.name} orders={t.n} kg={t.kg} revenue={t.revenue} />
                 ))}
               </>
             )
@@ -180,7 +177,7 @@ export default async function SalesHomePage() {
               ))}
             </div>
           )}
-        </CarvedCard>
+        </SalesTeamCard>
       </div>
     </>    </>
   );

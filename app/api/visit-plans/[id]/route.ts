@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { deletePlan, planEntity, updatePlan } from "@/lib/repo/visitPlans";
 import { canReachEntity, requireRole } from "@/lib/session";
+import { isIsoDay } from "@/lib/inputChecks";
 import { MANAGE_ROLES } from "@/lib/roles";
 
 const VALID_STATUSES = ["planned", "done", "skipped"];
@@ -23,6 +24,10 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/visit-plan
   };
   if (status !== undefined && !VALID_STATUSES.includes(status)) {
     return NextResponse.json({ ok: false, error: "وضعیت نامعتبر است" }, { status: 400 });
+  }
+
+  if (planned_date !== undefined && (!isIsoDay(planned_date) || planned_date.length !== 10)) {
+    return NextResponse.json({ ok: false, error: "تاریخ نامعتبر است" }, { status: 400 });
   }
 
   const owning = await planEntity(planId);

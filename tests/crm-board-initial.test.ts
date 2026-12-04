@@ -6,6 +6,8 @@ describe("CrmBoard first render", () => {
     const src = readFileSync("components/crm/CrmBoard.tsx", "utf8");
     expect(src).toContain("showingInitial");
     // the first effect run returns before scheduling load()
-    expect(/showingInitial\.current\)\s*{[\s\S]*?return;[\s\S]*?}\s*const t = window\.setTimeout/.test(src)).toBe(true);
+    const guard = src.indexOf('if (showingInitial.current && view === initialView && !q && segmentId === null) return;');
+    expect(guard).toBeGreaterThan(-1);
+    expect(src.indexOf("window.setTimeout", guard)).toBeGreaterThan(guard);
   });
 });

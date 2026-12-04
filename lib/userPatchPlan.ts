@@ -25,9 +25,9 @@ async function deactivationRefusal(target: UserRow, organizationId: number): Pro
 
 export type UserPatchPlan =
   | { ok: true; sets: string[]; values: (string | number | null)[]; roles?: Role[]; roleEnds?: RoleEnds }
-  | { ok: false; error: string; status: number };
+  | { ok: false; error: string; status: number; field?: "display_name" | "username" };
 
-const fail = (error: string, status: number): UserPatchPlan => ({ ok: false, error, status });
+const fail = (error: string, status: number, field?: "display_name" | "username"): UserPatchPlan => ({ ok: false, error, status, field });
 
 /** Would this change leave this organisation with no active owner? (Another company's owners do not count.)
  *  The only way back from that is scripts/create-user.mjs over SSH. */
@@ -66,17 +66,17 @@ export async function planUserPatch(
 
   if (body?.display_name !== undefined) {
     const name = typeof body.display_name === "string" ? body.display_name.trim() : "";
-    if (!name) return fail("نام نمایشی الزامی است", 400);
+    if (!name) return fail("نام نمایشی الزامی است", 400, "display_name");
     sets.push("display_name = ?");
     values.push(name);
   }
 
   if (body?.username !== undefined) {
     const username = typeof body.username === "string" ? body.username.trim() : "";
-    if (!username) return fail("نام کاربری الزامی است", 400);
+    if (!username) return fail("نام کاربری الزامی است", 400, "username");
     // Check for duplicate username within the same organization
     const existing = await usernameTakenInOrg(username, organizationId, target.id);
-    if (existing) return fail("نام کاربری تکراری است", 409);
+    if (existing) return fail("نام کاربری تکراری است", 409, "username");
     sets.push("username = ?");
     values.push(username);
   }

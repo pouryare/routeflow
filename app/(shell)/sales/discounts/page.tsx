@@ -31,6 +31,7 @@ export default async function DiscountsPage() {
   return (
     <>
       <PageHeader route="/sales/discounts" />
+      <span hidden data-preline-demo />
       <PendingChanges items={waiting} />
       <DiscountSettingsForm initial={settings} />
       <section className="card mb-[var(--space-4)] p-[var(--space-4)]" dir="rtl" data-tour="discounts-given">

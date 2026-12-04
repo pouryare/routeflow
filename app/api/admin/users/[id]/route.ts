@@ -41,7 +41,7 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/admin/user
       if (!target) return NextResponse.json({ ok: false, error: "کاربر پیدا نشد" }, { status: 404 });
 
       const plan = await planUserPatch(body, target, guard.session.organizationId, guard.session.user.id);
-      if (!plan.ok) return NextResponse.json({ ok: false, error: plan.error }, { status: plan.status });
+      if (!plan.ok) return NextResponse.json({ ok: false, error: plan.error, field: plan.field }, { status: plan.status });
       const changesAccess = !!plan.roles || body?.group_ids !== undefined || body?.group_id !== undefined;
       const previousRoles = changesAccess ? await rolesFor(userId) : [];
       const previousEnds = plan.roles ? await roleEndsFor(userId) : {};

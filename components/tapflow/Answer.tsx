@@ -102,12 +102,14 @@ export function AnswerList({
   selected,
   onPick,
   label,
+  renderLabel,
   empty = "چیزی پیدا نشد",
 }: {
   items: { id: string; label: string }[];
   selected?: string;
   onPick: (id: string) => void;
   label: string;
+  renderLabel?: (item: { id: string; label: string }) => ReactNode;
   empty?: string;
 }) {
   return (
@@ -125,7 +127,7 @@ export function AnswerList({
     >
       {items.map((i) => (
         <ListBox.Item key={i.id} id={i.id} textValue={i.label} className="tf-list__row">
-          {i.label}
+          {renderLabel ? renderLabel(i) : i.label}
           {selected === undefined ? null : <ListBox.ItemIndicator />}
         </ListBox.Item>
       ))}
@@ -147,9 +149,9 @@ export function GoButton({ icon = "check", isDisabled, onPress, children }: { ic
 /** An answer that is a page: HeroUI's Link wearing the secondary Button look and the `tf-opt`
  *  card shape, so the «بیشتر» menu rows match the answers around them. Client navigation goes
  *  through HeroUIProvider's RouterProvider. */
-export function AnswerLink({ href, icon, onPress, tour, children }: { href: string; icon?: IconName; onPress?: () => void; tour?: string; children: ReactNode }) {
+export function AnswerLink({ href, icon, onPress, tour, current, children }: { href: string; icon?: IconName; onPress?: () => void; tour?: string; current?: boolean; children: ReactNode }) {
   return (
-    <Link href={href} onPress={onPress} data-tour={tour} className={`${buttonVariants({ variant: "secondary" })} tf-opt`}>
+    <Link href={href} onPress={onPress} data-tour={tour} aria-current={current ? "page" : undefined} className={`${buttonVariants({ variant: "secondary" })} tf-opt`}>
       {icon ? <Icon name={icon} size="md" /> : null}
       {children}
     </Link>

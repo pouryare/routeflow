@@ -18,6 +18,7 @@ export default async function RulesPage() {
   return (
     <>
       <PageHeader route="/admin/rules" />
+      <span hidden data-preline-demo />
       <RulesList rules={await rulesOverview(session.organizationId)} />
     </>
   );

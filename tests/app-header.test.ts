@@ -16,9 +16,9 @@ describe("the header is one row", () => {
     }
   });
 
-  it("puts the nav inside .top, before the actions", () => {
-    const top = header.indexOf('className="top"');
-    const nav = header.indexOf("<HoverPill");
+  it("puts the compact menu inside .top, before the actions", () => {
+    const top = header.indexOf('className="top preline-header"');
+    const nav = header.indexOf("compact sections={sections}");
     const actions = header.indexOf('className="topright"');
     expect(top).toBeGreaterThan(-1);
     expect(nav).toBeGreaterThan(top);
@@ -48,5 +48,14 @@ describe("group chips are pills, not circles", () => {
   });
   it("a group chip pads 5px on the block axis", () => {
     expect(css).toMatch(/\.meridian \.seg-groups > \.seg-item > a \{[^}]*padding-block: 5px/);
+  });
+});
+
+describe("the compact navigation pilot", () => {
+  it("exposes the navigation drawer as a dialog and reserves current-page state for links", () => {
+    const nav = read("components/mobile/BottomNav.tsx");
+    expect(nav).toMatch(/className="preline-header__menu" aria-haspopup="dialog" aria-expanded=\{moreOpen\}/);
+    expect(nav).not.toMatch(/<button[^>]*aria-current=/);
+    expect(nav).toMatch(/<nav aria-label="همهٔ بخش‌های برنامه">/);
   });
 });

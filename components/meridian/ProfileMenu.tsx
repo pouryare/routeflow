@@ -9,13 +9,14 @@ import { useRouter } from "next/navigation";
 import SkinToggle from "@/components/meridian/SkinToggle";
 import FontPicker from "@/components/FontPicker";
 import ContrastToggle from "@/components/ContrastToggle";
-import AccentPicker from "@/components/AccentPicker";
+import PrelineColorPicker from "@/components/PrelineColorPicker";
 import Avatar from "@/components/meridian/Avatar";
 import { useTutorials } from "@/components/tutorials/TutorialProvider";
 import { TUTORIALS } from "@/lib/tutorials/catalog";
 import { firstSteps } from "@/lib/tutorials/engine";
 import type { AccountLink } from "@/lib/accountLinks";
 import ReportProblem from "@/components/ReportProblem";
+import { invalidatePrefs } from "@/lib/prefsOnce";
 
 /** The one control at the end of the top bar: the viewer's avatar, opening a HeroUI Popover
  *  that holds everything that used to sit loose beside it -- the account links and the
@@ -45,6 +46,8 @@ export default function ProfileMenu({
   // The cookie is cleared by the server; then the login form, with every screen of this person dropped.
   async function signOut() {
     await fetch("/api/logout", { method: "POST" }).catch(() => null);
+    delete document.documentElement.dataset.prelineColor;
+    invalidatePrefs();
     router.push("/login");
     router.refresh();
   }
@@ -94,8 +97,8 @@ export default function ProfileMenu({
 
             {showSync ? <SyncRow /> : null}
 
-            <div className="pm__row">
-              <span>پوسته</span>
+            <div className="pm__row pm__row--appearance">
+              <span aria-hidden="true">پوسته</span>
               <SkinToggle />
             </div>
             <div className="pm__row">
@@ -104,7 +107,7 @@ export default function ProfileMenu({
             </div>
             <div className="pm__row">
               <span>رنگ</span>
-              <AccentPicker />
+              <PrelineColorPicker />
             </div>
             <div className="pm__row">
               <span>کنتراست بالا</span>

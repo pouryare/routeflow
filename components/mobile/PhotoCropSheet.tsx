@@ -1,28 +1,35 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button } from "@heroui/react";
+import { Button, Radio, RadioGroup } from "@heroui/react";
 import { Icon } from "@/components/meridian/Icon";
 import BottomSheet from "@/components/mobile/BottomSheet";
-import { AnswerButton } from "@/components/tapflow/Answer";
 import { CROP_ASPECTS } from "@/lib/photoCrop";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
 
 /** Frame a photo before it uploads: pick a shape (as taken, 4:3, 1:1 or 3:4), see it, and confirm. The
  *  crop is always the centre of the picture. shortcut: no dragging the frame to another spot; add pan only
  *  if people ask. «اصلی» keeps the whole picture (still made small before it is sent). */
-export default function PhotoCropSheet({ file, onDone, onCancel }: { file: File | null; onDone: (f: File) => void; onCancel: () => void }) {
-  const [aspect, setAspect] = useState<(typeof CROP_ASPECTS)[number]["id"]>("orig");
+type Aspect = (typeof CROP_ASPECTS)[number]["id"];
+
+export default function PhotoCropSheet({ file, onDone, onCancel, initialAspect = "orig" }: {
+  file: File | null; onDone: (f: File) => void; onCancel: () => void; initialAspect?: Aspect;
+}) {
+  const [aspect, setAspect] = useState<Aspect>(initialAspect);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
   const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   const ratio = CROP_ASPECTS.find((a) => a.id === aspect)?.ratio ?? null;
 
   async function frame() {
     if (!file) return;
+    setError(false);
     setBusy(true);
     try {
       onDone(await shrinkPhoto(file, { ratio })); // frame it and make it small enough for a slow line
+    } catch {
+      setError(true);
     } finally {
       setBusy(false);
     }
@@ -33,13 +40,18 @@ export default function PhotoCropSheet({ file, onDone, onCancel }: { file: File 
       <div className="photocrop" style={{ aspectRatio: ratio ? String(ratio) : undefined }}>
         {url ? <img src={url} alt="پیش‌نمایش عکس" className="photocrop__img" /> : null}
       </div>
-      <div className="photocrop__aspects" role="radiogroup" aria-label="شکل قاب">
+      {error && <p role="alert">آماده‌سازی عکس انجام نشد. دوباره تلاش کنید.</p>}
+      <RadioGroup value={aspect} aria-label="شکل قاب" orientation="horizontal" className="photocrop__aspects"
+        onChange={(value) => {
+          const next = CROP_ASPECTS.find((item) => item.id === value);
+          if (next) setAspect(next.id);
+        }}>
         {CROP_ASPECTS.map((a) => (
-          <AnswerButton key={a.id} selected={aspect === a.id} onPress={() => setAspect(a.id)}>
-            {a.label}
-          </AnswerButton>
+          <Radio value={a.id} key={a.id}>
+            <Radio.Content className="btn ghost touch"><Radio.Control><Radio.Indicator /></Radio.Control>{a.label}</Radio.Content>
+          </Radio>
         ))}
-      </div>
+      </RadioGroup>
       <Button variant="primary" size="lg" fullWidth isDisabled={busy} onPress={() => void frame()}>
         <Icon name="upload" size="md" />
         {busy ? "در حال آماده‌سازی…" : "بارگذاری عکس"}

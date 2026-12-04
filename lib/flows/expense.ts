@@ -25,6 +25,7 @@ export const expenseFlow: FlowConfig = {
   id: "expense",
   start: () => "category",
   budget: { common: 5, longest: 5 },
+  fixedSteps: true,
   steps: {
     category: {
       id: "category",

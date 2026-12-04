@@ -10,13 +10,14 @@ import { useRunAfterMount } from "@/lib/useRunAfterMount";
 import { friendlyError } from "@/lib/userMessage";
 import FilterChips from "@/components/mobile/FilterChips";
 import FilteredEmpty from "@/components/FilteredEmpty";
+import SearchDateToolbar from "@/components/SearchDateToolbar";
 import { PERIODS, PERIOD_LABEL, periodRange, type Period } from "@/lib/periods";
 import { Icon } from "@/components/meridian/Icon";
 import BusyIcon from "@/components/meridian/BusyIcon";
 import { useDoneFlash } from "@/lib/useDoneFlash";
 import SectionHead from "@/components/meridian/SectionHead";
 import JalaliDateInput from "@/components/meridian/JalaliDateInput";
-import { Fragment, useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState } from "react";
 import { idemKeeper } from "@/lib/idemKey";
 import { faToman } from "@/lib/format";
 import PaymentFlow from "@/components/flows/PaymentFlow";
@@ -24,13 +25,14 @@ import { autoOpenFlow, currentSearch } from "@/lib/flows/autoOpen";
 import { isToman, toToman } from "@/lib/money";
 import PaymentTotalsCards from "@/components/sales/PaymentTotalsCards";
 import AllocationEditor from "@/components/sales/AllocationEditor";
+import PaymentDetails from "@/components/sales/PaymentDetails";
 import ListPager from "@/components/mobile/ListPager";
-import { METHOD_LABEL, filterPayments, groupByMonth, paymentTotals, paymentsCsv, type AllocationDraft, type Customer, type OpenOrder, type Payment } from "@/lib/paymentsView";
+import { METHOD_LABEL, groupByMonth, paymentTotals, paymentsCsv, type AllocationDraft, type Customer, type OpenOrder, type Payment } from "@/lib/paymentsView";
 import CustomerName from "@/components/CustomerName";
 import SmartPicker from "@/components/mobile/SmartPicker";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
 
-export default function PaymentsPanel({ customers, canSeeBooks = false }: { customers: Customer[]; canSeeBooks?: boolean }) {
+export default function PaymentsPanel({ customers, canSeeBooks = false, canAllocate = false }: { customers: Customer[]; canSeeBooks?: boolean; canAllocate?: boolean }) {
   const [idem] = useState(idemKeeper);
   /* The server pages the list (25 rows) and sends the totals cards' sums, so the screen no longer
      downloads every receipt ever taken. */
@@ -50,6 +52,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, flash] = useDoneFlash();
   /* The tap flow remounts per opening (the key) so each recording starts on its first
@@ -64,6 +67,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
   /* Filters, page and the allocation editor are separate pieces of state rather than one
      blob, so clearing one does not reset the others. */
   const [fMethod, setFMethod] = useState("");
+  const [fQuery, setFQuery] = useState("");
   const [fFrom, setFFrom] = useState("");
   const [fTo, setFTo] = useState("");
   const [fVoided, setFVoided] = useState<"hide" | "only" | "all">("hide");
@@ -77,7 +81,25 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
     setPage(1);
   }
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState<number | null>(null);
+  const [loadedKey, setLoadedKey] = useState("");
+  const [failedKey, setFailedKey] = useState("");
+  const listRequest = useRef(0);
+  const filters = new URLSearchParams({ voided: fVoided });
+  if (fMethod) filters.set("method", fMethod);
+  if (fQuery) filters.set("q", fQuery);
+  if (fFrom) filters.set("from", fFrom);
+  if (fTo) filters.set("to", fTo);
+  const filterQuery = filters.toString();
+  const listKey = `${filterQuery}&page=${page}`;
+  const listFailed = failedKey === listKey;
+  const listPending = loadedKey !== listKey && !listFailed;
+  const isFiltered = Boolean(fMethod || fFrom || fTo || fQuery || fVoided !== "hide");
+  const [editing, setEditing] = useState<Payment | null>(null);
+  const [detail, setDetail] = useState<Payment | null>(null);
+  const [allocLoading, setAllocLoading] = useState<number | null>(null);
+  const [allocSaving, setAllocSaving] = useState(false);
+  const allocationRequest = useRef(0);
+  const savingAllocation = useRef(false);
   const [draft, setDraft] = useState<AllocationDraft[]>([]);
   const [openOrders, setOpenOrders] = useState<OpenOrder[]>([]);
   const [allocError, setAllocError] = useState<string | null>(null);
@@ -92,70 +114,102 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
      a story. The grouping is derived at render, never stored. */
   const months = useMemo(() => groupByMonth(payments ?? []), [payments]);
 
-  /* The export is every matching receipt, not the page on screen: it asks for the whole list
-     and filters it here, as the screen did before it paged. */
   const exportCsv = useCallback(async () => {
-    const res = await fetch("/api/payments");
-    const body = await res.json().catch(() => null);
-    if (!res.ok || !body) return setError(friendlyError(body?.error, "خروجی ساخته نشد؛ دوباره تلاش کنید"));
-    const filtered = filterPayments(body.payments as Payment[], { method: fMethod, from: fFrom, to: fTo, voided: fVoided });
-    const blob = new Blob([paymentsCsv(filtered, customerName)], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "payments.csv";
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }, [customerName, fMethod, fFrom, fTo, fVoided]);
+    setListError(null);
+    try {
+      const response = await fetch(`/api/payments?${filterQuery}&export=1`);
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !Array.isArray(body?.payments)) throw new Error("Export unavailable");
+      const blob = new Blob([paymentsCsv(body.payments as Payment[], customerName)], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "payments.csv";
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch {
+      setListError("خروجی ساخته نشد؛ دوباره تلاش کنید.");
+    }
+  }, [customerName, filterQuery]);
+
+  function closeAllocation() {
+    if (savingAllocation.current) return;
+    const id = editing?.id;
+    setEditing(null);
+    setDraft([]);
+    setAllocError(null);
+    if (id) document.getElementById(`payment-allocation-${id}`)?.focus();
+  }
 
   async function openAllocation(paymentId: number) {
+    if (!canAllocate || savingAllocation.current) return;
+    const ticket = ++allocationRequest.current;
     setAllocError(null);
-    const res = await fetch(`/api/payments/${paymentId}`);
-    const body = await res.json().catch(() => null);
-    if (!res.ok) {
-      setAllocError(friendlyError(body?.error, "تخصیص‌ها بارگذاری نشد؛ دوباره تلاش کنید"));
-      return;
+    setAllocLoading(paymentId);
+    try {
+      const res = await fetch(`/api/payments/${paymentId}`);
+      const body = await res.json().catch(() => null);
+      if (ticket !== allocationRequest.current) return;
+      if (!res.ok || !body?.payment) {
+        setAllocError(friendlyError(body?.error, "تخصیص‌ها بارگذاری نشد؛ دوباره تلاش کنید"));
+        return;
+      }
+      setOpenOrders(body.openOrders ?? []);
+      setDraft((body.allocations ?? []).map((row: AllocationDraft) => ({ order_id: row.order_id, amount_toman: Number(row.amount_toman) })));
+      setEditing(body.payment);
+    } catch {
+      if (ticket === allocationRequest.current) setAllocError("تخصیص‌ها بارگذاری نشد؛ دوباره تلاش کنید");
+    } finally {
+      if (ticket === allocationRequest.current) setAllocLoading(null);
     }
-    setOpenOrders(body.openOrders ?? []);
-    setDraft((body.allocations ?? []).map((a: AllocationDraft) => ({ ...a })));
-    setEditing(paymentId);
   }
 
   async function saveAllocation() {
-    if (editing === null) return;
+    if (!editing || savingAllocation.current || allocLoading !== null) return;
+    savingAllocation.current = true;
+    setAllocSaving(true);
     setAllocError(null);
-    const res = await fetch(`/api/payments/${editing}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ allocations: draft.filter((d) => d.amount_toman > 0) }),
-    });
-    const body = await res.json().catch(() => null);
-    if (!res.ok) {
-      setAllocError(friendlyError(body?.error, "تخصیص ذخیره نشد؛ دوباره تلاش کنید"));
-      return;
+    try {
+      const res = await fetch(`/api/payments/${editing.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ allocations: draft.filter((d) => d.amount_toman > 0) }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body?.ok) {
+        setAllocError(friendlyError(body?.error, "تخصیص ذخیره نشد؛ دوباره تلاش کنید"));
+        return;
+      }
+      savingAllocation.current = false;
+      closeAllocation();
+      void load();
+    } catch {
+      setAllocError("تخصیص ذخیره نشد؛ دوباره تلاش کنید");
+    } finally {
+      savingAllocation.current = false;
+      setAllocSaving(false);
     }
-    setEditing(null);
-    setDraft([]);
   }
 
   const load = useCallback(async () => {
-    const q = new URLSearchParams({ page: String(page), voided: fVoided });
-    if (fMethod) q.set("method", fMethod);
-    if (fFrom) q.set("from", fFrom);
-    if (fTo) q.set("to", fTo);
-    const res = await fetch(`/api/payments?${q}`);
-    const body = await res.json().catch(() => null);
-    if (!res.ok || !body) {
-      setPayments([]);
-      return;
+    const ticket = ++listRequest.current;
+    setFailedKey("");
+    try {
+      const res = await fetch(`/api/payments?${listKey}`, { cache: "no-store" });
+      const body = await res.json();
+      if (ticket !== listRequest.current) return;
+      if (!res.ok || !Array.isArray(body?.payments)) throw new Error("Payments unavailable");
+      const lastPage = Math.max(1, Math.ceil(body.total / body.pageSize));
+      if (page > lastPage) { setPage(lastPage); return; }
+      setPayments(body.payments);
+      if (body.totals) setTotals(body.totals);
+      setTotal(body.total);
+      setUnfiltered(body.unfiltered ?? 0);
+      setPageCount(lastPage);
+      setLoadedKey(listKey);
+    } catch {
+      if (ticket === listRequest.current) setFailedKey(listKey);
     }
-    setPayments(body.payments);
-    if (body.totals) setTotals(body.totals);
-    setTotal(body.total);
-    setUnfiltered(body.unfiltered ?? 0);
-    setPageCount(Math.max(1, Math.ceil(body.total / body.pageSize)));
-    // A page past the end (a void emptied the last one) steps back to the real last page.
-    if (body.payments.length === 0 && page > 1 && body.total > 0) setPage(Math.ceil(body.total / body.pageSize));
-  }, [page, fMethod, fFrom, fTo, fVoided, setPage]);
+  }, [listKey, page, setPage]);
 
   useRunAfterMount(load);
 
@@ -213,6 +267,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
   const [voiding, setVoiding] = useState<{ id: number; reason: string } | null>(null);
 
   async function voidPayment(id: number, reason: string) {
+    setListError(null);
     const res = await fetch(`/api/payments/${id}?action=void`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -221,13 +276,11 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
     if (res.ok) {
       setVoiding(null);
       void load();
-    } else setError(friendlyError((await res.json().catch(() => null))?.error, "دریافت ابطال نشد؛ دوباره تلاش کنید"));
+    } else setListError(friendlyError((await res.json().catch(() => null))?.error, "دریافت ابطال نشد؛ دوباره تلاش کنید"));
   }
 
   return (
-    <div dir="rtl" className="mx-auto flex max-w-3xl flex-col gap-6 p-4">
-      <h1 className="text-lg font-bold text-text">دریافت وجه</h1>
-
+    <div dir="rtl" className="mx-auto flex max-w-3xl flex-col gap-6 p-4" data-preline-demo>
       {/* On a phone the form is replaced by the tap flow; the full form stays from md up,
           where backdating a receipt or typing a note is comfortable. */}
       <button data-tour="open:payment"
@@ -295,7 +348,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
           مبلغ به‌صورت خودکار روی قدیمی‌ترین سفارش‌های تسویه‌نشده تخصیص می‌یابد؛ باقی‌مانده به حساب مشتری می‌نشیند.
         </p>
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && <p className="text-sm text-danger" role="alert">{error}</p>}
         <button
           type="submit"
           disabled={busy}
@@ -312,6 +365,15 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
             so counting it would be the most misleading number this screen could print. */}
 <PaymentTotalsCards totals={totals} />
         <h2 className="sechead__title">دریافت‌ها</h2>
+        <SearchDateToolbar key={JSON.stringify([fQuery, fFrom, fTo])} query={{ q: fQuery, from: fFrom, to: fTo }}
+          label="جستجوی دریافت‌ها" placeholder="نام یا کد مشتری، شمارهٔ پیگیری" maxLength={100}
+          onApply={(draft) => {
+            setFQuery(draft.q);
+            if (draft.from !== fFrom || draft.to !== fTo) setPeriod("");
+            setFFrom(draft.from); setFTo(draft.to); setPage(1);
+          }} />
+        <details className="card p-2">
+          <summary className="touch cursor-pointer gap-2"><Icon name="filter" size="sm" /> فیلترهای دریافت</summary>
         <FilterChips
           groups={[
             {
@@ -342,25 +404,35 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
             },
           ]}
         />
+        </details>
+        {listError && <p className="text-sm text-danger" role="alert">{listError}</p>}
         <div className="flex flex-wrap items-end gap-2 text-sm">
-          <button type="button" className="rounded border border-border px-2 py-1 text-xs"
+          <button type="button" disabled={listPending || listFailed || total === 0} className="btn ghost touch"
             onClick={() => void exportCsv()}>
             <Icon name="download" size="sm" />
             خروجی CSV
           </button>
+          {isFiltered && <button type="button" className="btn ghost touch" onClick={() => {
+            choosePeriod(""); setFMethod(""); setFVoided("hide"); setFQuery("");
+          }}><Icon name="x" size="sm" /> پاک کردن فیلترها</button>}
           <span className="ms-auto text-xs text-text-muted">
-            {total.toLocaleString("fa-IR")} ردیف
+            {!listPending && !listFailed && `${total.toLocaleString("fa-IR")} ردیف`}
           </span>
         </div>
 
-        {payments === null ? (
-          <p className="text-sm text-text-muted">در حال بارگذاری…</p>
+        {listFailed ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert">دریافت‌ها بارگذاری نشدند.</p>
+            <button type="button" className="btn ghost touch" onClick={() => void load()}><Icon name="refresh" size="sm" /> تلاش دوباره</button>
+          </div>
+        ) : listPending || payments === null ? (
+          <p role="status" className="text-sm text-text-muted">در حال بارگذاری…</p>
         ) : total === 0 ? (
-          <FilteredEmpty
+          isFiltered ? <FilteredEmpty
             title="دریافتی با این فیلترها یافت نشد."
             hidden={unfiltered}
-            onClear={() => { choosePeriod(""); setFMethod(""); setFVoided("hide"); }}
-          />
+            onClear={() => { choosePeriod(""); setFMethod(""); setFVoided("hide"); setFQuery(""); }}
+          /> : <p role="status" className="text-sm text-text-muted">هنوز دریافتی ثبت نشده است.</p>
         ) : (
           <>
             {months.map(([key, rows]) => (
@@ -402,6 +474,10 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
                           ) : null}
                         </td>
                         <td className="p-2 text-left">
+                          <button type="button" className="btn ghost touch" aria-haspopup="dialog"
+                            onClick={() => setDetail(p)} aria-label={`جزئیات دریافت ${faToman(p.amount_toman)}`}>
+                            <Icon name="eye" size="sm" /> جزئیات
+                          </button>
                           {/* B3: a voided payment still has its books (the receipt and its reversal). */}
                           {canSeeBooks && p.voided_at ? <BooksButton doc="payment" id={p.id} /> : null}
                           {p.voided_at ? null : (
@@ -414,14 +490,15 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
                                 <Icon name="undo" size="sm" />
                                 ابطال + ثبت معکوس
                               </button>
-                              <button
-                                type="button"
-                                className="inline-flex items-center gap-1 text-xs text-text-muted hover:text-accent max-md:min-h-11 max-md:min-w-11 max-md:justify-center"
-                                onClick={() => openAllocation(p.id)}
+                              {canAllocate && <button type="button" id={`payment-allocation-${p.id}`}
+                                className="touch inline-flex items-center gap-1 text-xs text-text-muted hover:text-accent"
+                                disabled={allocSaving || allocLoading !== null || (editing !== null && editing.id !== p.id)}
+                                aria-expanded={editing?.id === p.id}
+                                onClick={() => editing?.id === p.id ? closeAllocation() : void openAllocation(p.id)}
                               >
                                 <Icon name="link" size="sm" />
-                                تخصیص
-                              </button>
+                                {allocLoading === p.id ? "در حال خواندن تخصیص…" : "تخصیص"}
+                              </button>}
                               {canSeeBooks ? <BooksButton doc="payment" id={p.id} /> : null}
                             </span>
                           )}
@@ -474,8 +551,13 @@ export default function PaymentsPanel({ customers, canSeeBooks = false }: { cust
           </>
         )}
 
-        <AllocationEditor editing={editing} draft={draft} setDraft={setDraft} openOrders={openOrders} payments={payments} allocError={allocError} saveAllocation={saveAllocation} setEditing={setEditing} setAllocError={setAllocError} />
+        {!editing && allocError && <p role="alert" className="text-sm text-crit">{allocError}</p>}
+        {editing && <AllocationEditor key={editing.id} payment={editing} draft={draft} setDraft={setDraft}
+          openOrders={openOrders} error={allocError} saving={allocSaving || allocLoading !== null}
+          onSave={() => void saveAllocation()} onCancel={closeAllocation} /> }
       </div>
+      {detail && <PaymentDetails key={detail.id} paymentId={detail.id} customer={customerName(detail.customer_id)}
+        canAllocate={canAllocate} onClose={() => setDetail(null)} />}
       {flow.key > 0 && (
         <PaymentFlow
           key={flow.key}

@@ -12,12 +12,12 @@ beforeAll(async () => {
   stop = await startDevServer();
   browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] }); // WebGL for the map on a GPU-less runner
 });
-afterAll(async () => { await browser?.close(); await stop?.(); });
+afterAll(async () => { await browser?.close(); await getDb().close(); await stop?.(); });
 it("edits tags, Instagram and pre-visit intel on a snapshot, persisting across reload", async () => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await context.addCookies([{ ...await sessionCookie(), url: BASE }]);
   const db = getDb();
-  const user = await db.prepare("SELECT organization_id FROM users WHERE active=1 ORDER BY CASE role WHEN 'platform_owner' THEN 0 WHEN 'owner' THEN 1 ELSE 2 END,id LIMIT 1").get() as { organization_id: number };
+  const user = await db.prepare("SELECT organization_id FROM users WHERE active=1 AND role='owner' ORDER BY id LIMIT 1").get() as { organization_id: number };
   const id = Number((await db.prepare("INSERT INTO customers (organization_id,customer_code,business_name,synced_at,lat,lng) VALUES (?,?,'آزمایش شناخت',?,35.7,51.4)").run(user.organization_id, `smoke-intel-${Date.now()}`, new Date().toISOString())).lastInsertRowid);
   const page = await context.newPage();
   const errors: string[] = [];
@@ -51,7 +51,7 @@ it("edits tags, Instagram and pre-visit intel on a snapshot, persisting across r
   /* The saved pin renders as a real Leaflet map, expandable into the large dialog. */
   await page.locator(".customer-map .maplibregl-marker").waitFor({ timeout: 20000 });
   await page.getByRole("button", { name: "بزرگ‌نمایی نقشه" }).click();
-  await page.getByRole("button", { name: "بستن نقشهٔ بزرگ", exact: true }).click();
+  await page.getByRole("button", { name: "بستن نقشه", exact: true }).click();
   await page.screenshot({ path: "/tmp/rf-crm-profile-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

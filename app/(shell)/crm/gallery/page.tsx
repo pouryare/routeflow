@@ -30,6 +30,7 @@ interface PhotoItem {
 
 export default function GalleryPage() {
   const [photos, setPhotos] = useState<PhotoItem[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [origin, setOrigin] = useState<PhotoOrigin>(null);
   const [lightbox, setLightbox] = useState<PhotoItem | null>(null);
   // The viewer's code loads with the first photo opened and then stays, so it can animate out.
@@ -51,9 +52,15 @@ export default function GalleryPage() {
   }
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/photos");
-    const data = await res.json();
-    setPhotos(data.photos ?? []);
+    setLoadError(false);
+    try {
+      const res = await fetch("/api/photos", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !Array.isArray(data.photos)) throw new Error("Photos unavailable");
+      setPhotos(data.photos);
+    } catch {
+      setLoadError(true);
+    }
   }, []);
 
   useRunAfterMount(load);
@@ -74,7 +81,7 @@ export default function GalleryPage() {
 
   return (
     <>
-    <div dir="rtl" className="pagewrap">
+    <div dir="rtl" className="pagewrap" data-preline-demo>
       <div className="mx-auto flex max-w-5xl flex-col gap-5">
         <div className="flex items-center justify-between">
           <div>
@@ -94,7 +101,11 @@ export default function GalleryPage() {
           </Link>
         </div>
 
-        {photos === null ? (
+        {loadError ? (
+          <div role="alert"><p>تصاویر بارگذاری نشدند.</p>
+            <button type="button" className="btn ghost touch" onClick={() => void load()}><Icon name="refresh" size="sm" /> تلاش دوباره</button>
+          </div>
+        ) : photos === null ? (
           <>
             <SkeletonThumbs count={9} className="sm:grid-cols-4" />
             <SkeletonLabel>در حال بارگذاری تصاویر…</SkeletonLabel>
@@ -106,36 +117,9 @@ export default function GalleryPage() {
             hint="عکس‌ها از پنل هر مشتری یا منطقه روی نقشه اضافه می‌شوند و بعد همه‌شان اینجا جمع می‌شوند."
           />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {photos.map((p) => (
-              <button
-                key={p.id}
-                onClick={(event) => {
-                  setOrigin(photoOrigin(event));
-                  setLightbox(p);
-                }}
-                className="group flex flex-col overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface-raised text-right transition-[border-color] duration-[var(--dur-base)] ease-[var(--ease-out)] hover:border-accent"
-              >
-                <div className="relative aspect-square w-full overflow-hidden">
-                  <Image
-                    fill
-                    unoptimized
-                    src={`/api/photos/${p.id}/file?size=thumb`}
-                    alt={p.caption ?? ""}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-full w-full object-cover transition-transform duration-[var(--dur-slow)] ease-[var(--ease-out)] group-hover:scale-[1.03]"
-                  />
-                </div>
-                <div className="p-2">
-                  <div className="truncate text-[length:var(--text-sm)] text-text">{p.label}</div>
-                  <div dir="ltr" className="mt-0.5 inline-block font-mono text-[length:var(--text-xs)] text-text-faint">
-                    {faJalaliDate(p.taken_at)}
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
+          <GalleryGrid photos={photos} onView={(photo, event) => {
+            setOrigin(photoOrigin(event)); setLightbox(photo);
+          }} />
         )}
       </div>
 
@@ -166,5 +150,41 @@ export default function GalleryPage() {
         />
       )}
     </div>    </>
+  );
+}
+
+
+function GalleryGrid({ photos, onView }: {
+  photos: PhotoItem[]; onView: (photo: PhotoItem, event: React.MouseEvent<HTMLButtonElement>) => void;
+}) {
+  return (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+            {photos.map((p) => (
+              <button
+                key={p.id}
+                onClick={(event) => onView(p, event)}
+                className="group flex flex-col overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface-raised text-right transition-[border-color] duration-[var(--dur-base)] ease-[var(--ease-out)] hover:border-accent"
+              >
+                <div className="relative aspect-square w-full overflow-hidden">
+                  <Image
+                    fill
+                    unoptimized
+                    src={`/api/photos/${p.id}/file?size=thumb`}
+                    alt={p.caption ?? ""}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-[var(--dur-slow)] ease-[var(--ease-out)] group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="p-2">
+                  <div className="truncate text-[length:var(--text-sm)] text-text">{p.label}</div>
+                  {p.caption && <div className="break-words text-sm text-text-muted">{p.caption}</div>}
+                  <div dir="ltr" className="mt-0.5 inline-block font-mono text-[length:var(--text-xs)] text-text-faint">
+                    {faJalaliDate(p.taken_at)}
+                  </div>
+                </div>
+              </button>
+            ))}
+          </div>
   );
 }

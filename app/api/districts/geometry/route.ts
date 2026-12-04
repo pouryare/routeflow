@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(url, 307);
   }
 
-  const { body, encoding } = await getGeometryPayload(version, tier, req.headers.get("accept-encoding") ?? "");
+  const { body } = await getGeometryPayload(version, tier, "identity");
 
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
@@ -44,9 +44,5 @@ export async function GET(req: NextRequest) {
     "Cache-Control": "private, max-age=31536000, immutable",
     Vary: "Accept-Encoding",
   });
-  // Setting Content-Encoding ourselves also stops Next's own gzip middleware from
-  // re-compressing an already-compressed body.
-  if (encoding !== "identity") headers.set("Content-Encoding", encoding);
-
   return new NextResponse(new Uint8Array(body), { status: 200, headers });
 }

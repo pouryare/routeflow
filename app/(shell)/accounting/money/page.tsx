@@ -9,6 +9,11 @@ import { jalaliMonthLength, todayJalali } from "@/lib/jalali";
 import { monthSoFar } from "@/lib/moneyFlow";
 import { faDigits, faNum } from "@/lib/format";
 import { pageMetadata } from "@/lib/pageMeta";
+import { cookies } from "next/headers";
+import { COOKIE_NAME } from "@/lib/auth";
+import { getSessionFromCookies } from "@/lib/session";
+import { isOwner } from "@/lib/roles";
+import TransferSheet from "@/components/accounting/TransferSheet";
 
 export const metadata = pageMetadata("/accounting/money");
 
@@ -18,6 +23,7 @@ export const dynamic = "force-dynamic";
 export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const { period } = await searchParams;
   const organizationId = await requireAccounting("/accounting/money");
+  const session = await getSessionFromCookies((await cookies()).get(COOKIE_NAME)?.value);
   const periods = await listPeriods(organizationId);
   const t = todayJalali();
   const current = `${t.jy}-${String(t.jm).padStart(2, "0")}`;
@@ -35,6 +41,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
         sub={`ماه ${faDigits(key)}: از ${faNum(flow.opening)} شروع شد و با ${faNum(flow.closing)} تومان تمام می‌شود`}
         actions={
           <div className="flex flex-wrap gap-2 text-[length:var(--text-sm)]">
+            {session && isOwner(session.role) && <TransferSheet />}
             {keys.map((k) => ({ periodKey: k })).map((p) => (
               <Link
                 key={p.periodKey}

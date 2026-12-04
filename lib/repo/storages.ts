@@ -282,7 +282,12 @@ export async function updateStoredFile(id: number, fields: Partial<Pick<StoredFi
 }
 
 export async function deleteStoredFile(id: number): Promise<void> {
-  await db().prepare("DELETE FROM stored_files WHERE id = ?").run(id);
+  // Delete the associated discussion only when the stored file is permanently removed;
+  // trashing and restoring retain the same stem and therefore retain the thread.
+  await db().prepare(`WITH removed AS (
+    DELETE FROM stored_files WHERE id = ? RETURNING organization_id, stem, file_kind
+  ) DELETE FROM photo_comments c USING removed r
+    WHERE r.file_kind = 'photo' AND c.organization_id = r.organization_id AND c.photo_stem = r.stem`).run(id);
 }
 
 // ---- jobs ----
@@ -441,10 +446,10 @@ export async function markTrashed(id: number, userId: number | null, ref: string
 }
 
 /** Puts a trashed photo's row back as it was (the file itself never left its storage). */
-export async function restorePhotoRow(entityType: string, entityId: number, stem: string, caption: string | null, takenAt: string): Promise<void> {
+export async function restorePhotoRow(entityType: string, entityId: number, stem: string, caption: string | null, takenAt: string, activityId: number | null = null): Promise<void> {
   await db()
-    .prepare("INSERT INTO photos (entity_type, entity_id, file_stem, caption, taken_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(entityType, entityId, stem, caption, takenAt, now());
+    .prepare("INSERT INTO photos (entity_type, entity_id, file_stem, caption, taken_at, created_at, activity_id) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run(entityType, entityId, stem, caption, takenAt, now(), activityId);
 }
 
 /** Live, uploaded files on one storage (null: the dev disk), to be moved. */

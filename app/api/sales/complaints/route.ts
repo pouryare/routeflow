@@ -28,12 +28,15 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const status = sp.get("status");
   const batchId = sp.get("batch_id");
+  const complaints = await listComplaints(guard.session.organizationId, {
+    status: STATUSES.includes(status as ComplaintStatus) ? (status as ComplaintStatus) : undefined,
+    batch_id: batchId ? Number(batchId) : undefined,
+  });
   return NextResponse.json({
     ok: true,
-    complaints: await listComplaints(guard.session.organizationId, {
-      status: STATUSES.includes(status as ComplaintStatus) ? (status as ComplaintStatus) : undefined,
-      batch_id: batchId ? Number(batchId) : undefined,
-    }),
+    complaints: MANAGE_ROLES.includes(guard.session.role) ? complaints : complaints.map((row) => ({
+      ...row, resolution: null, resolved_by: null,
+    })),
     clusters: await complaintClusters(guard.session.organizationId),
   });
 }

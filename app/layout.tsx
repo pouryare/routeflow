@@ -8,6 +8,7 @@ import { getSessionFromCookies, orgScopeId } from "@/lib/session";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import SoundSync from "@/components/SoundSync";
 import FxSync from "@/components/FxSync";
+import PrelineColorSync from "@/components/PrelineColorSync";
 import TutorialProvider from "@/components/tutorials/TutorialProvider";
 import { ToastProvider } from "@/components/ToastProvider";
 import HeroUIProvider from "@/components/HeroUIProvider";
@@ -79,6 +80,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ServiceWorkerRegister />
         <SoundSync />
         <FxSync />
+        <PrelineColorSync />
         <HeroUIProvider>
           <ToastProvider>
             <TutorialProvider>{children}</TutorialProvider>

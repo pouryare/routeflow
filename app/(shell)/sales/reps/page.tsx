@@ -1,4 +1,6 @@
 import CardTable from "@/components/CardTable";
+import Avatar from "@/components/meridian/Avatar";
+import Sparkline from "@/components/charts/Sparkline";
 import { Icon } from "@/components/meridian/Icon";
 import { CardHelp } from "@/components/meridian/CardHelp";
 import RepDefinitions from "@/components/sales/RepDefinitions";
@@ -8,8 +10,8 @@ import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
 import { getSessionFromCookies } from "@/lib/session";
 
-import { repsOverview, REP_HEALTH_BAND_FA } from "@/lib/repo/repHealth";
-import { faJalaliDate } from "@/lib/jalali";
+import { repOrderTrends, repsOverview, REP_HEALTH_BAND_FA } from "@/lib/repo/repHealth";
+import { faJalaliDate, tehranTodayIso } from "@/lib/jalali";
 import { REP_STAGE_LABEL, type RepStage } from "@/lib/repStages";
 import { faNum } from "@/lib/format";
 import PageHeader from "@/components/meridian/PageHeader";
@@ -44,11 +46,14 @@ export default async function RepsPage({
 
   const canDefine = isOwner(session.role) || session.role === "rep_manager";
   const mode = canDefine && one((await searchParams).view) === "define" ? "define" : "perform";
-  const reps = await repsOverview(session.organizationId);
+  const [reps, trends] = mode === "perform" ? await Promise.all([
+    repsOverview(session.organizationId), repOrderTrends(session, tehranTodayIso()),
+  ]) : [[], { starts: [], counts: new Map<number, number[]>() }];
 
   return (
     <>
     <PageHeader route="/sales/reps" />
+      <span hidden data-preline-demo />
     {canDefine ? (
       <nav className="jmode" aria-label="نمای نمایندگان">
         <Link className={`btn ${mode === "perform" ? "solid" : "ghost"}`} aria-current={mode === "perform" ? "page" : undefined} href="/sales/reps">
@@ -73,7 +78,7 @@ export default async function RepsPage({
         <CardHelp id="card.reps" />
       </div>
       <div className="kblock__body overflow-x-auto">
-        <CardTable className="w-full border-collapse text-[length:var(--text-sm)]">
+        <CardTable className="people-directory">
           <thead>
             <tr className="text-[var(--muted)]">
               <th className="border-b border-[var(--border)] py-2 text-right font-medium">کد / نام</th>
@@ -81,14 +86,16 @@ export default async function RepsPage({
               <th className="border-b border-[var(--border)] py-2 text-left font-medium">سلامت</th>
               <th className="border-b border-[var(--border)] py-2 text-left font-medium">راه‌اندازی</th>
               <th className="border-b border-[var(--border)] py-2 text-left font-medium">آخرین سفارش</th>
+              <th scope="col">روند تحویل</th>
             </tr>
           </thead>
           <tbody>
             {reps.map((r) => (
               <tr key={r.representative_id}>
                 <td className="border-b border-[var(--border)] py-2 text-[var(--foreground)]">
-                  <Link href={`/sales/reps/${r.representative_id}`} className="text-[var(--foreground)] no-underline hover:text-[var(--accent)]">
-                    {r.rep_code} · {r.business_name}
+                  <Link href={`/sales/reps/${r.representative_id}`} className="people-directory__profile">
+                    <Avatar name={r.business_name} size={36} />
+                    <span><strong>{r.business_name}</strong><small><bdi>{r.rep_code}</bdi></small></span>
                   </Link>
                 </td>
                 <td className="border-b border-[var(--border)] py-2 text-left text-[var(--muted)]">{REP_STAGE_LABEL[r.stage as RepStage] ?? "نامشخص"}</td>
@@ -100,6 +107,21 @@ export default async function RepsPage({
                 </td>
                 <td className="border-b border-[var(--border)] py-2 text-left tabular-nums text-[var(--muted)]">
                   {r.last_order_date ? faJalaliDate(r.last_order_date) : "—"}
+                </td>
+                <td>
+                  {trends.counts.has(r.representative_id) ? (
+                    <details className="min-w-28">
+                      <summary className="touch cursor-pointer text-xs">
+                        شش بازهٔ هفت‌روزه
+                        <Sparkline values={trends.counts.get(r.representative_id)!} />
+                      </summary>
+                      <ol className="m-0 list-none p-0 text-xs">
+                        {trends.starts.map((start, index) => <li key={start}>
+                          از {faJalaliDate(start)} · {faNum(trends.counts.get(r.representative_id)![index])} سفارش
+                        </li>)}
+                      </ol>
+                    </details>
+                  ) : <span className="text-xs text-text-muted">بدون تحویل در ۴۲ روز گذشته</span>}
                 </td>
               </tr>
             ))}

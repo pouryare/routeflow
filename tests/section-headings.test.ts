@@ -19,7 +19,6 @@ const NOT_SECTIONS: Record<string, string> = {
   "components/LayersPanel.tsx": "map layers floating panel",
   "components/CustomerDetailPanel.tsx": "map customer inspector title",
   "components/driver/DriverRun.tsx": "receipt dialog title",
-  "components/charts/ChartFrame.tsx": "a chart's own caption, sized to the chart",
 };
 
 /** Item 15, as a class. Two adjacent sections with different headings is what the user

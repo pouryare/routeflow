@@ -1,18 +1,13 @@
 "use client";
 
+import { Button, Radio, RadioGroup } from "@heroui/react";
 import { MAX_STARS } from "@/lib/leadScore";
 import { faNum } from "@/lib/format";
 import { Icon } from "@/components/meridian/Icon";
 import { burst } from "@/lib/burst";
 import { buzz } from "@/lib/haptic";
+import { useRef } from "react";
 
-/** A row of stars for one criterion.
- *
- *  Tapping the star you already gave clears the score rather than re-setting it to the
- *  same value. Without that there is no way back to "not judged" once you have touched
- *  it by accident, and "not judged" is a state this genuinely needs -- a place you have
- *  not been to is not a place you rated one star.
- */
 export default function StarRating({
   value,
   onChange,
@@ -21,38 +16,53 @@ export default function StarRating({
 }: {
   value: number | null;
   onChange: (next: number | null) => void;
-  /** Names the criterion to a screen reader, which otherwise hears five identical buttons. */
   label: string;
   disabled?: boolean;
 }) {
+  const lastStar = useRef<HTMLSpanElement>(null);
+
+  if (disabled) {
+    return (
+      <span role="img" className="inline-flex items-center gap-1"
+        aria-label={value === null ? `${label}، بدون امتیاز` : `${label}، ${faNum(value)} از ${faNum(MAX_STARS)}`}>
+        {Array.from({ length: MAX_STARS }, (_, index) => (
+          <Icon key={index} name="star" size="sm" filled={value !== null && index + 1 <= value}
+            className={value !== null && index + 1 <= value ? "text-warn" : "text-text-faint"} />
+        ))}
+      </span>
+    );
+  }
+
   return (
-    <div role="radiogroup" aria-label={label} className="flex items-center gap-0.5">
-      {Array.from({ length: MAX_STARS }, (_, i) => {
-        const star = i + 1;
-        const filled = value !== null && star <= value;
-        return (
-          <button
-            key={star}
-            type="button"
-            role="radio"
-            aria-checked={value === star}
-            aria-label={`${label}: ${faNum(star)} از ${faNum(MAX_STARS)}`}
-            disabled={disabled}
-            onClick={(e) => {
-              // Every new score hops (CSS); only a full five spins and bursts, so the top mark feels like one.
-              if (value !== star && star === MAX_STARS) burst(e.currentTarget);
-              else if (value !== star) buzz(8);
-              onChange(value === star ? null : star);
-            }}
-            style={{ "--star-i": i } as React.CSSProperties}
-            className={`burst star inline-flex min-h-11 min-w-9 items-center justify-center px-0.5 text-[length:var(--text-md)] leading-none transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] disabled:opacity-40 ${
-              filled ? "text-warn" : "text-text-faint hover:text-warn"
-            }`}
-          >
-            <Icon name="star" size="sm" filled={filled} />
-          </button>
-        );
-      })}
+    <div className="flex flex-wrap items-center gap-1">
+      <RadioGroup aria-label={label} orientation="horizontal" value={value === null ? "" : String(value)}
+        className="flex gap-0"
+        onChange={(selected) => {
+          const score = Number(selected);
+          if (score === MAX_STARS && lastStar.current) burst(lastStar.current);
+          else buzz(8);
+          onChange(score);
+        }}>
+        {Array.from({ length: MAX_STARS }, (_, index) => {
+          const star = index + 1;
+          const filled = value !== null && star <= value;
+          return (
+            <Radio key={star} value={String(star)} aria-label={`${label}، ${faNum(star)} از ${faNum(MAX_STARS)}`}
+              className="star-choice">
+              <Radio.Content className={`touch flex min-h-11 min-w-11 items-center justify-center ${filled ? "text-warn" : "text-text-faint"}`}>
+                <span className={`burst star ${filled ? "text-warn" : "text-text-faint"}`}
+                  style={{ "--star-i": index } as React.CSSProperties} ref={star === MAX_STARS ? lastStar : undefined} aria-hidden="true">
+                  <Icon name="star" size="sm" filled={filled} />
+                </span>
+              </Radio.Content>
+            </Radio>
+          );
+        })}
+      </RadioGroup>
+      <Button variant="ghost" className="touch" isDisabled={value === null} onPress={() => onChange(null)}
+        aria-label={`پاک کردن امتیاز ${label}`}>
+        <Icon name="x" size="sm" /> پاک کردن
+      </Button>
     </div>
   );
 }

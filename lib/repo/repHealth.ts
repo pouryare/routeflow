@@ -1,6 +1,8 @@
 import { clamp } from "@/lib/math";
 import { getDb } from "@/lib/db";
 import { FULFILLED_ORDER_STATUSES, sqlStatusList } from "@/lib/orderStateMachine";
+import { addDaysIso } from "@/lib/flows/dates";
+import { orderFilter, type Session } from "@/lib/session";
 
 import { mapSeq } from "@/lib/seq";
 /** The band, in the language the app is written in.
@@ -117,4 +119,26 @@ export async function repsOverview(organizationId: number): Promise<RepOverviewR
     business_name: r.business_name,
     stage: r.stage,
   }));
+}
+
+/** Completed orders by representative through the preceding seven-day windows. */
+export async function repOrderTrends(session: Session, today: string) {
+  const starts = Array.from({ length: 6 }, (_, index) => addDaysIso(today, -(index * 7 + 6)));
+  const scope = orderFilter(session);
+  const rows = await getDb().prepare(
+    `SELECT rp.id, o.order_date AS day, COUNT(*) AS count
+       FROM representative_profiles rp JOIN orders o ON o.customer_id = rp.customer_id
+      WHERE rp.organization_id = ? AND o.organization_id = rp.organization_id
+        AND o.order_date BETWEEN ? AND ? AND o.status IN (${sqlStatusList(FULFILLED_ORDER_STATUSES)})${scope.sql}
+      GROUP BY rp.id, o.order_date`
+  ).all(session.organizationId, starts[starts.length - 1], today, ...scope.params) as unknown as { id: number; day: string; count: number }[];
+  const counts = new Map<number, number[]>();
+  for (const row of rows) {
+    const index = starts.findIndex((from) => row.day >= from);
+    if (index < 0) continue;
+    const buckets = counts.get(row.id) ?? starts.map(() => 0);
+    buckets[index] += Number(row.count);
+    counts.set(row.id, buckets);
+  }
+  return { starts, counts };
 }

@@ -2,6 +2,7 @@ import { isValidElement, type CSSProperties, type ReactNode } from "react";
 import { faNum } from "@/lib/format";
 import { CardHelp } from "@/components/meridian/CardHelp";
 import { Icon, type IconName } from "@/components/meridian/Icon";
+import Sparkline from "@/components/charts/Sparkline";
 
 export type WashTone = "peach" | "mint" | "sand";
 export type ChipTone = "sage" | "sky" | "amber";
@@ -26,6 +27,7 @@ export default function GradientStat({
   icon,
   small = false,
   help,
+  trend,
 }: {
   tone: WashTone;
   label: string;
@@ -45,6 +47,7 @@ export default function GradientStat({
   small?: boolean;
   /** A `fig.*` id from lib/help/figures.ts: puts the (?) beside the label. */
   help?: string;
+  trend?: { values: (number | null)[]; label: string };
 }) {
   return (
     <div className={`gcard ${tone}${small ? " small" : ""}`}>
@@ -62,6 +65,11 @@ export default function GradientStat({
         {unit ? <small>{unit}</small> : null}
       </div>
       {chip ? <div className={`d${chipTone === "sage" ? "" : ` ${chipTone}`}`}>{chip}</div> : null}
+      {trend && trend.values.filter((value) => value !== null).length > 1 && (
+        <div className="gcard__trend" role="img" aria-label={trend.label}>
+          <Sparkline values={trend.values} area />
+        </div>
+      )}
     </div>
   );
 }

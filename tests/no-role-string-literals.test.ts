@@ -34,7 +34,7 @@ const isExempt = (file: string) => EXEMPT.has(file) || file.startsWith("lib/data
 /** The HTML/ARIA role attribute values this repo uses. */
 const ARIA_ROLES = new Set([
   "alert", "alertdialog", "button", "columnheader", "combobox", "dialog", "grid", "gridcell", "group", "img",
-  "listbox", "menu", "menuitem", "meter", "option", "progressbar", "radio",
+  "listbox", "log", "search", "menu", "menuitem", "meter", "option", "progressbar", "radio",
   "radiogroup", "region", "status", "switch", "tab", "tablist", "toolbar", "tooltip",
 ]);
 

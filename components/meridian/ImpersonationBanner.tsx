@@ -17,7 +17,12 @@ export default function ImpersonationBanner({ asName, asRole }: { asName: string
 
   async function back() {
     setBusy(true);
-    await fetch("/api/admin/impersonate", { method: "DELETE" }).catch(() => null);
+    const response = await fetch("/api/admin/impersonate", { method: "DELETE" }).catch(() => null);
+    if (response?.ok) {
+      const { invalidatePrefs } = await import("@/lib/prefsOnce");
+      delete document.documentElement.dataset.prelineColor;
+      invalidatePrefs();
+    }
     /* refresh() re-runs every server component against the restored cookie, so the
        header, the tabs and the data are the owner's again, not just the URL. */
     router.push("/reports/sales-summary");

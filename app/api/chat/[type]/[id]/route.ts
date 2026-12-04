@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import { isId } from "@/lib/inputChecks";
 import { canSeeRecord } from "@/lib/live/visibility";
-import { CHAT_ROLES, cleanBody, isChatRecord } from "@/lib/chat";
+import { CHAT_ROLES, chatRanges, chatTextStyle, cleanBody, isChatRecord } from "@/lib/chat";
 import { markRead, postMessage, threadOf, unreadIn } from "@/lib/repo/chat";
 
 const bad = () => NextResponse.json({ ok: false, error: "درخواست نامعتبر است" }, { status: 400 });
@@ -28,10 +28,12 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/chat/[type]
   const guard = await requireRole(req, CHAT_ROLES);
   if (!guard.ok) return guard.response;
   const { type, id } = await ctx.params;
-  const b = (await req.json().catch(() => null)) as { body?: unknown; clientKey?: unknown } | null;
+  const b = (await req.json().catch(() => null)) as { body?: unknown; clientKey?: unknown; textStyle?: unknown; ranges?: unknown } | null;
   const body = cleanBody(b?.body);
   const key = typeof b?.clientKey === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.clientKey) ? b.clientKey : null;
   if (!isChatRecord(type) || !isId(id) || !body) return bad();
+  const ranges = chatRanges(b?.ranges ?? [], body);
+  if (!ranges) return bad();
   if (!(await canSeeRecord(guard.session, type, Number(id)))) return notFound();
-  return NextResponse.json({ ok: true, id: await postMessage(guard.session, type, Number(id), body, key) });
+  return NextResponse.json({ ok: true, id: await postMessage(guard.session, type, Number(id), body, key, chatTextStyle(b?.textStyle), ranges) });
 }

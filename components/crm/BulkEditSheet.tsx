@@ -9,6 +9,7 @@ import { idemKeeper } from "@/lib/idemKey";
 import { friendlyError } from "@/lib/userMessage";
 import { bulkPreviewText, type BulkField } from "@/lib/bulkEdit";
 import { useToast } from "@/components/ToastProvider";
+import Avatar from "@/components/meridian/Avatar";
 
 type Option = { id: string; label: string };
 const NONE = "none";
@@ -60,7 +61,12 @@ export default function BulkEditSheet({ open, ids, reps, groups, onClose, onDone
     <BottomSheet open={open} title="تغییر گروهی" onClose={onClose} closeLabel="بستن">
       <div className="flex flex-col gap-[var(--space-3)]" dir="rtl" data-tour="bulk-edit">
         {groups.length > 0 ? <div className="flex gap-[var(--space-2)]">{chip("owner", "مسئول", "user")}{chip("group", "گروه", "building")}</div> : null}
-        <SmartPicker scope={`bulk-${field}`} label={field === "owner" ? "مسئول تازه" : "گروه تازه"} items={items} value={value} onChange={(v) => { setValue(v); setPreview(null); }} placeholder={field === "owner" ? "مسئول تازه" : "گروه تازه"} />
+        <SmartPicker scope={`bulk-${field}`} label={field === "owner" ? "مسئول تازه" : "گروه تازه"}
+          items={items} value={value} onChange={(v) => { setValue(v); setPreview(null); }}
+          renderLabel={field === "owner" ? (item) => <span className="flex items-center gap-2">
+            {item.id !== NONE && <Avatar userId={Number(item.id)} name={item.label} size={28} />}{item.label}
+          </span> : undefined}
+          placeholder={field === "owner" ? "مسئول تازه" : "گروه تازه"} />
         {preview ? <p className="m-0 text-[length:var(--text-sm)]" role="status">{preview}</p> : null}
         {error ? <p className="m-0 text-[length:var(--text-sm)]" style={{ color: "var(--danger)" }} role="status">{error}</p> : null}
         <GoButton icon="check" isDisabled={busy || !value || !preview} onPress={() => void save()}>اعمال روی {ids.length.toLocaleString("fa-IR")} مشتری</GoButton>

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import FilterChips from "@/components/mobile/FilterChips";
 import { AUDIT_TABLES, auditOp, auditTable } from "@/lib/auditLabels";
-import { faJalaliDateTime } from "@/lib/jalali";
+import ActivityTimeline from "@/components/ActivityTimeline";
+import FilteredEmpty from "@/components/FilteredEmpty";
 import type { AuditRow } from "@/lib/repo/auditLog";
 
 /** E4: «تاریخچهٔ تغییرات», who changed what, for the owner. Prices, credit limits, roles, payments and the
@@ -26,30 +27,23 @@ export default function AuditHistoryCard({ rows, title = "تاریخچهٔ تغ�
           },
         ]}
       />}
-      {shown.length === 0 ? (
-        <p className="m-0 text-[length:var(--text-sm)] text-[var(--muted)]">هنوز تغییری ثبت نشده است.</p>
+      {shown.length === 0 && table ? (
+        <FilteredEmpty title="تغییری از این نوع ثبت نشده است" hidden={rows.length} onClear={() => setTable("")} />
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-[var(--space-2)] p-0 text-[length:var(--text-sm)]">
-          {shown.map((r) => (
-            <li key={r.id} className="flex flex-col gap-[var(--space-1)] border-b border-[var(--border)] pb-[var(--space-2)]">
-              <div className="flex flex-wrap items-baseline justify-between gap-[var(--space-2)]">
-                <span className="font-medium text-[var(--foreground)]">
-                  {auditTable(r.table_name)}{oneRecord ? "" : r.record ? ` «${r.record}»` : <> <bdi className="tabular-nums">{r.row_id}</bdi></>} {auditOp(r.op)}
-                </span>
-                <bdi dir="ltr" className="tabular-nums text-[var(--muted)]">{faJalaliDateTime(r.created_at)}</bdi>
-              </div>
-              <span className="text-[var(--muted)]">
-                {r.actor_name ?? "سیستم"}
-                {r.impersonator_name ? ` (با ورود به‌جای او: ${r.impersonator_name})` : ""}
-              </span>
+        <ActivityTimeline label={title} empty="هنوز تغییری ثبت نشده است." entries={shown.map((row) => ({
+          id: row.id,
+          at: row.created_at,
+          title: <>{auditTable(row.table_name)}{oneRecord ? "" : row.record ? ` «${row.record}»` : <> <bdi className="tabular-nums">{row.row_id}</bdi></>} {auditOp(row.op)}</>,
+          actor: <>{row.actor_name ?? "سیستم"}{row.impersonator_name ? ` (با ورود به‌جای او: ${row.impersonator_name})` : ""}</>,
+          detail: row.lines.length > 0 && (
+            <details>
+              <summary className="touch inline-flex min-h-11 cursor-pointer items-center">جزئیات تغییر</summary>
               <ul className="m-0 list-none p-0">
-                {r.lines.map((l) => (
-                  <li key={l}>{l}</li>
-                ))}
+                {row.lines.map((line, index) => <li key={index}>{line}</li>)}
               </ul>
-            </li>
-          ))}
-        </ul>
+            </details>
+          ),
+        }))} />
       )}
     </section>
   );

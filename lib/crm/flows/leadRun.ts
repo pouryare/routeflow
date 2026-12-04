@@ -13,6 +13,7 @@ export const leadRunFlow: FlowConfig = {
   id: "lead_run",
   start: () => "driver",
   skipStep: "skip",
+  fixedSteps: true,
   budget: { common: 3, longest: 3 },
   steps: {
     driver: {

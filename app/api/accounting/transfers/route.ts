@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import { OWNER_ROLES } from "@/lib/roles";
 import { LedgerError, recordTransfer } from "@/lib/repo/ledgerPostings";
-import { once } from "@/lib/repo/idempotency";
+import { onceAtomic } from "@/lib/repo/idempotency";
 
 /** A4: move money between own accounts: { from, to, amount_toman, fee_toman?, date, tracking? } (codes 1101, 1102, 1103). */
 async function post(req: NextRequest) {
@@ -30,4 +30,4 @@ async function post(req: NextRequest) {
   }
 }
 
-export const POST = (req: NextRequest) => once(req, () => post(req));
+export const POST = (req: NextRequest) => onceAtomic(req, () => post(req));

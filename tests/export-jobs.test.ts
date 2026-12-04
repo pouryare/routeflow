@@ -25,8 +25,10 @@ describe("E7 background export", () => {
     const f = await ex.exportFile(1, id);
     expect(f!.file.subarray(0, 2).toString()).toBe("PK"); // an .xlsx is a zip
     expect(f!.filename).toMatch(/^orders-\d{4}-\d\d-\d\d\.xlsx$/);
-    const n = (await db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND group_key = ?").get(user, `export:${id}`)) as { n: number };
-    expect(Number(n.n)).toBe(1);
+    await expect.poll(async () => {
+      const n = (await db.prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND group_key = ?").get(user, `export:${id}`)) as { n: number };
+      return Number(n.n);
+    }, { timeout: 5_000 }).toBe(1);
     expect(await ex.getExportJob(other, id)).toBeUndefined();
     expect(await ex.exportFile(other, id)).toBeUndefined();
     await ex.runExportJob(id); // a second run does nothing

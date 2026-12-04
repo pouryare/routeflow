@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Button } from "@heroui/react";
+import { Button, ProgressBar } from "@heroui/react";
 import StickyAction from "@/components/mobile/StickyAction";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import { GoButton } from "@/components/tapflow/Answer";
@@ -253,18 +253,21 @@ function StorageCard({ s, isDefault, onEdit, onRemove }: { s: PublicStorage; isD
 
 /** A running or finished move (decision 9): progress, then keep or delete the old copies. */
 function MoveCard({ m, fromName, toName, onClose }: { m: MoveRow; fromName: string; toName: string; onClose: (deleteOld: boolean) => void }) {
+  const processed = Math.min(m.total, m.done + m.failed);
+  const progress = m.total > 0 ? Math.round((processed / m.total) * 100) : 100;
   return (
   <section className="card flex flex-col gap-2 p-[var(--space-4)]">
     <h2 className="sechead__title flex items-center gap-2">
       <Icon name="repeat" size="md" />
       انتقال از «{fromName}» به «{toName}»
     </h2>
-    <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={m.total ? Math.round((m.done / m.total) * 100) : 100} aria-valuemin={0} aria-valuemax={100} aria-label="پیشرفت انتقال">
-      <div className="h-full rounded-full bg-accent" style={{ width: `${m.total ? Math.round(((m.done + m.failed) / m.total) * 100) : 100}%` }} />
-    </div>
+    <ProgressBar aria-label="پیشرفت بررسی فایل‌ها" value={progress} size="sm">
+      <ProgressBar.Track><ProgressBar.Fill /></ProgressBar.Track>
+    </ProgressBar>
     <p className="text-sm text-text-muted">
-      {faNum(m.done)} از {faNum(m.total)} فایل{m.failed ? `، ${faNum(m.failed)} فایل منتقل نشد` : ""}
+      {faNum(processed)} از {faNum(m.total)} فایل بررسی شد، {faNum(m.done)} فایل منتقل شد
     </p>
+    {m.failed > 0 && <p className="text-sm text-crit" role="status">{faNum(m.failed)} فایل منتقل نشد.</p>}
     {m.state === "finished" && m.from_storage_id != null && (
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" className="min-h-[44px]" onPress={() => onClose(true)}>

@@ -19,7 +19,7 @@ export interface PoRow {
   created_at: string;
   late: boolean;
   total_toman: number;
-  lines: { id: number; product_id: number; product_name: string; base_qty: number; unit_cost_toman: number; received_qty: number }[];
+  lines: { id: number; product_id: number; product_name: string; product_image_id?: number | null; base_qty: number; unit_cost_toman: number; received_qty: number }[];
 }
 
 export async function createPurchaseOrder(
@@ -62,7 +62,7 @@ export async function listPurchaseOrders(organizationId: number, opts: { open?: 
   for (const r of rows) {
     const lines = (await db
       .prepare(
-        `SELECT l.id, l.product_id, p.name AS product_name, l.base_qty, l.unit_cost_toman, l.received_qty
+        `SELECT l.id, l.product_id, p.name AS product_name, p.image_id AS product_image_id, l.base_qty, l.unit_cost_toman, l.received_qty
            FROM purchase_order_lines l JOIN products p ON p.id = l.product_id WHERE l.purchase_order_id = ? ORDER BY l.id`
       )
       .all(r.id)) as unknown as PoRow["lines"];

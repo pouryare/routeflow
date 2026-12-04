@@ -10,7 +10,8 @@ import MapButton from "@/components/map/MapButton";
 export default function FullscreenControl() {
   const { current: map } = useMap();
   const [on, setOn] = useState(false);
-  const box = map?.getContainer();
+  const container = map?.getContainer();
+  const box = container?.closest<HTMLElement>("[data-map-control-shell]") ?? container;
 
   useEffect(() => {
     if (!box) return;

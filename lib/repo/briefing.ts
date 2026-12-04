@@ -38,6 +38,7 @@ export interface BriefingPanel {
   summary?: BriefingItem[];
   items: BriefingItem[];
   more?: number;
+  monthlyGoal?: { actual: number; target: number };
 }
 /** Who the reader is, so the page does not re-derive identity from the session.
  *
@@ -390,11 +391,12 @@ export async function todayFor(session: Session): Promise<Briefing> {
     panels.push({
       key: "target",
       title: "هدف این ماه",
+      monthlyGoal: { actual: goal.actual, target: goal.target },
       items: [
         {
           label: `${Math.round(goal.fraction * 100)}٪`,
           sub: `${goal.actual.toLocaleString("fa-IR")} از ${goal.target.toLocaleString("fa-IR")}`,
-          href: "/finance/commission",
+          href: isVanRole(session.role) ? undefined : "/finance/commission",
           tone: goal.fraction >= 1 ? "good" : goal.fraction >= 0.6 ? "info" : "warn",
         },
       ],

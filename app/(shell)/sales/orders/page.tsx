@@ -37,6 +37,7 @@ import OrderFilters from "@/components/sales/OrderFilters";
 import { listViews, type SavedView } from "@/lib/repo/savedViews";
 import { filterOrders } from "@/lib/orderListFilter";
 import { tehranTodayIso } from "@/lib/jalali";
+import { isIsoDay } from "@/lib/inputChecks";
 
 export const metadata = pageMetadata("/sales/orders");
 
@@ -120,9 +121,11 @@ function ListView({
   more,
   views,
   totalCount,
+  searchWindow,
 }: {
   /** FB4: how many orders the search and filters hide. */
   totalCount: number;
+  searchWindow: number | null;
   views: SavedView[];
   orders: OrderSummary[];
   /** FB1: who sold the listed orders (for the rep chips), whether a search or chip is on, and the link that reads 100 more. */
@@ -174,6 +177,7 @@ function ListView({
 
       <div className="kblock__body">
         <OrderFilters reps={reps} views={views} />
+        {searchWindow && <p className="text-sm text-text-muted">جستجو روی آخرین {faNum(searchWindow)} سفارش انجام می‌شود.</p>}
         {(filtered || range) && totalCount > orders.length ? <HiddenNote hidden={totalCount - orders.length} clearHref={focused ? `/sales/orders?customer=${focused.id}` : "/sales/orders"} /> : null}
       </div>
       {bounds && <OrderAmountFilter key={range ? range.join("-") : "all"} bounds={bounds} active={range} amounts={amounts} />}
@@ -438,7 +442,12 @@ export default async function OrdersPage({
   const amounts = allOrders.map((o) => o.total_toman);
   const bounds = boundsOf(amounts);
   const range = bounds ? parseRange(one(params, "min"), one(params, "max"), bounds) : null;
-  const query = { q: one(params, "q"), status: one(params, "status"), payment: one(params, "payment"), rep: one(params, "rep"), day: one(params, "day") };
+  const day = (key: "from" | "to") => {
+    const value = one(params, key);
+    return isIsoDay(value) ? value.slice(0, 10) : undefined;
+  };
+  const query = { q: one(params, "q")?.slice(0, 400), status: one(params, "status"), payment: one(params, "payment"),
+    rep: one(params, "rep"), day: one(params, "day"), from: day("from"), to: day("to") };
   const isFiltered = Object.values(query).some(Boolean);
   const orders =
     view === ""
@@ -453,6 +462,7 @@ export default async function OrdersPage({
   return (
     <>
       <PageHeader route="/sales/orders" />
+      <span hidden data-preline-demo />
       <LiveRefresh topics={["orders"]} />
       <ViewTabs tabs={VIEW_TABS} current={view} />
       {view === "board" ? (
@@ -475,6 +485,7 @@ export default async function OrdersPage({
           more={more}
           views={await listViews(session.organizationId, session.user.id)}
           totalCount={allOrders.length}
+          searchWindow={allOrders.length >= limit ? limit : null}
         />
       )}
     </>

@@ -1,5 +1,6 @@
 export const CROP_ASPECTS = [
   { id: "orig", label: "اصلی", ratio: null },
+  { id: "16:9", label: "۱۶:۹", ratio: 16 / 9 },
   { id: "4:3", label: "۴:۳", ratio: 4 / 3 },
   { id: "1:1", label: "۱:۱", ratio: 1 },
   { id: "3:4", label: "۳:۴", ratio: 3 / 4 },

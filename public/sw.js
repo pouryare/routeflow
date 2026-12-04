@@ -14,14 +14,15 @@
 // cache not named here.
 const SHELL_CACHE = "shell-v3";
 const TILE_CACHE = "map-tiles-v4";
-const DATA_CACHE = "map-data-v3";
-const GEOMETRY_CACHE = "map-geometry-v3";
+const DATA_CACHE = "map-data-v4";
+const GEOMETRY_CACHE = "map-geometry-v4";
 const VOICE_CACHE = "tutorial-voice-v1";
 const IMAGE_CACHE = "content-images-v1";
 const OFFLINE_URL = "/offline";
+const INVOICE_FONT = "/fonts/Vazirmatn-Regular.ttf";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll([OFFLINE_URL])));
+  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.addAll([OFFLINE_URL, INVOICE_FONT])));
   self.skipWaiting();
 });
 
@@ -214,6 +215,11 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+
+  if (url.origin === self.location.origin && url.pathname === INVOICE_FONT) {
+    event.respondWith(cacheFirst(request, SHELL_CACHE));
+    return;
+  }
 
   // Tutorial voice clips (idea I11): the app downloads the person's own role once, then they play
   // with no signal. shortcut: a Range request for a cached clip gets the whole file, which Safari

@@ -115,6 +115,10 @@ drop below it. Chosen state is the accent fill **plus** a check icon, never colo
 from `<Icon>` only. `.sheet-on-mobile` turns older side panels into bottom sheets. Motion is short and
 disabled for reduced motion.
 
+For the Preline migration, use the selected demo background and accent colors on the pilot surfaces. Measure focus visibility and contrast in both skins. Use [APG dialog guidance](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) for modal drawers. Navigation destinations are links with a current-page state. A drawer trigger announces its expanded state and opens a labeled dialog.
+
+Use the [migration source index](preline-migration.md) for the pilot palette and overlay ownership. A modal has one focus owner. Keep the 44 px control floor, preserve focus return and use the platform's reduced-motion preference.
+
 ## 7. How to build one
 
 1. `lib/<thing>.ts` — the pure model (inputs in, decision out). No React, no database.

@@ -9,6 +9,9 @@ import Board from "@/components/board/Board";
 import type { BoardView } from "@/lib/tasks/lenses";
 import PageHeader from "@/components/meridian/PageHeader";
 import { pageMetadata } from "@/lib/pageMeta";
+import { isOwner } from "@/lib/roles";
+import { listRecurrences } from "@/lib/repo/taskRecurrences";
+import TaskRecurrences from "@/components/board/TaskRecurrences";
 
 export const metadata = pageMetadata("/work/tasks");
 
@@ -26,7 +29,10 @@ export default async function TasksBoardPage() {
 
   const prefs = await getPrefs(session.user.id);
   const view: BoardView = prefs.board_default_view ?? "status";
-  const board = await boardFor(session, { view });
+  const [board, recurrences] = await Promise.all([
+    boardFor(session, { view }),
+    isOwner(session.role) ? listRecurrences(session.organizationId) : Promise.resolve(null),
+  ]);
 
   // boardFor returns fresh object literals (rowToCard rebuilds each row), so it already
   // crosses the server→client boundary cleanly — no plain() needed.
@@ -37,6 +43,8 @@ export default async function TasksBoardPage() {
       initialBoard={board}
       initialView={view}
       mobileMode={prefs.board_mobile_mode ?? "pager"}
-    />    </>
+    />
+    {recurrences && <TaskRecurrences initial={recurrences.map(({ id, title, rrule, active }) => ({ id, title, rrule, active }))} selfId={session.user.id} />}
+    </>
   );
 }

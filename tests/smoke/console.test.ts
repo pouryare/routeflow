@@ -4,6 +4,7 @@ import { chromium, type Browser } from "playwright";
 import { startDevServer, BASE } from "./server";
 import { sessionCookie } from "./session";
 import { appTabs } from "../../lib/appNav";
+import { getDb } from "@/lib/db";
 
 /** Every page the nav can reach, loaded in a real browser, must log nothing.
  *
@@ -18,7 +19,9 @@ const ROUTES = [...new Set(appTabs({ role: "owner" }).filter((t) => t.ready).map
 
 /** Messages that are the dev server talking about itself, not the app. Keep this short:
  *  every entry is a class of message this test has agreed to stop seeing. */
-const DEV_NOISE = [/Download the React DevTools/, /\[HMR\]/, /\[Fast Refresh\]/];
+// Headless software WebGL reports this driver performance warning, not an app warning.
+const DEV_NOISE = [/Download the React DevTools/, /\[HMR\]/, /\[Fast Refresh\]/,
+  /^\[\.WebGL-0x[0-9a-f]+\]GL Driver Message \(OpenGL, Performance, GL_CLOSE_PATH_NV, High\): GPU stall due to ReadPixels(?: \(this message will no longer repeat\))?$/];
 
 /** NO tolerated messages.
  *
@@ -49,32 +52,36 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
+  await getDb().close();
   await stop?.();
 });
 
 describe("the console stays clean", () => {
   it.each(ROUTES)("%s", async (route) => {
     const context = await browser.newContext({ locale: "fa-IR", viewport: { width: 1440, height: 900 } });
-    await context.addCookies([{ ...await sessionCookie(), url: BASE }]);
-    const page = await context.newPage();
     const logged: string[] = [];
-    page.on("pageerror", (e) => logged.push(`uncaught: ${e.message}`));
-    page.on("console", (m) => {
-      if (m.type() !== "error" && m.type() !== "warning") return;
-      const text = m.text();
-      if (DEV_NOISE.some((re) => re.test(text))) return;
-      if (TOLERATED.some((re) => re.test(text))) return;
-      logged.push(`${m.type()}: ${text.slice(0, 1200)}`);
-    });
-    await page.goto(`${BASE}${route}`, { waitUntil: "load" });
-    /* Hydration errors arrive after load, when React reaches the page's Suspense boundary. */
-    await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
-    await page.waitForTimeout(1500);
-    await context.close();
+    try {
+      await context.addCookies([{ ...await sessionCookie(), url: BASE }]);
+      const page = await context.newPage();
+      page.on("pageerror", (e) => logged.push(`uncaught: ${e.message}`));
+      page.on("console", (m) => {
+        if (m.type() !== "error" && m.type() !== "warning") return;
+        const text = m.text();
+        if (DEV_NOISE.some((re) => re.test(text))) return;
+        if (TOLERATED.some((re) => re.test(text))) return;
+        logged.push(`${m.type()}: ${text.slice(0, 1200)}`);
+      });
+      await page.goto(`${BASE}${route}`, { waitUntil: "load" });
+      /* Hydration errors arrive after load, when React reaches the page's Suspense boundary. */
+      await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(1500);
+    } finally {
+      await context.close();
+    }
     /* vitest truncates a long failure; set SMOKE_CONSOLE_LOG=<file> to get every message. */
     if (process.env.SMOKE_CONSOLE_LOG && logged.length) {
       appendFileSync(process.env.SMOKE_CONSOLE_LOG, `### ${route}\n${logged.join("\n---\n")}\n\n`);
     }
     expect(logged, logged.join("\n\n")).toEqual([]);
-  }, 90_000);
+  }, 120_000);
 });

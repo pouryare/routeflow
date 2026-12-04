@@ -28,12 +28,12 @@ export default async function CrmPage() {
   if (isVanRole(session.role)) redirect("/work/route");
   const counts = await viewCounts(session);
   const view = counts.today > 0 ? "today" : session.role === "phone_sales" ? "my_leads" : "all";
-  const { rows } = await listBusinesses(session, { view });
+  const { rows, nextOffset } = await listBusinesses(session, { view });
   return (
     <>
       <PageHeader route="/crm" />
       {/* node:sqlite rows have a null prototype, which a client component cannot receive. */}
-      <CrmBoard initialRows={plain(rows)} initialCounts={counts} initialView={view} segments={(await listSegments(session.organizationId)).map((s) => ({ id: s.id, name: s.name }))} canPlan={MANAGE_ROLES.includes(session.role)} role={session.role} bulk={await bulkTargets({ organizationId: session.organizationId, userId: session.user.id, role: session.role, groupId: session.groupId, groupIds: session.managedGroupIds })} />
+      <CrmBoard initialRows={plain(rows)} initialNextOffset={nextOffset} initialCounts={counts} initialView={view} segments={(await listSegments(session.organizationId)).map((s) => ({ id: s.id, name: s.name }))} canPlan={MANAGE_ROLES.includes(session.role)} role={session.role} bulk={await bulkTargets({ organizationId: session.organizationId, userId: session.user.id, role: session.role, groupId: session.groupId, groupIds: session.managedGroupIds })} />
     </>
   );
 }

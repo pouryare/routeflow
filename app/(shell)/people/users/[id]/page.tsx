@@ -1,4 +1,5 @@
 import { activityFor, settlementsFor, staffCashHandovers, staffOrdersForDay, staffActivityTimeline, STAFF_ACTIVITY_KINDS, type Daily } from "@/lib/repo/staffProfile";
+import ActivityTimeline from "@/components/ActivityTimeline";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -367,7 +368,7 @@ function TimelinePanel({ timeline, activityKind, profileQuery, statements, chang
       href: `#account-change-${entry.id}`,
     })));
   }
-  events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || a.key.localeCompare(b.key));
   return (
     <section id="timeline" className="rounded-lg border border-border bg-surface p-4">
       <h2 className="sechead__title">{metric ? `ریز ${METRICS[metric]}` : "خط زمانی فعالیت‌ها"}</h2>
@@ -383,14 +384,11 @@ function TimelinePanel({ timeline, activityKind, profileQuery, statements, chang
         })}
       </nav>
       {events.length > 100 && <p className="my-2 text-xs text-text-muted">۱۰۰ رویداد اخیر این بازه</p>}
-      {events.length ? <ul className="divide-y divide-border">
-        {events.slice(0, 100).map(({ key, at, href, description }) => (
-          <li key={key} className="flex min-h-11 items-center justify-between gap-2 py-2 text-sm">
-            {href ? <Link href={href} className="text-accent">{description}</Link> : <span>{description}</span>}
-            <span className="text-xs text-text-muted">{faJalaliDate(at)}</span>
-          </li>
-        ))}
-      </ul> : <p className="text-sm text-text-muted">فعالیتی در این بازه ثبت نشده است.</p>}
+      <ActivityTimeline label="رویدادهای همکار" empty="فعالیتی در این بازه ثبت نشده است."
+        entries={events.slice(0, 100).map(({ key, at, href, description }) => ({
+          id: key, at, icon: key.startsWith("access:") ? "key" : "clock",
+          title: href ? <Link href={href} className="text-accent">{description}</Link> : description,
+        }))} />
     </section>
   );
 }

@@ -82,14 +82,17 @@ export interface OrderPage {
   attempts: Awaited<ReturnType<typeof readOrderDeliveryHistory>>;
 }
 
+export async function orderVisibleTo(session: Session, id: number): Promise<boolean> {
+  const scope = orderFilter(session);
+  return Boolean(await getDb().prepare(`SELECT o.id FROM orders o WHERE o.id = ?${scope.sql}`).get(id, ...scope.params));
+}
+
 /** One order and its delivery attempts, or null when it does not exist OR the session may not see
  *  it. The same scope fragment as the list and the API, so an order in another group is a 404 here
  *  too rather than a page that renders with an error (which would leak the row's existence). */
 export async function orderPageFor(session: Session, id: number): Promise<OrderPage | null> {
   const db = getDb();
-  const scope = orderFilter(session);
-  const visible = await db.prepare(`SELECT o.id FROM orders o WHERE o.id = ?${scope.sql}`).get(id, ...scope.params);
-  if (!visible) return null;
+  if (!await orderVisibleTo(session, id)) return null;
   const order = await readOrder(db, id);
   if (!order) return null;
   return { order, attempts: await readOrderDeliveryHistory(db, session.organizationId, order.id) };

@@ -21,6 +21,8 @@ export interface OrderListQuery {
   payment?: string;
   rep?: string;
   day?: string;
+  from?: string;
+  to?: string;
 }
 
 const DIGITS: Record<string, string> = Object.fromEntries([..."۰۱۲۳۴۵۶۷۸۹"].map((d, i) => [d, String(i)]).concat([..."٠١٢٣٤٥٦٧٨٩"].map((d, i) => [d, String(i)])));
@@ -45,8 +47,10 @@ export function filterOrders(orders: OrderSummary[], f: OrderListQuery, todayIso
     if (group && !(group.statuses as readonly string[]).includes(o.status)) return false;
     if (f.payment && o.payment_status !== f.payment) return false;
     if (f.rep && (o.salesperson_name ?? "") !== f.rep) return false;
+    const date = o.order_date.slice(0, 10);
+    if (f.from && date < f.from) return false;
+    if (f.to && date > f.to) return false;
     if (day) {
-      const date = o.order_date.slice(0, 10);
       if (day.id === "week" ? date < dayIso(todayIso, day.back) || date > todayIso : date !== dayIso(todayIso, day.back)) return false;
     }
     if (tokens.length === 0) return true;

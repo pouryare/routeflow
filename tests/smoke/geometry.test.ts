@@ -54,7 +54,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
-  await stop?.();
+  if (stop) {
+    await getDb().close();
+    await stop();
+  }
 });
 
 async function open(
@@ -135,7 +138,21 @@ describe.each(ROUTES)("%s", (route) => {
           .filter((el) => {
             const s = getComputedStyle(el);
             if (s.overflowX !== "visible" || s.position === "fixed") return false;
-            return el.scrollWidth - el.clientWidth > 2;
+            const excess = el.scrollWidth - el.clientWidth;
+            if (excess <= 4) return false; // Browser rounding and the toast's focus ring.
+            // Help buttons deliberately extend their 44px hit area 12px beyond the icon.
+            if (excess <= 12 && (el.matches(".mhelp") || (el.matches(".sect__head") && el.querySelector(".mhelp__trigger")))) return false;
+            // Native inputs and slider thumbs deliberately scroll or extend within their control.
+            if (el.matches("input, textarea") || (el.matches(".slider__track") && el.querySelector(".slider__thumb"))) return false;
+            // Phone cards retain a clipped, screen-reader-only table header for semantics.
+            const head = el.closest("thead");
+            if (head && head.getBoundingClientRect().width <= 1 && getComputedStyle(head).overflowX === "hidden") return false;
+            // Descendants of an intentionally scrollable table are reachable by scrolling it.
+            if (el.matches("tr") && Array.from((function* () { for (let p = el.parentElement; p; p = p.parentElement) yield p; })()).some((p) => {
+              const style = getComputedStyle(p);
+              return /auto|scroll/.test(style.overflowX) && p.scrollWidth > p.clientWidth;
+            })) return false;
+            return true;
           })
           .map(
             (el) =>
@@ -186,39 +203,40 @@ describe.each(ROUTES)("%s", (route) => {
 });
 
 describe("header", () => {
-  /* Item 1, rendered. The static test proves the markup order; only a browser proves the
-     chips and the actions actually share a line at the widths the user works at. */
-  it.each([
-    { name: "desktop", width: 1440, height: 900 },
-    { name: "laptop", width: 1280, height: 800 },
-    { name: "small laptop", width: 1024, height: 768 },
-  ])("keeps nav and actions on one row at $name", async (viewport) => {
-    const { page, close } = await open("/reports/sales", viewport);
-    const [nav, actions] = await page.evaluate(() =>
-      [".chrome .top .seg-groups", ".chrome .top .topright"].map((s) => {
-        const r = document.querySelector(s)!.getBoundingClientRect();
-        return { mid: r.top + r.height / 2, h: r.height };
-      }),
-    );
-    await close();
-    expect(nav.h, "the nav did not render").toBeGreaterThan(0);
-    expect(Math.abs(nav.mid - actions.mid), "nav and actions sit on different rows").toBeLessThanOrEqual(4);
-  }, 90_000);
+  it("opens the shared navigation drawer by keyboard at tablet width", async () => {
+    const { page, close } = await open("/people/users", { width: 900, height: 900 });
+    try {
+      const trigger = page.getByRole("button", { name: "بیشتر", exact: true });
+      await trigger.focus();
+      await trigger.press("Enter");
+      const dialog = page.getByRole("dialog", { name: "همهٔ بخش‌ها" });
+      await dialog.waitFor({ state: "visible" });
+      expect(await dialog.locator('a[href="/people/users"]').getAttribute("aria-current")).toBe("page");
+      await page.waitForFunction(() => Boolean(document.activeElement?.closest("[data-slot=drawer-dialog]")));
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      await page.waitForFunction(() => document.activeElement?.classList.contains("preline-header__menu"));
+      expect(await trigger.getAttribute("aria-expanded")).toBe("false");
+    } finally {
+      await close();
+    }
+  });
 
-  it("every group chip is clearly wider than tall", async () => {
-    const { page, close } = await open("/reports/sales", { width: 1440, height: 900 });
-    const ratios = await page.evaluate(() =>
-      Array.from(document.querySelectorAll<HTMLElement>(".seg-groups .seg-item > a")).map((a) => {
-        const r = a.getBoundingClientRect();
-        return { label: (a.textContent ?? "").trim(), ratio: r.height / r.width };
-      }),
-    );
-    await close();
-    expect(ratios.length).toBeGreaterThan(3);
-    /* 0.45 separates the two states: 36/71 = 0.51 was the circle, 30/71 = 0.42 the pill. */
-    const round = ratios.filter((r) => r.ratio > 0.45).map((r) => `«${r.label}» ${r.ratio.toFixed(2)}`);
-    expect(round, `chips that read as circles:\n${round.join("\n")}`).toEqual([]);
-  }, 90_000);
+  it("shows the active desktop group and returns width when the sidebar closes", async () => {
+    const { page, close } = await open("/people/users", { width: 1440, height: 900 });
+    try {
+      const sidebar = page.locator(".preline-sidebar");
+      const current = sidebar.locator('a[aria-current="page"][href="/people/users"]');
+      await current.waitFor({ state: "visible" });
+      const openWidth = await page.locator(".preline-header").evaluate((element) => element.clientWidth);
+      await sidebar.locator(":scope > summary").press("Enter");
+      await current.waitFor({ state: "hidden" });
+      await page.getByRole("button", { name: "بیشتر", exact: true }).waitFor({ state: "visible" });
+      expect(await page.locator(".preline-header").evaluate((element) => element.clientWidth)).toBeGreaterThan(openWidth);
+    } finally {
+      await close();
+    }
+  });
 });
 
 describe("search overlay", () => {
@@ -248,11 +266,74 @@ describe("search overlay", () => {
     expect(box!.height).toBeGreaterThanOrEqual(899);
 
     await page.keyboard.type("سفارش");
-    await page.locator('a[role="option"][href="/sales/orders"]').waitFor({ timeout: 5000 });
+    await dialog.getByRole("option", { name: "سفارش‌ها", exact: false }).waitFor({ timeout: 5000 });
 
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached", timeout: 5000 });
     await close();
+  }, 90_000);
+
+  it("keeps page shortcuts usable after a record search fails and returns focus on close", async () => {
+    const { page, close } = await open("/reports/sales", { width: 1280, height: 800 });
+    try {
+      let attempts = 0;
+      await page.route("**/api/search?*", async (route) => {
+        attempts += 1;
+        await route.fulfill(attempts === 1 ? { status: 503 } : {
+          json: { customers: [], orders: [], users: [], districts: [], notes: [] },
+        });
+      });
+      const trigger = page.locator(".searchslot[data-ready]");
+      await trigger.click();
+      const dialog = page.getByRole("dialog", { name: "جستجو", exact: true });
+      const input = dialog.getByRole("combobox");
+      await dialog.getByRole("button", { name: "صفحه‌ها", exact: true }).click();
+      const shortcuts = dialog.getByRole("option");
+      expect(await shortcuts.count()).toBeGreaterThan(0);
+      await input.press("ArrowDown");
+      expect(await input.getAttribute("aria-activedescendant")).toBe(await shortcuts.first().getAttribute("id"));
+      await dialog.getByRole("button", { name: "رکوردها", exact: true }).click();
+      await input.fill("جستجوی آزمایشی");
+      await dialog.getByRole("alert").filter({ hasText: "جستجوی رکوردها انجام نشد." }).waitFor();
+      await dialog.getByRole("button", { name: "تلاش دوباره", exact: true }).click();
+      await dialog.getByRole("button", { name: "پاک کردن جستجو", exact: true }).waitFor();
+      expect(attempts).toBe(2);
+      await input.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+      await page.waitForFunction(() => document.activeElement?.classList.contains("searchslot"));
+    } finally {
+      await close();
+    }
+  }, 90_000);
+});
+
+describe("Preline editors", () => {
+  it("keeps the account draft after failure and retries only the changed field", async () => {
+    const { page, close } = await open("/people/users", { width: 390, height: 844 });
+    try {
+      const writes: unknown[] = [];
+      await page.route("**/api/admin/users/*", async (route) => {
+        if (route.request().method() !== "PATCH") return route.continue();
+        writes.push(route.request().postDataJSON());
+        if (writes.length === 1) return route.fulfill({ status: 503, json: { ok: false } });
+        return route.fulfill({ json: { ok: true } });
+      });
+      const trigger = page.locator(".people-directory").getByRole("button", { name: /^ویرایش / }).first();
+      await trigger.click();
+      const dialog = page.getByRole("dialog", { name: /^ویرایش / });
+      const field = dialog.getByRole("textbox", { name: "نام نمایشی", exact: true });
+      const changed = `${await field.inputValue()} آزمایشی`;
+      await field.fill(changed);
+      const submit = dialog.getByRole("button", { name: "ذخیره نام و نام کاربری" });
+      await submit.click();
+      await dialog.getByRole("alert").filter({ hasText: "ذخیره نشد" }).waitFor();
+      expect(await field.inputValue()).toBe(changed);
+      await submit.click();
+      await submit.waitFor({ state: "detached" });
+      expect(writes).toEqual([{ display_name: changed }, { display_name: changed }]);
+    } finally {
+      await close();
+    }
   }, 90_000);
 });
 
@@ -478,8 +559,9 @@ describe("global services", () => {
     await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
     const field = page.locator(".jdate__field").first();
     await field.click();
-    await page.locator(".jdate__pop").waitFor({ state: "visible", timeout: 5000 });
-    await page.locator(".jdate__day").nth(9).click();
+    const dateDialog = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "امروز", exact: true }) });
+    await dateDialog.waitFor({ state: "visible", timeout: 5000 });
+    await dateDialog.getByRole("button", { name: "امروز", exact: true }).click();
     const shown = (await field.textContent()) ?? "";
     const native = await page.locator('input[type="date"]').count();
     await close();
@@ -499,14 +581,14 @@ describe("global services", () => {
     expect(started.status(), await started.text()).toBe(200);
 
     await page.goto(`${BASE}/work/pocket`, { waitUntil: "networkidle" });
-    const banner = page.locator(".actas");
+    const banner = page.locator(".actas").filter({ hasText: "در حال دیدن برنامه به‌جای" });
     await banner.waitFor({ state: "visible", timeout: 10_000 });
     const text = (await banner.textContent()) ?? "";
 
     await page.getByRole("button", { name: "بازگشت به حساب خودم" }).click();
     await page.waitForURL(/\/reports\/sales-summary$/, { timeout: 15_000 });
     await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
-    const after = await page.locator(".actas").count();
+    const after = await page.locator(".actas").filter({ hasText: "در حال دیدن برنامه به‌جای" }).count();
     await close();
 
     const kinds = ((await getDb().prepare("SELECT kind FROM events WHERE kind LIKE 'auth.impersonation_%' ORDER BY id").all()) as { kind: string }[]).map((r) => r.kind);

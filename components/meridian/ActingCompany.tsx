@@ -35,7 +35,12 @@ export default function ActingCompany() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ organization_id: id }),
     }).catch(() => null);
-    if (res?.ok) setActing(id);
+    if (res?.ok) {
+      setActing(id);
+      delete document.documentElement.dataset.prelineColor;
+      const { invalidatePrefs } = await import("@/lib/prefsOnce");
+      invalidatePrefs();
+    }
     // refresh() re-runs every server component against the new cookie, so the pages, the tabs and
     // the data are the chosen company's, not just this control.
     router.refresh();

@@ -172,12 +172,16 @@ describe("trash (decision 12)", () => {
     await repo.insertStorage(org, input({ bucket: "trash6" }), owner);
     const s = stem();
     await files.saveFile(org, "photo", s, [v(7)]);
+    await getDb().prepare("INSERT INTO photo_comments (organization_id, photo_stem, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)")
+      .run(org, s, owner, "یادداشت عکس", new Date().toISOString());
     await files.trashFile(s, "photo", owner, { table: "photos" });
+    expect(Number((await getDb().prepare("SELECT COUNT(*) AS n FROM photo_comments WHERE organization_id = ? AND photo_stem = ?").get(org, s) as { n: number }).n)).toBe(1);
     expect(objects("trash6")).toHaveLength(1);
     expect(await maint.purgeTrash(org)).toBe(0);
     expect(await maint.purgeTrash(org, new Date(Date.now() + 31 * 86_400_000))).toBe(1);
     expect(objects("trash6")).toHaveLength(0);
     expect(await repo.fileByStem(s)).toBeUndefined();
+    expect(Number((await getDb().prepare("SELECT COUNT(*) AS n FROM photo_comments WHERE organization_id = ? AND photo_stem = ?").get(org, s) as { n: number }).n)).toBe(0);
   });
 });
 

@@ -5,7 +5,7 @@ import { customersFor } from "@/lib/repo/sessionReads";
 import { getSessionFromCookies } from "@/lib/session";
 import PaymentsPanel from "@/components/sales/PaymentsPanel";
 import PageHeader from "@/components/meridian/PageHeader";
-import { isVanRole, isOwner } from "@/lib/roles";
+import { isVanRole, isOwner, MANAGE_ROLES } from "@/lib/roles";
 import CashInHandCard from "@/components/sales/CashInHandCard";
 import { holdings } from "@/lib/repo/cashInHand";
 import { pageMetadata } from "@/lib/pageMeta";
@@ -30,7 +30,7 @@ export default async function PaymentsPage() {
     <>
       <PageHeader route="/finance/payments" />
       {isOwner(session.role) ? <CashInHandCard items={await holdings(session.organizationId)} /> : null}
-      <PaymentsPanel customers={customers} canSeeBooks={isOwner(session.role)} />
+      <PaymentsPanel customers={customers} canSeeBooks={isOwner(session.role)} canAllocate={MANAGE_ROLES.includes(session.role)} />
     </>
   );
 }

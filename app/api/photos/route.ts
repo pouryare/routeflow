@@ -4,7 +4,7 @@ import { receiveUpload } from "@/lib/uploads/receive";
 import { encodeImage, PHOTO_MAX_EDGE } from "@/lib/imagePipeline";
 import crypto from "node:crypto";
 import type { EntityType } from "@/lib/db";
-import { addPhoto, listPhotos } from "@/lib/repo/photosAdmin";
+import { addPhoto, isCustomerVisit, listPhotos } from "@/lib/repo/photosAdmin";
 import { canReachEntity, entityGroupFilter, requireRole } from "@/lib/session";
 import { saveFile, storageRefusal } from "@/lib/storage/files";
 import { MANAGE_ROLES } from "@/lib/roles";
@@ -33,7 +33,16 @@ export async function POST(req: NextRequest) {
     const file = formData?.get("file");
     const entityType = formData?.get("entity_type") as EntityType | null;
     const entityId = Number(formData?.get("entity_id"));
-    const caption = (formData?.get("caption") as string | null) ?? null;
+    const activityInput = formData?.get("activity_id");
+    const activityId = typeof activityInput === "string" && activityInput !== "" ? Number(activityInput) : null;
+    if (activityInput != null && (typeof activityInput !== "string" || (activityInput !== "" && (activityId === null || !Number.isSafeInteger(activityId) || activityId < 1)))) {
+      return NextResponse.json({ ok: false, error: "شناسهٔ بازدید نامعتبر است" }, { status: 400 });
+    }
+    const captionInput = formData?.get("caption");
+    if (captionInput != null && (typeof captionInput !== "string" || captionInput.length > 500)) {
+      return NextResponse.json({ ok: false, error: "توضیح عکس نامعتبر است" }, { status: 400 });
+    }
+    const caption = typeof captionInput === "string" ? captionInput.trim() || null : null;
 
     if (!file || !(file instanceof File)) {
       return NextResponse.json({ ok: false, error: "فایلی انتخاب نشده است" }, { status: 400 });
@@ -54,6 +63,10 @@ export async function POST(req: NextRequest) {
     // Checked before anything is encoded or written: a refused upload must not leave files behind.
     if (!await canReachEntity(guard.session, entityType, entityId)) {
       return NextResponse.json({ ok: false, error: "یافت نشد" }, { status: 404 });
+    }
+
+    if (activityId !== null && (entityType !== "customer" || !await isCustomerVisit(activityId, entityId))) {
+      return NextResponse.json({ ok: false, error: "بازدید پیدا نشد" }, { status: 404 });
     }
 
     const inputBuffer = Buffer.from(await file.arrayBuffer());
@@ -80,7 +93,7 @@ export async function POST(req: NextRequest) {
       throw e;
     }
 
-    const id = await addPhoto(entityType, entityId, stem, caption, { name: guard.session.user.display_name, id: guard.session.user.id });
+    const id = await addPhoto(entityType, entityId, stem, caption, { name: guard.session.user.display_name, id: guard.session.user.id }, activityId);
 
     return NextResponse.json({ ok: true, id, file_stem: stem });
   });

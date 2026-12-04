@@ -7,7 +7,7 @@ import { MANAGE_ROLES } from "@/lib/roles";
 import { leadSourceReport, orderChannelReport, topReferrers, REVENUE_WINDOW_DAYS } from "@/lib/repo/leadSources";
 import CustomerName from "@/components/CustomerName";
 import PageHeader from "@/components/meridian/PageHeader";
-import { faNum } from "@/lib/format";
+import { faNum, faToman } from "@/lib/format";
 import { pageMetadata } from "@/lib/pageMeta";
 
 export const metadata = pageMetadata("/reports/lead-sources");
@@ -27,9 +27,34 @@ export default async function LeadSourcesPage() {
   const channels = await orderChannelReport(session);
   const totals = rows.reduce((t, r) => ({ leads: t.leads + r.leads, converted: t.converted + r.converted }), { leads: 0, converted: 0 });
 
+  const ranked = [...rows].filter((row) => row.converted > 0)
+    .sort((a, b) => b.converted - a.converted || b.rate - a.rate || a.label.localeCompare(b.label, "fa"));
+  const deliveredOrders = channels.reduce((sum, channel) => sum + channel.orders, 0);
   return (
     <>
       <PageHeader route="/reports/lead-sources" />
+      {ranked.length > 0 && (
+        <section className="card grid gap-3 p-4" dir="rtl">
+          <h2 className="sechead__title">رتبهٔ منابع بر پایهٔ تبدیل به مشتری</h2>
+          <p className="m-0 text-sm text-text-muted">سهم از {faNum(totals.converted)} مشتری تبدیل‌شده در همهٔ دوره‌ها</p>
+          <ol className="m-0 grid list-none gap-3 p-0">
+            {ranked.map((row) => {
+              const share = row.converted * 100 / totals.converted;
+              return (
+                <li className="grid gap-1" key={row.source ?? "none"}>
+                  <div className="flex flex-wrap justify-between gap-2 text-sm">
+                    <strong>{row.label}</strong>
+                    <span className="text-text-muted">{faNum(row.converted)} مشتری · {faNum(Math.round(share))}٪</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+                    <div className="h-full rounded-full bg-accent" style={{ inlineSize: `${share}%` }} />
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
       <section className="kblock" dir="rtl">
         <div className="bhead">
           <h2>به تفکیک منبع</h2>
@@ -83,12 +108,20 @@ export default async function LeadSourcesPage() {
           ) : (
             <>
               <ul className="m-0 flex list-none flex-col gap-[var(--space-2)] p-0 text-[length:var(--text-sm)]">
-                {channels.map((c) => (
-                  <li key={c.channel ?? "none"} className="flex items-baseline justify-between gap-[var(--space-2)] border-b border-border pb-[var(--space-2)]">
-                    <span className={c.channel ? "text-text" : "text-warn"}>{c.label}</span>
-                    <span className="tabular-nums text-text-muted">{faNum(c.orders)} سفارش · {faNum(c.revenue)} تومان</span>
-                  </li>
-                ))}
+                {channels.map((c) => {
+                  const share = deliveredOrders > 0 ? c.orders * 100 / deliveredOrders : 0;
+                  return (
+                    <li key={c.channel ?? "none"} className="grid gap-1 border-b border-border pb-2">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <span className={c.channel ? "text-text" : "text-warn"}>{c.label}</span>
+                        <span className="tabular-nums text-text-muted">{faNum(c.orders)} سفارش · {faNum(Math.round(share))}٪ · {faToman(c.revenue)}</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+                        <div className="h-full rounded-full bg-accent" style={{ inlineSize: `${share}%` }} />
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
               <p className="mt-2 text-[length:var(--text-xs)] text-text-faint">راه ثبت را هنگام ساخت سفارش با یک لمس انتخاب کنید؛ سفارش‌های قدیمی‌تر «بدون ثبت» می‌مانند.</p>
             </>

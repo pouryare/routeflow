@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import CreditDeckEntry from "@/components/flows/CreditDeckEntry";
 import ClaimsInboxEntry from "@/components/expenses/ClaimsInboxEntry";
 import { claimsToDecide } from "@/lib/repo/expenseClaims";
@@ -38,6 +39,16 @@ import SetupChecklistCard from "@/components/today/SetupChecklistCard";
 import { setupFor } from "@/lib/repo/setupChecklist";
 import WrapUpCard from "@/components/today/WrapUpCard";
 import { wrapUpFor, wrapUpEmpty } from "@/lib/repo/wrapUp";
+import { quickActionsFor, type QuickActionId } from "@/lib/mobileNav";
+import { Icon } from "@/components/meridian/Icon";
+import ActivityTimeline from "@/components/ActivityTimeline";
+import { listNotificationGroups } from "@/lib/repo/notifications";
+
+const shortcutDetails: Partial<Record<QuickActionId, string>> = {
+  order: "برای مشتری ثبت کنید",
+  payment: "دریافت مشتری را ثبت کنید",
+  complaint: "مشکل مشتری را پیگیری کنید",
+};
 
 export const metadata = pageMetadata("/work/today");
 
@@ -62,11 +73,12 @@ export default async function SalesTodayPage() {
   const wrapUp = ["phone_sales", "owner", "group_manager", "platform_owner"].includes(session.role) ? await wrapUpFor(session.organizationId, session.user.id) : null;
   // Not while acting as someone else: dismissing it would mark THEIR notes as read.
   const whatsNew = session.actorId === undefined ? unseenFor(session.role, (await getPrefs(session.user.id)).whats_new_seen) : null;
+  const notices = await listNotificationGroups(session.organizationId, session.user.id, { limit: 4 });
 
   return (
     <>
     <PageHeader route="/work/today" />
-    <div style={{ marginTop: 14 }}>
+    <div style={{ marginTop: 14 }} data-preline-demo>
       <div
         className="bhead"
         style={{
@@ -124,16 +136,46 @@ export default async function SalesTodayPage() {
 
       {wrapUp && (isPhoneSales(session.role) || !wrapUpEmpty(wrapUp)) && <WrapUpCard w={wrapUp} />}
 
-      {whatsNew && <WhatsNewCard entry={whatsNew} />}
+      {whatsNew && <WhatsNewCard key={whatsNew.version} entry={whatsNew} />}
       {setup && setup.percent < 100 && <SetupChecklistCard steps={setup.steps} percent={setup.percent} minutesLeft={setup.minutesLeft} />}
       <FirstStepsCard />
 
+      <TodayShortcuts role={session.role} />
       <ActionCards cards={await suggestionsFor(session)} />
+      {notices.length > 0 && <section className="card mb-3 p-3">
+        <h2 className="sechead__title">رویدادهای اخیر شما</h2>
+        <ActivityTimeline label="رویدادهای اخیر شما" compact entries={notices.map((item) => ({
+          id: item.group_key, at: item.latest_at, icon: "bell",
+          title: item.href && item.href !== "/work/today" ? <Link href={item.href}>{item.title_fa}</Link> : item.title_fa,
+          detail: item.body_fa,
+        }))} />
+      </section>}
 
       {earnings && <EarningsCard e={earnings} />}
       {week && <WeekCompareCard {...week} />}
 
       <Briefing data={data} variant="meridian" />
     </div>    </>
+  );
+}
+
+function TodayShortcuts({ role }: Parameters<typeof quickActionsFor>[0]) {
+  const shortcuts = quickActionsFor({ role }).flatMap((action) =>
+    action.href ? [{ ...action, href: action.href }] : []);
+  if (shortcuts.length === 0) return null;
+  return (
+    <section className="today-shortcuts" aria-labelledby="today-shortcuts-title">
+      <h2 id="today-shortcuts-title" className="sechead__title">دسترسی سریع</h2>
+      <div className="today-shortcuts__grid">
+        {shortcuts.map((action) => (
+          <Link key={action.id} href={action.href} className="card today-shortcuts__item">
+            <Icon name={action.icon} size="md" />
+            <span><strong>{action.label}</strong>
+              {shortcutDetails[action.id] && <small>{shortcutDetails[action.id]}</small>}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
