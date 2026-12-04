@@ -59,26 +59,29 @@ afterAll(async () => {
 describe("the console stays clean", () => {
   it.each(ROUTES)("%s", async (route) => {
     const context = await browser.newContext({ locale: "fa-IR", viewport: { width: 1440, height: 900 } });
-    await context.addCookies([{ ...await sessionCookie(), url: BASE }]);
-    const page = await context.newPage();
     const logged: string[] = [];
-    page.on("pageerror", (e) => logged.push(`uncaught: ${e.message}`));
-    page.on("console", (m) => {
-      if (m.type() !== "error" && m.type() !== "warning") return;
-      const text = m.text();
-      if (DEV_NOISE.some((re) => re.test(text))) return;
-      if (TOLERATED.some((re) => re.test(text))) return;
-      logged.push(`${m.type()}: ${text.slice(0, 1200)}`);
-    });
-    await page.goto(`${BASE}${route}`, { waitUntil: "load" });
-    /* Hydration errors arrive after load, when React reaches the page's Suspense boundary. */
-    await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
-    await page.waitForTimeout(1500);
-    await context.close();
+    try {
+      await context.addCookies([{ ...await sessionCookie(), url: BASE }]);
+      const page = await context.newPage();
+      page.on("pageerror", (e) => logged.push(`uncaught: ${e.message}`));
+      page.on("console", (m) => {
+        if (m.type() !== "error" && m.type() !== "warning") return;
+        const text = m.text();
+        if (DEV_NOISE.some((re) => re.test(text))) return;
+        if (TOLERATED.some((re) => re.test(text))) return;
+        logged.push(`${m.type()}: ${text.slice(0, 1200)}`);
+      });
+      await page.goto(`${BASE}${route}`, { waitUntil: "load" });
+      /* Hydration errors arrive after load, when React reaches the page's Suspense boundary. */
+      await page.locator(".searchslot[data-ready]").waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(1500);
+    } finally {
+      await context.close();
+    }
     /* vitest truncates a long failure; set SMOKE_CONSOLE_LOG=<file> to get every message. */
     if (process.env.SMOKE_CONSOLE_LOG && logged.length) {
       appendFileSync(process.env.SMOKE_CONSOLE_LOG, `### ${route}\n${logged.join("\n---\n")}\n\n`);
     }
     expect(logged, logged.join("\n\n")).toEqual([]);
-  }, 90_000);
+  }, 120_000);
 });

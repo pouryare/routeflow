@@ -257,10 +257,12 @@ export interface ChatMessages {
   body: string;
   client_key: string | null;
   created_at: string;
+  format_ranges: string | null;
   id: Generated<number>;
   organization_id: number;
   record_id: number;
   record_type: string;
+  text_style: string | null;
 }
 
 export interface ChatReads {
@@ -1463,6 +1465,7 @@ export interface Organizations {
   order_approval_limit_toman: Generated<number>;
   order_prefix: string | null;
   plan: Generated<string>;
+  preline_color: string | null;
   quiet_customer_days: Generated<number>;
   rating_tags_json: string | null;
   receipt_footer: string | null;
@@ -1552,6 +1555,16 @@ export interface PeriodOpenings {
   period_key: string;
   reason: string;
   to_date: string;
+}
+
+export interface PhotoComments {
+  author_id: number;
+  body: string;
+  client_key: string | null;
+  created_at: string;
+  id: Generated<number>;
+  organization_id: number;
+  photo_stem: string;
 }
 
 export interface Photos {
@@ -2583,6 +2596,7 @@ export interface DB {
   payment_promises: PaymentPromises;
   payments: Payments;
   period_openings: PeriodOpenings;
+  photo_comments: PhotoComments;
   photos: Photos;
   platform_access_log: PlatformAccessLog;
   platform_settings: PlatformSettings;
