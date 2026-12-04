@@ -186,7 +186,7 @@ function DiscountPayers({ draft, onChange, payers }: {
                 </div>
                 <button type="button" className="btn ghost touch" aria-label={`حذف سهم ${who?.name ?? "انتخاب‌شده"}`}
                   onClick={() => { payerHeading.current?.focus(); onChange(togglePayer(draft, p.key)); }}>
-                  <Icon name="trash" size="sm" /> حذف سهم
+                  <Icon name="minus" size="sm" /> برداشتن سهم
                 </button>
               </li>
             );

@@ -67,7 +67,7 @@ export default function AllocationEditor({ payment, draft, setDraft, openOrders,
                       panel.current?.focus();
                       setDraft((current) => current.filter((item) => item.order_id !== row.order_id));
                     }}>
-                    <Icon name="trash" size="sm" /> حذف ردیف
+                    <Icon name="minus" size="sm" /> برداشتن ردیف
                   </Button>
                 </li>
               );
