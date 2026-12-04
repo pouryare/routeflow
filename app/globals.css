@@ -4519,7 +4519,11 @@ body {
    on a desk, clear of the phone's home indicator, the title at the inline start with the
    close button at the inline end, and body text at reading colour rather than HeroUI's
    muted default for drawer copy. */
-.meridian .flow-drawer { justify-content: center; }
+.meridian .flow-drawer__backdrop { bottom: auto; }
+.meridian .flow-drawer { position: absolute; inset: 0; height: 100%; justify-content: center; }
+.meridian .flow-drawer .drawer__handle,
+.meridian .flow-drawer__header { touch-action: none; flex-shrink: 0; }
+.meridian .flow-drawer .drawer__body { align-content: start; grid-auto-rows: max-content; }
 .meridian .flow-drawer__dialog {
   width: 100%; max-width: 640px; padding: 8px 0 env(safe-area-inset-bottom, 0px);
   direction: rtl;
@@ -4545,20 +4549,13 @@ body {
    sheet with a field near the top lost its title under the screen edge. React Aria keeps
    --visual-viewport-height at the height left above the keyboard; capping by it keeps the sheet,
    bottom-aligned, just above the keys. */
-.meridian .flow-drawer__dialog { max-height: calc(var(--visual-viewport-height, 100dvh) * .92); }
-/* The keyboard lift. React Aria changes --visual-viewport-height in one step as the keyboard opens,
-   which made the sheet jump. The wrapper's height glides to the new value instead, so the sheet
-   (bottom-aligned in it) rides up with the keys and back down when they close. Off with the
-   effects switch and reduced motion: then the sheet jumps, still clear of the keys. */
-.meridian .flow-drawer { transition: height var(--dur-slow) var(--ease-glide); }
-html[data-fx="off"] .meridian .flow-drawer { transition: none; }
-@media (prefers-reduced-motion: reduce) { .meridian .flow-drawer { transition: none; } }
+.meridian .flow-drawer__dialog { max-height: min(92%, calc(100% - 8px)); }
 /* Half and full height for a long list (BottomSheet `expandable`). Height moves on the slide's
    clock; it is one element, and only while the person asked for it. */
 .meridian .flow-drawer__dialog--half,
 .meridian .flow-drawer__dialog--full { transition: translate var(--drawer-enter-duration) var(--drawer-enter-ease), height var(--dur-panel) var(--ease-glide); }
-.meridian .flow-drawer__dialog--half { height: calc(var(--visual-viewport-height, 100dvh) * .55); }
-.meridian .flow-drawer__dialog--full { height: calc(var(--visual-viewport-height, 100dvh) * .92); }
+.meridian .flow-drawer__dialog--half { height: 55%; }
+.meridian .flow-drawer__dialog--full { height: min(92%, calc(100% - 8px)); }
 .meridian .flow-drawer__grip { min-height: 24px; padding-block: 10px; margin-top: -8px; cursor: ns-resize; }
 @media (prefers-reduced-motion: reduce) {
   .meridian .flow-drawer__dialog--half, .meridian .flow-drawer__dialog--full { transition: none; }

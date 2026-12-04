@@ -390,7 +390,12 @@ export async function createLead(session: Session, input: { answers: FlowAnswer[
   const at = input.nowIso ?? new Date().toISOString();
   const org = session.organizationId;
   const ctx = await addLeadContext(session);
-  const st = replayOr400(addLeadFlow, ctx, input.answers);
+  const answers = Array.isArray(input.answers) ? [...input.answers] : [];
+  const first = answers.findIndex((answer) => answer?.step === "first");
+  if (first >= 0 && answers[first - 1]?.step !== "relationship") {
+    answers.splice(first, 0, { step: "relationship", option: "lead" });
+  }
+  const st = replayOr400(addLeadFlow, ctx, answers);
   const acc = st.acc;
 
   if (input.clientUuid) {
@@ -403,9 +408,22 @@ export async function createLead(session: Session, input: { answers: FlowAnswer[
   const name = basics?.name.trim() ?? "";
   if (name.length < 2) throw new CrmError(400, "نام کسب‌وکار لازم است");
   const pin = pinOf(st.values);
-  if (!pin) throw new CrmError(422, "مکان کسب‌وکار لازم است");
-  const phone = normPhone(basics?.phone);
-  if (basics?.phone?.trim() && !phone) throw new CrmError(400, "شماره تلفن معتبر نیست");
+  if (!pin && st.answers.some((answer) => (answer.step === "pin" || answer.step === "here") && answer.option === "ok")) {
+    throw new CrmError(422, "موقعیت معتبر نیست؛ مکان را دوباره انتخاب کنید یا بدون مکان ادامه دهید");
+  }
+  const extraPhones = basics?.extraPhones;
+  if (extraPhones !== undefined && !Array.isArray(extraPhones)) throw new CrmError(400, "شماره تلفن معتبر نیست");
+  const normalized = new Set<string>();
+  for (const raw of [basics?.phone ?? "", ...(extraPhones ?? [])]) {
+    if (typeof raw !== "string") throw new CrmError(400, "شماره تلفن معتبر نیست");
+    if (!raw.trim()) continue;
+    const phone = normPhone(raw);
+    if (!phone) throw new CrmError(400, "شماره تلفن معتبر نیست");
+    normalized.add(phone);
+  }
+  const [phone, ...additional] = normalized;
+  const referralName = typeof st.values.ref === "string" ? st.values.ref.trim() : null;
+  if (acc.source === "REFERRAL" && !acc.referred_by && !referralName) throw new CrmError(400, "نام معرف لازم است");
   if (basics?.instagram != null && typeof basics.instagram !== "string") throw new CrmError(400, "آدرس صفحهٔ اینستاگرام معتبر نیست");
   const instagram = normInstagram(basics?.instagram);
   if (basics?.instagram?.trim() && !instagram) throw new CrmError(400, "آدرس صفحهٔ اینستاگرام معتبر نیست");
@@ -415,8 +433,8 @@ export async function createLead(session: Session, input: { answers: FlowAnswer[
     const branchOk = basics?.branch_of != null && igMatches.some((m) => m.reachable && m.id === basics.branch_of);
     if (igMatches.length && !branchOk) throw new CrmError(409, "این صفحهٔ اینستاگرام قبلاً ثبت شده است", { matches: igMatches });
   }
-  if (phone) {
-    const matches = (await findDuplicates(session, { phone })).filter((m) => m.kind === "phone");
+  for (const number of normalized) {
+    const matches = (await findDuplicates(session, { phone: number })).filter((m) => m.kind === "phone");
     const branchOk = basics?.branch_of != null && matches.some((m) => m.reachable && m.id === basics.branch_of);
     if (matches.length && !branchOk) throw new CrmError(409, "این شماره قبلاً ثبت شده است", { matches });
   }
@@ -430,10 +448,11 @@ export async function createLead(session: Session, input: { answers: FlowAnswer[
       owner = acc.owner;
     }
   }
-  const groupId = session.role === "phone_sales" ? session.groupId : await groupForPoint(db, pin.lat, pin.lng, session.organizationId) ?? session.groupId;
+  const groupId = session.role === "phone_sales" || !pin ? session.groupId :
+    await groupForPoint(db, pin.lat, pin.lng, session.organizationId) ?? session.groupId;
   // S6: a lead left in the pool goes to a person when the group's assignment mode says so.
   if (owner === null && groupId !== null && groupId !== undefined) owner = await pickRep(db, org, groupId);
-  const districtId = await districtIdForPoint(db, pin.lat, pin.lng);
+  const districtId = pin ? await districtIdForPoint(db, pin.lat, pin.lng) : null;
   const area = districtId ? (await db.prepare("SELECT name FROM districts WHERE id = ?").get(districtId) as { name: string } | undefined)?.name ?? null : null;
   const link = linkOf(st.values);
   const hours = hoursOf(st.values);
@@ -451,19 +470,24 @@ export async function createLead(session: Session, input: { answers: FlowAnswer[
          source_code, source_detail, source_url, referred_by_customer_id, parent_customer_id, business_type, customer_type, price_tier,
          working_hours_json, owner_user_id, group_id, lifecycle, verification, contact_status, sales_stage, temperature, client_uuid,
          synced_at, organization_id, created_source)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'lead', ?, 'not_contacted', 'unknown', 'cold', ?, ?, ?, 'form')`)
-      .run(code, name, phone ? `0${phone}` : null, phone, instagram, pin.address ?? link?.address ?? null, area, pin.lat, pin.lng, pin.precision,
-        districtId, link?.maps_url ?? null, acc.source ?? "OTHER", st.values.source_detail?.trim() || null, link?.maps_url ?? null,
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'not_contacted', ?, 'cold', ?, ?, ?, 'form')`)
+      .run(code, name, phone ? `0${phone}` : null, phone, instagram, pin?.address ?? link?.address ?? null, area, pin?.lat ?? null, pin?.lng ?? null, pin?.precision ?? null,
+        districtId, link?.maps_url ?? null, acc.source ?? "OTHER", (acc.source === "REFERRAL" ? referralName : acc.source === "OTHER" ? st.values.source_detail?.trim() : null) || null, link?.maps_url ?? null,
         referred, basics?.branch_of ?? null, businessType, customerTypeFor(businessType), acc.price_tier ?? "unknown",
-        hours.length ? JSON.stringify(hours) : null, owner, groupId, verification, input.clientUuid ?? null, at, org)).lastInsertRowid);
+        hours.length ? JSON.stringify(hours) : null, owner, groupId, acc.current_customer ? "active" : "lead", verification, acc.current_customer ? "customer" : "unknown", input.clientUuid ?? null, at, org)).lastInsertRowid);
 
-    await insertActivity(db, org, { customerId: id, userId: session.user.id, type: "lead_created", verification_to: verification, answers: { answers: input.answers }, at });
+    for (const number of additional) {
+      await db.prepare(`INSERT INTO contacts (organization_id, customer_id, role, phone, phone_norm, created_by, created_at, updated_at)
+                        VALUES (?, ?, 'OTHER', ?, ?, ?, ?, ?)`).run(org, id, `0${number}`, number, session.user.id, at, at);
+    }
+    await insertActivity(db, org, { customerId: id, userId: session.user.id, type: acc.current_customer ? "customer_created" : "lead_created",
+      stage_to: acc.current_customer ? "customer" : null, verification_to: verification, answers: { answers }, at });
     const core = (await loadCore(db, id))!;
     nextTaskId = await openNextTask(session, core, acc, st, { ...ctx, vars: { name } }, at);
     await db.prepare("UPDATE customers SET next_task_id = ? WHERE id = ?").run(nextTaskId, id);
     await recomputeState(db, id);
-    events.push({ kind: "lead.created", entity_type: "customer", entity_id: id, actor_user_id: session.user.id, metadata: { source: acc.source ?? null } });
-    if (verification === "verified") events.push({ kind: "lead.verified", entity_type: "customer", entity_id: id, actor_user_id: session.user.id });
+    events.push({ kind: acc.current_customer ? "customer.created" : "lead.created", entity_type: "customer", entity_id: id, actor_user_id: session.user.id, metadata: { source: acc.source ?? null } });
+    if (!acc.current_customer && verification === "verified") events.push({ kind: "lead.verified", entity_type: "customer", entity_id: id, actor_user_id: session.user.id });
     await emitAll(org, events);
   });
   return { id, nextTaskId, acc };
@@ -488,8 +512,9 @@ export async function requestReassign(session: Session, phoneRaw: string): Promi
   const phone = normPhone(phoneRaw);
   if (!phone) throw new CrmError(400, "شماره تلفن معتبر نیست");
   const db = getDb();
-  const target = await db.prepare("SELECT id, business_name, group_id FROM customers WHERE organization_id = ? AND phone_norm = ? AND merged_into_id IS NULL LIMIT 1")
-    .get(session.organizationId, phone) as { id: number; business_name: string; group_id: number | null } | undefined;
+  const target = await db.prepare(`SELECT id, business_name, group_id FROM customers WHERE organization_id = ? AND merged_into_id IS NULL
+    AND (phone_norm = ? OR id IN (SELECT customer_id FROM contacts WHERE organization_id = ? AND phone_norm = ?)) ORDER BY id LIMIT 1`)
+    .get(session.organizationId, phone, session.organizationId, phone) as { id: number; business_name: string; group_id: number | null } | undefined;
   if (!target) throw new CrmError(404, "کسب‌وکاری با این شماره پیدا نشد");
   const taskId = await createTask(session.organizationId, {
     title: `درخواست واگذاری «${target.business_name}» به ${session.user.display_name}`,

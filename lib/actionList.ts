@@ -31,7 +31,7 @@ export const ACTIONS: ActionDef[] = [
   { id: "log-expense", label: "ثبت هزینه", icon: "wallet", tab: "/finance/my-expenses", places: ["ctrlk"], words: "خرج فاکتور بنزین وام" },
   { id: "take-payment", label: "ثبت دریافت", icon: "wallet", tab: "/finance/payments", places: ["ctrlk"], words: "پول نقد چک واریز" },
   { id: "new-order", label: "سفارش تازه", icon: "receipt", tab: "/sales/orders", places: ["ctrlk"], words: "فروش فاکتور" },
-  { id: "new-lead", label: "سرنخ تازه", icon: "plus", tab: "/crm", places: ["ctrlk"], words: "مشتری جدید" },
+  { id: "new-lead", label: "افزودن سرنخ یا مشتری", icon: "plus", tab: "/crm", places: ["ctrlk"], words: "مشتری جدید" },
   { id: "go-cheques", label: "چک‌ها", icon: "receipt", tab: "/finance/cheques", places: ["ctrlk"], words: "وصول سررسید" },
   { id: "stock-buy", label: "انبار و خرید", icon: "package", tab: "/operations/stock", places: ["ctrlk"], words: "سفارش خرید تامین‌کننده" },
   { id: "customer-info", label: "اطلاعات و مخاطبان", icon: "user", tab: "/crm", href: ([id]) => `/crm/${id}`, places: ["customer-record"] },

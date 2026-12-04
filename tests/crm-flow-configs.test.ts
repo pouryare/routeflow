@@ -58,7 +58,7 @@ describe("after-call flow", () => {
 
 describe("add-lead flow", () => {
   const withPhone = { link: JSON.stringify({ name: "کافه نو", lat: 35.7, lng: 51.4, address: "ونک", maps_url: "https://maps.app.goo.gl/x" }),
-    basics: JSON.stringify({ name: "کافه نو", phone: "09120001234", branch_of: null }), pin: PIN, here: PIN, hours: "[]", refname: "علی", other: "نمایشگاه" };
+    basics: JSON.stringify({ name: "کافه نو", phone: "09120001234", branch_of: null }), pin: PIN, here: PIN, hours: "[]", ref: "علی", other: "نمایشگاه" };
   const noPhoneNoPin = { ...withPhone, link: JSON.stringify({ name: null, lat: null, lng: null, address: null, maps_url: "https://x" }),
     basics: JSON.stringify({ name: "کافه نو", phone: "", branch_of: null }), here: "" };
   it("has no dead ends and stays inside its budget", () => {
@@ -80,9 +80,22 @@ describe("add-lead flow", () => {
     st = answerStep(addLeadFlow, ctx, st, "CAFE");
     st = answerStep(addLeadFlow, ctx, st, "mid");
     st = answerStep(addLeadFlow, ctx, st, "skip");
+    st = answerStep(addLeadFlow, ctx, st, "lead");
     const first = viewStep(addLeadFlow, ctx, st);
     expect(first.options.map((o: ResolvedOption) => o.id)).toEqual(["driver", "self", "talked"]);
   });
+  it("asks for a referrer only on the referral path and continues from the same step", () => {
+    const first = startFlow(addLeadFlow, base);
+    for (const option of viewStep(addLeadFlow, base, first).options) {
+      const next = answerStep(addLeadFlow, base, first, option.id);
+      expect(next.stack.at(-1) === "ref").toBe(option.id === "REFERRAL");
+    }
+    const referral = answerStep(addLeadFlow, base, first, "REFERRAL");
+    const next = answerStep(addLeadFlow, base, referral, "name", "علی");
+    expect(next.stack.at(-1)).toBe("basics");
+    expect(next.values.ref).toBe("علی");
+  });
+
   it("reads values: the explicit pin beats the link's", () => {
     expect(pinOf({ link: withPhone.link, pin: JSON.stringify({ lat: 35.8, lng: 51.5, precision: "approx" }) })).toMatchObject({ lat: 35.8, precision: "approx" });
     expect(pinOf({ link: noPhoneNoPin.link })).toBeNull();

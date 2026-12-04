@@ -153,13 +153,32 @@ describe("createLead", () => {
     expect(await task(r.nextTaskId!)).toMatchObject({ kind: "verify_visit", role_hint: "field_rep", assignee_user_id: null, group_id: g1 });
   });
 
-  it("422s without a usable location", async () => {
-    const bad = [
-      { step: "src", option: "FIELD_VISIT" }, { step: "here", option: "nothere" }, { step: "basics", option: "ok", value: basics("") },
-      { step: "loc", option: "map" }, { step: "pin", option: "ok", value: "{}" }, { step: "type", option: "CAFE" },
-      { step: "price", option: "unknown" }, { step: "hours", option: "skip" }, { step: "first", option: "self" },
+  it("saves an unlocated current customer without a task and keeps all distinct numbers", async () => {
+    const input = [
+      { step: "src", option: "REFERRAL" }, { step: "ref", option: "name", value: "علی" },
+      { step: "basics", option: "ok", value: JSON.stringify({ name: "کافه نو", phone: "09129990010", extraPhones: ["۰۹۱۲۹۹۹۰۰۱۱", "09129990011", "09129990012"] }) },
+      { step: "loc", option: "map" }, { step: "pin", option: "cancel" }, { step: "type", option: "CAFE" },
+      { step: "price", option: "unknown" }, { step: "hours", option: "skip" }, { step: "relationship", option: "customer" },
     ];
-    await expect((async () => await createLead(A, { answers: bad, nowIso: NOW }))()).rejects.toThrow(expect.objectContaining({ status: 422 }));
+    const r = await createLead(A, { answers: input, nowIso: NOW, clientUuid: "current-customer-1" });
+    expect(r.nextTaskId).toBeNull();
+    expect(await row(r.id)).toMatchObject({ phone_norm: "9129990010", source_detail: "علی", lifecycle: "active",
+      sales_stage: "customer", lat: null, lng: null, group_id: g1, next_task_id: null });
+    expect(await db.prepare("SELECT phone_norm FROM contacts WHERE customer_id = ? ORDER BY id").all(r.id))
+      .toEqual([{ phone_norm: "9129990011" }, { phone_norm: "9129990012" }]);
+    expect((await createLead(A, { answers: input, nowIso: NOW, clientUuid: "current-customer-1" })).id).toBe(r.id);
+    await expect(createLead(A, { answers: answers(basics("09129990011")), nowIso: NOW }))
+      .rejects.toMatchObject({ status: 409 });
+  });
+
+  it("allows a lead without a location or a phone to save without follow-up", async () => {
+    const r = await createLead(A, { answers: [
+      { step: "src", option: "EXISTING_CUSTOMER" }, { step: "basics", option: "ok", value: basics("") },
+      { step: "loc", option: "unknown" }, { step: "type", option: "CAFE" }, { step: "price", option: "unknown" },
+      { step: "hours", option: "skip" }, { step: "relationship", option: "lead" }, { step: "first", option: "no_followup" },
+    ], nowIso: NOW });
+    expect(r.nextTaskId).toBeNull();
+    expect(await row(r.id)).toMatchObject({ lifecycle: "lead", lat: null, lng: null, referred_by_customer_id: null });
   });
 });
 

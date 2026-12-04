@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FieldInput } from "@/components/FieldInput";
+import { AnswerButton, GoButton } from "@/components/tapflow/Answer";
 import { friendlyError } from "@/lib/userMessage";
 import { Icon } from "@/components/meridian/Icon";
+import BottomSheet from "@/components/mobile/BottomSheet";
 import TapFlow, { type CustomStepApi } from "@/components/tapflow/TapFlow";
 import FlowDone from "@/components/tapflow/FlowDone";
 import { useToast } from "@/components/ToastProvider";
@@ -21,12 +24,27 @@ import { formatHours, nextOpenAt } from "@/lib/crm/hours";
 import { normPhone } from "@/lib/crm/phone";
 import { BUSINESS_TYPE_LABEL, LEAD_SOURCE_LABEL, PRICE_TIER_LABEL, VERIFICATION_LABEL } from "@/lib/crm/vocab";
 
+const TITLE = "افزودن سرنخ یا مشتری";
+
 function nextLabelFor(ctx: FlowContext, st: FlowState): string | null {
   const acc = st.acc;
   if (!acc.due || acc.due.kind === "none") return null;
   const now = new Date().toISOString();
   const raw = resolveDue(acc.due, now);
   return raw ? `${interpolate(acc.next_title ?? "پیگیری", ctx, acc)} · ${labelDue(nextOpenAt(hoursOf(st.values), raw), now)}` : null;
+}
+
+function ReferralStep({ api }: { api: CustomStepApi }) {
+  const [name, setName] = useState("");
+  return (
+    <>
+      {api.step.options.filter((option) => option.id !== "name").map((option) => (
+        <AnswerButton key={option.id} onPress={() => api.submit(option.id)}>{option.label}</AnswerButton>
+      ))}
+      <FieldInput value={name} onChange={(e) => setName(e.target.value)} placeholder="نام معرف" aria-label="نام معرف" />
+      <GoButton icon="arrow-left" isDisabled={!name.trim()} onPress={() => api.submit("name", name.trim())}>ادامه به سؤال بعد</GoButton>
+    </>
+  );
 }
 
 export default function AddLeadFlow({
@@ -41,71 +59,104 @@ export default function AddLeadFlow({
   const toast = useToast();
   const { position } = useMyPosition();
   const { hold, cancel, flush } = useHeldSave();
+  const [contextAttempt, setContextAttempt] = useState(0);
+  const [contextFailed, setContextFailed] = useState(false);
   const [ctx, setCtx] = useState<FlowContext | null>(null);
   const [state, setState] = useState<FlowState | null>(null);
-  const created = useRef<number | null>(null);
-  const toastRef = useRef(toast);
-  useEffect(() => { toastRef.current = toast; });
+  const [created, setCreated] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const saveId = useRef<string | null>(null);
+  useEffect(() => () => { void flush(); }, [flush]);
 
   useEffect(() => {
     let alive = true;
     fetch("/api/crm/add-lead/context")
       .then((r) => r.json())
       .then((j: { ok: boolean; ctx?: FlowContext }) => {
-        if (alive && j.ok && j.ctx) { setCtx(j.ctx); setState(startFlow(addLeadFlow, j.ctx)); }
+        if (!j.ok || !j.ctx) throw new Error("Could not load the CRM flow");
+        if (alive) { setCtx(j.ctx); setState(startFlow(addLeadFlow, j.ctx)); }
       })
-      .catch(() => { if (alive) toastRef.current("اتصال برقرار نشد. اینترنت را بررسی کنید و دوباره تلاش کنید.", "error"); });
+      .catch(() => { if (alive) setContextFailed(true); });
     return () => { alive = false; };
-  }, []);
+  }, [contextAttempt]);
 
   const post = useCallback(async (st: FlowState, clientUuid: string): Promise<number | null> => {
-    const res = await fetch("/api/crm/businesses", {
-      method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answers: st.answers, client_uuid: clientUuid }),
-    });
-    const j = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: number; error?: string };
-    if (!res.ok || !j.ok || !j.id) { toast(friendlyError(j.error, "سرنخ ذخیره نشد؛ دوباره تلاش کنید"), "error"); return null; }
-    created.current = j.id;
-    return j.id;
+    try {
+      const res = await fetch("/api/crm/businesses", {
+        method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers: st.answers, client_uuid: clientUuid }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: number; error?: string };
+      if (res.ok && j.ok && j.id) return j.id;
+      toast(friendlyError(j.error, "پرونده ذخیره نشد؛ دوباره تلاش کنید"), "error");
+    } catch {
+      toast("اتصال برقرار نشد؛ دوباره تلاش کنید", "error");
+    }
+    return null;
   }, [toast]);
 
-  const onSaved = useCallback((st: FlowState) => {
-    if (!ctx) return;
+  const persist = useCallback(async (st: FlowState, uuid: string) => {
+    const id = await post(st, uuid);
+    if (!id) { setFailed(true); return; }
+    setCreated(id);
+    onFinished(id);
+    if (st.acc.handoff === "talked_now") { onHide(); onTalkedNow(id); }
+  }, [post, onFinished, onHide, onTalkedNow]);
+
+  const onSaved = (st: FlowState) => {
     const uuid = crypto.randomUUID();
-    // "I already talked to them": the after-call flow needs the id now, so no hold, no undo.
+    saveId.current = uuid;
+    setFailed(false);
     if (st.acc.handoff === "talked_now") {
-      void post(st, uuid).then((id) => { if (id) { onFinished(id); onTalkedNow(id); } });
+      void persist(st, uuid);
       return;
     }
-    hold(async () => { const id = await post(st, uuid); if (id) onFinished(id); });
-    toast(`سرنخ «${basicsOf(st.values)?.name ?? ""}» ثبت شد`, "success", {
+    hold(() => persist(st, uuid));
+    toast("در انتظار ثبت پرونده", "info", {
       label: "بازگردانی ثبت",
-      onClick: () => { if (cancel()) { setState(backStep(addLeadFlow, ctx, st)); onReopen(); } },
+      onClick: () => { if (cancel() && ctx) { setState(backStep(addLeadFlow, ctx, st)); onReopen(); } },
     });
-  }, [ctx, post, hold, cancel, toast, onFinished, onTalkedNow, onReopen]);
+  };
 
-  if (!ctx || !state) return null;
+  if (!ctx || !state) {
+    return (
+      <BottomSheet open={open} title={TITLE} onClose={onHide} closeLabel="بستن فرم" live>
+        {contextFailed ? (
+          <>
+            <p role="alert">فرم باز نشد. اتصال را بررسی کنید.</p>
+            <GoButton icon="refresh" onPress={() => {
+              setContextFailed(false);
+              setContextAttempt((attempt) => attempt + 1);
+            }}>تلاش دوباره</GoButton>
+          </>
+        ) : <p role="status">در حال باز کردن فرم…</p>}
+      </BottomSheet>
+    );
+  }
   const v = state.values;
   const acc = state.acc;
   const pin = pinOf(v);
-  const phone = normPhone(basicsOf(v)?.phone);
+  const basics = basicsOf(v);
+  const phone = normPhone(basics?.phone) ?? normPhone(basics?.extraPhones?.find(normPhone));
   const chips = [
     basicsOf(v)?.name,
     acc.business_type ? BUSINESS_TYPE_LABEL[acc.business_type] : null,
     acc.source ? `منبع: ${LEAD_SOURCE_LABEL[acc.source]}` : null,
     acc.price_tier && acc.price_tier !== "unknown" ? `قیمت: ${PRICE_TIER_LABEL[acc.price_tier]}` : null,
     hoursOf(v).length ? formatHours(hoursOf(v)) : null,
-    VERIFICATION_LABEL[acc.verification ?? "unverified"],
+    acc.current_customer ? "مشتری فعلی" : VERIFICATION_LABEL[acc.verification ?? "unverified"],
     pin?.precision === "approx" ? "مکان تقریبی" : null,
     hasPhone(v) ? null : "بدون تلفن",
   ].filter((x): x is string => !!x);
-  const after = async (then: (id: number) => void) => { await flush(); if (created.current) then(created.current); };
+  const after = (then: (id: number) => void) => {
+    if (created !== null) { onHide(); then(created); }
+  };
   const actions = (
     <>
-      {phone ? <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" onClick={() => void after((id) => onCallNow(id, phone))}>
+      {phone && !acc.current_customer ? <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" onClick={() => after((id) => onCallNow(id, phone))}>
       <Icon name="phone" size="md" />
       تماس همین حالا</button> : null}
-      <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" onClick={() => void after(onOpenBusiness)}>
+      <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" onClick={() => after(onOpenBusiness)}>
       <Icon name="external-link" size="md" />
       باز کردن پرونده</button>
     </>
@@ -114,6 +165,7 @@ export default function AddLeadFlow({
 
   const renderCustom = (api: CustomStepApi) => {
     switch (api.step.kind) {
+      case "referral": return <ReferralStep api={api} />;
       case "link": return <LinkStep api={api} />;
       case "basics": return <BasicsStep api={api} prefillPhone={prefillPhone} onOpenExisting={(id) => { onHide(); onOpenExisting(id); }} onRequested={onHide} />;
       case "hours": return <HoursPicker api={api} />;
@@ -125,7 +177,7 @@ export default function AddLeadFlow({
   return (
     <TapFlow
       open={open}
-      title="سرنخ تازه"
+      title={TITLE}
       subtitle={basicsOf(v)?.name}
       config={addLeadFlow}
       ctx={ctx}
@@ -135,7 +187,20 @@ export default function AddLeadFlow({
       onClose={onHide}
       hours={hoursOf(v)}
       renderCustom={renderCustom}
-      done={<FlowDone key={state.answers.length} chips={chips} next={nextLabelFor(ctx, state)} actions={actions} onReturn={onHide} onAnother={() => { created.current = null; setState(startFlow(addLeadFlow, ctx)); }} />}
+      done={created !== null ? (
+        <FlowDone key={created} chips={chips} next={nextLabelFor(ctx, state)} actions={actions} onReturn={onHide}
+          onAnother={() => { setCreated(null); setState(startFlow(addLeadFlow, ctx)); }} />
+      ) : failed ? (
+        <>
+          <p role="alert">پرونده ذخیره نشد.</p>
+          <GoButton icon="refresh" onPress={() => {
+            if (!saveId.current) return;
+            setFailed(false);
+            void persist(state, saveId.current);
+          }}>تلاش دوباره</GoButton>
+          <AnswerButton onPress={() => setState(backStep(addLeadFlow, ctx, state))}>بازگشت به فرم</AnswerButton>
+        </>
+      ) : <p role="status">در حال ثبت پرونده…</p>}
     />
   );
 }

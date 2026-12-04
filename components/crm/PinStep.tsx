@@ -27,7 +27,7 @@ export default function PinStep({ api, initial, allowApprox }: {
           <small>مثلاً از روی منوی اسنپ‌فود — راننده دقیقش می‌کند</small>
 </AnswerButton>
       ) : null}
-      {others.map((o) => (
+      {others.filter((o) => o.id !== "cancel").map((o) => (
         <SkipButton key={o.id} icon="map-pin" onPress={() => api.submit(o.id)}>{o.label}</SkipButton>
       ))}
     </div>
