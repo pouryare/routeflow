@@ -14,8 +14,8 @@
 // cache not named here.
 const SHELL_CACHE = "shell-v3";
 const TILE_CACHE = "map-tiles-v4";
-const DATA_CACHE = "map-data-v3";
-const GEOMETRY_CACHE = "map-geometry-v3";
+const DATA_CACHE = "map-data-v4";
+const GEOMETRY_CACHE = "map-geometry-v4";
 const VOICE_CACHE = "tutorial-voice-v1";
 const IMAGE_CACHE = "content-images-v1";
 const OFFLINE_URL = "/offline";

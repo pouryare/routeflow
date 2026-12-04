@@ -2430,6 +2430,12 @@ body {
 }
 .meridian .phc__tabs a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
+/* Keep the map usable within the phone viewport while retaining every sibling link. */
+@media (max-width: 639px) {
+  .meridian .app:has(.map-viewport) .phc__tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .meridian .app:has(.map-viewport) .phc__tabs a { flex: none; white-space: nowrap; }
+}
+
 /* ---- 4 · document-pocket cards ------------------------------------------- */
 .meridian .pockets {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(240px, 20vw, 300px), 1fr));

@@ -1,5 +1,3 @@
-import { promisify } from "node:util";
-import zlib from "node:zlib";
 import { NextRequest, NextResponse } from "next/server";
 
 // Weak-ETag helpers for read endpoints backed by frequently-polled-but-rarely-changed
@@ -24,37 +22,16 @@ export function notModified(req: NextRequest, tag: string): NextResponse | null 
   });
 }
 
-interface EncodedBodies {
-  identity: Buffer;
-  br: Buffer;
-  gzip: Buffer;
-}
-
-// Next compresses the page/RSC pipeline but NOT route handlers, so everything here used
-// to go out as raw UTF-8 -- and these payloads are mostly Persian text and ISO
-// timestamps, which compress by better than 90%. Bodies are compressed once per ETag
-// and reused, so a poll that does find new data pays for one compression and every
-// other request pays nothing.
-//
-// Brotli quality 5, not the maximum 11: on this app's largest such payload q5 lands
-// within ~800 bytes of q11 while taking 4ms instead of 300ms, and that cost is paid on
-// the request that first observes a change.
-const BROTLI_QUALITY = 5;
+// Next's proxy strips Content-Encoding from route responses. Return identity bytes here;
+// the HTTP server can gzip them after the proxy, keeping the body and header consistent.
 const MAX_CACHED_TAGS = 8;
-const bodyCache = new Map<string, EncodedBodies>();
+const bodyCache = new Map<string, Buffer>();
 
-function encode(tag: string, data: unknown): EncodedBodies {
+function encode(tag: string, data: unknown): Buffer {
   const hit = bodyCache.get(tag);
   if (hit) return hit;
 
-  const identity = Buffer.from(JSON.stringify(data), "utf8");
-  const bodies: EncodedBodies = {
-    identity,
-    br: zlib.brotliCompressSync(identity, {
-      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY },
-    }),
-    gzip: zlib.gzipSync(identity, { level: 6 }),
-  };
+  const body = Buffer.from(JSON.stringify(data), "utf8");
 
   // Insertion-ordered eviction. Tags only turn over when the underlying table changes,
   // so this holds the current generation of every endpoint using these helpers with
@@ -63,23 +40,12 @@ function encode(tag: string, data: unknown): EncodedBodies {
     const oldest = bodyCache.keys().next().value;
     if (oldest !== undefined) bodyCache.delete(oldest);
   }
-  bodyCache.set(tag, bodies);
-  return bodies;
+  bodyCache.set(tag, body);
+  return body;
 }
 
-export function etagJson(req: NextRequest, tag: string, data: unknown): NextResponse {
-  const bodies = encode(tag, data);
-  const accepts = (req.headers.get("accept-encoding") ?? "").toLowerCase();
-
-  let body = bodies.identity;
-  let encoding: string | null = null;
-  if (accepts.includes("br")) {
-    body = bodies.br;
-    encoding = "br";
-  } else if (accepts.includes("gzip")) {
-    body = bodies.gzip;
-    encoding = "gzip";
-  }
+export function etagJson(_req: NextRequest, tag: string, data: unknown): NextResponse {
+  const body = encode(tag, data);
 
   const headers = new Headers({
     "Content-Type": "application/json; charset=utf-8",
@@ -88,37 +54,15 @@ export function etagJson(req: NextRequest, tag: string, data: unknown): NextResp
     "Cache-Control": "private, no-cache",
     Vary: "Accept-Encoding",
   });
-  if (encoding) headers.set("Content-Encoding", encoding);
-
   return new NextResponse(new Uint8Array(body), { status: 200, headers });
 }
-
-const brotli = promisify(zlib.brotliCompress);
-const gzipAsync = promisify(zlib.gzip);
-/** Below this a body is sent as it is: the saving is smaller than the headers it adds. */
-const COMPRESS_FROM_BYTES = 1024;
-
-/** `NextResponse.json` that compresses itself. `next start` leaves route-handler JSON uncompressed (measured:
- *  /api/payments 4.6 MB instead of 277 KB), and Caddy's `encode` only helps once it is set up on the server, so
- *  the biggest list endpoints call this and do not depend on it. Brotli quality 4 (fast; see BROTLI_QUALITY for
- *  why not higher), done off the main thread. Use `etagJson` instead where a cheap change tag exists. */
-export async function compressedJson(req: NextRequest, data: unknown, init: { status?: number; headers?: HeadersInit } = {}): Promise<NextResponse> {
+/** JSON response for large lists. Compression is applied after the Next proxy, not here. */
+export async function compressedJson(_req: NextRequest, data: unknown, init: { status?: number; headers?: HeadersInit } = {}): Promise<NextResponse> {
   const identity = Buffer.from(JSON.stringify(data), "utf8");
-  const accepts = (req.headers.get("accept-encoding") ?? "").toLowerCase();
   const headers = new Headers(init.headers);
   headers.set("Content-Type", "application/json; charset=utf-8");
   headers.append("Vary", "Accept-Encoding");
 
-  let body: Buffer = identity;
-  if (identity.length >= COMPRESS_FROM_BYTES && (accepts.includes("br") || accepts.includes("gzip"))) {
-    if (accepts.includes("br")) {
-      body = await brotli(identity, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } });
-      headers.set("Content-Encoding", "br");
-    } else {
-      body = await gzipAsync(identity, { level: 6 });
-      headers.set("Content-Encoding", "gzip");
-    }
-  }
-  headers.set("Content-Length", String(body.length));
-  return new NextResponse(new Uint8Array(body), { status: init.status ?? 200, headers });
+  headers.set("Content-Length", String(identity.length));
+  return new NextResponse(new Uint8Array(identity), { status: init.status ?? 200, headers });
 }

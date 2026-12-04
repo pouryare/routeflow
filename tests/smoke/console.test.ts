@@ -19,7 +19,9 @@ const ROUTES = [...new Set(appTabs({ role: "owner" }).filter((t) => t.ready).map
 
 /** Messages that are the dev server talking about itself, not the app. Keep this short:
  *  every entry is a class of message this test has agreed to stop seeing. */
-const DEV_NOISE = [/Download the React DevTools/, /\[HMR\]/, /\[Fast Refresh\]/];
+// Headless software WebGL reports this driver performance warning, not an app warning.
+const DEV_NOISE = [/Download the React DevTools/, /\[HMR\]/, /\[Fast Refresh\]/,
+  /^\[\.WebGL-0x[0-9a-f]+\]GL Driver Message \(OpenGL, Performance, GL_CLOSE_PATH_NV, High\): GPU stall due to ReadPixels(?: \(this message will no longer repeat\))?$/];
 
 /** NO tolerated messages.
  *

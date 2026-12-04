@@ -1,5 +1,3 @@
-import { promisify } from "node:util";
-import { gzip } from "node:zlib";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { hasSyncClient } from "@/lib/roles";
@@ -28,13 +26,6 @@ export async function GET(req: NextRequest) {
       : undefined;
   const result = await pullSince(session, since && since.length > 0 ? since : null, page);
   const payload = JSON.stringify({ ok: true, ...result, server_time: new Date().toISOString() });
-  /* A first pull is megabytes of JSON, and next start does not compress route-handler responses
-     (measured: 2.1 MB sent for a driver, 120 KB gzipped), so it is compressed here. Behind a proxy
-     that already compresses, Content-Encoding makes it pass the body through untouched. */
-  if (/\bgzip\b/.test(req.headers.get("accept-encoding") ?? "")) {
-    return new Response(await promisify(gzip)(payload), {
-      headers: { "content-type": "application/json", "content-encoding": "gzip", vary: "Accept-Encoding" },
-    });
-  }
+  // The HTTP server compresses after the Next proxy; precompressed route bytes lose their encoding header.
   return new Response(payload, { headers: { "content-type": "application/json" } });
 }

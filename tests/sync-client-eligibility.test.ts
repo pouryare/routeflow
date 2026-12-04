@@ -96,10 +96,10 @@ describe("the shell asks only when the answer can be yes", () => {
     expect(shell).toMatch(/<Suspense[^>]*>\s*\{?\s*<SyncIsland/);
   });
 });
-describe("the sync pull compresses itself", () => {
-  it("answers gzip when the client accepts it (next start leaves route-handler JSON uncompressed)", () => {
+describe("the sync pull leaves compression to the HTTP server", () => {
+  it("does not send precompressed bytes through the Next proxy", () => {
     const src = readFileSync("app/api/sync/pull/route.ts", "utf8");
-    expect(src).toContain('"content-encoding": "gzip"');
-    expect(src).toContain("accept-encoding");
+    expect(src).not.toContain('"content-encoding": "gzip"');
+    expect(src).toContain("new Response(payload");
   });
 });
