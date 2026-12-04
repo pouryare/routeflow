@@ -13,7 +13,6 @@ export default function PrelineColorPicker() {
   const [company, setCompany] = useState<PrelineColor>(DEFAULT_PRELINE_COLOR);
   const [open, setOpen] = useState(false);
   const [personal, setPersonal] = useState<Personal>("company");
-  const [owner, setOwner] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,12 +27,11 @@ export default function PrelineColorPicker() {
       const prefs = data.prefs as { preline_color?: unknown } | undefined;
       setPersonal(isPrelineColor(prefs?.preline_color) ? prefs.preline_color : "company");
       setCompany(isPrelineColor(data.prelineColor) ? data.prelineColor : DEFAULT_PRELINE_COLOR);
-      setOwner(data.canSetCompanyColor === true);
       setError("");
       setReady(true);
       }).catch(() => { if (active && current === generation) setError("رنگ‌ها بارگذاری نشدند؛ اتصال را بررسی کنید."); });
     };
-    const onChange = () => { setReady(false); setOwner(false); refresh(); };
+    const onChange = () => { setReady(false); refresh(); };
     refresh();
     window.addEventListener(PREFS_CHANGED_EVENT, onChange);
     return () => { active = false; window.removeEventListener(PREFS_CHANGED_EVENT, onChange); };
@@ -64,7 +62,6 @@ export default function PrelineColorPicker() {
   return <><Button isIconOnly variant="ghost" className="touch" aria-label="انتخاب رنگ ظاهر" aria-haspopup="dialog" aria-expanded={open} onPress={() => setOpen(true)}><span aria-hidden="true" className="grid size-6 place-items-center rounded-full bg-accent text-accent-ink"><Icon name="palette" size="sm" /></span></Button>
     {open && <BottomSheet open title="انتخاب رنگ ظاهر" closeLabel="بستن انتخاب رنگ" onClose={() => setOpen(false)}>
       <p>رنگ من</p>{choices("personal", personal)}
-      {owner && <><p className="mt-3">رنگ پیش‌فرض شرکت</p>{choices("company", company)}</>}
       {busy && <p role="status">در حال ذخیرهٔ رنگ…</p>}{error && <p role="alert">{error}</p>}
     </BottomSheet>}
   </>;
