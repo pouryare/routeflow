@@ -65,6 +65,7 @@ import c_sales_orders from "./sales-orders.json";
 import c_sales_products from "./sales-products.json";
 import c_sales_reps from "./sales-reps.json";
 import c_settings_notifications from "./settings-notifications.json";
+import c_settings_search from "./settings-search.json";
 import c_settings_security from "./settings-security.json";
 import c_settings_sound from "./settings-sound.json";
 import c_settings_tutorials from "./settings-tutorials.json";
@@ -136,6 +137,7 @@ export const CAPTURES: Record<string, Capture> = {
   "/sales/products": c_sales_products as Capture,
   "/sales/reps": c_sales_reps as Capture,
   "/settings/notifications": c_settings_notifications as Capture,
+  "/settings/search": c_settings_search as Capture,
   "/settings/security": c_settings_security as Capture,
   "/settings/sound": c_settings_sound as Capture,
   "/settings/tutorials": c_settings_tutorials as Capture,
