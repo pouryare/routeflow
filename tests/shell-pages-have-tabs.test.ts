@@ -2,16 +2,7 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-/** Every page inside the shell shows its sibling tabs, and no layout blocks navigation.
- *
- *  PageHeader is async — it reads the session to know which siblings a role may actually
- *  reach — so a "use client" page cannot import it. Seven pages quietly fell back to the
- *  tab-less PageHeaderCard and lost their in-page navigation entirely. A whole nav row
- *  missing on a fifth of the app, and 1,930 tests had nothing to say about it.
- *
- *  A page satisfies the first rule by importing PageHeader itself, or by having any
- *  ancestor layout inside app/(shell) that does.
- */
+/** Every shell page supplies a page introduction directly or via an ancestor layout. */
 const ROOT = join(__dirname, "..");
 const IMPORTS_HEADER = /from\s*["']@\/components\/meridian\/PageHeader["']/;
 
@@ -78,7 +69,7 @@ function coveredByAncestorLayout(page: string): boolean {
   return false;
 }
 
-describe("shell pages keep their sibling tabs", () => {
+describe("shell pages keep their introductions", () => {
   it("every (shell) page resolves a PageHeader", () => {
     const offenders = shellFiles("page.tsx").filter(
       (p) =>
@@ -93,14 +84,7 @@ describe("shell pages keep their sibling tabs", () => {
   });
 
   it("a layout that renders PageHeader wraps it in Suspense", () => {
-    /* Next's own layout.js docs: "Because loading.js sits below layout.js in the component
-       hierarchy, it cannot show a fallback for uncached or runtime data access in the
-       layout itself, such as calling cookies()." PageHeader awaits cookies().
-
-       Without its own boundary, such a layout blocks EVERY navigation into the route and
-       loading.tsx silently never renders — a slow app with no error, which is the exact
-       failure the app-shell slice was built to remove. So the fix for the missing tabs
-       must not be allowed to reintroduce it. */
+    /* Keep existing loading boundaries in place around the page intro. */
     const offenders = shellFiles("layout.tsx").filter((l) => {
       const src = stripComments(readFileSync(join(ROOT, l), "utf8"));
       return IMPORTS_HEADER.test(src) && !/<Suspense[\s>]/.test(src);

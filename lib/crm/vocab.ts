@@ -86,12 +86,12 @@ export const LEAD_SOURCES = [
 export type LeadSource = (typeof LEAD_SOURCES)[number];
 export const LEAD_SOURCE_LABEL: Record<LeadSource, string> = {
   GOOGLE_MAPS: "گوگل مپ", GOOGLE_SEARCH: "جستجوی گوگل", SNAPPFOOD: "اسنپ‌فود", TAPSI_FOOD: "تپسی‌فود",
-  INSTAGRAM: "اینستاگرام", REFERRAL: "معرفی", EXISTING_CUSTOMER: "مشتری فعلی", FIELD_VISIT: "سر زدم", OTHER: "سایر",
+  INSTAGRAM: "اینستاگرام", REFERRAL: "معرف", EXISTING_CUSTOMER: "مشتری فعلی", FIELD_VISIT: "سر زدم", OTHER: "سایر",
 };
-export type SourceKind = "link" | "here" | "ref" | "other";
+export type SourceKind = "link" | "here" | "ref" | "other" | "basics";
 export const SOURCE_KIND: Record<LeadSource, SourceKind> = {
   GOOGLE_MAPS: "link", GOOGLE_SEARCH: "link", SNAPPFOOD: "link", TAPSI_FOOD: "link", INSTAGRAM: "link",
-  REFERRAL: "ref", EXISTING_CUSTOMER: "ref", FIELD_VISIT: "here", OTHER: "other",
+  REFERRAL: "ref", EXISTING_CUSTOMER: "basics", FIELD_VISIT: "here", OTHER: "other",
 };
 export const FOOD_APP_SOURCES: ReadonlySet<LeadSource> = new Set<LeadSource>(["SNAPPFOOD", "TAPSI_FOOD"]);
 

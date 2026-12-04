@@ -45,7 +45,7 @@ function pipelineLane(row: BusinessRow) {
 const listKey = (view: CrmView, query: string, segment: number | null) => JSON.stringify([view, query, segment]);
 
 type CallFlow = { kind: "call"; customerId: number; entry: "call" | "talked_now"; open: boolean };
-type LeadFlow = { kind: "lead"; open: boolean; prefillPhone: string | null };
+type LeadFlow = { key: string; open: boolean; prefillPhone: string | null };
 
 export default function CrmBoard({ initialRows, initialNextOffset, initialCounts, initialView, canPlan, role, bulk, segments = [] }: {
   /** FB36: the company's saved customer segments. */
@@ -149,12 +149,15 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
   }, [view, q, segmentId, load, initialView]);
 
   const startCall = useCallReturn((customerId) => setCall({ kind: "call", customerId, entry: "call", open: true }));
-  const finished = useCallback((id: number) => {
-    setCall(null);
-    setLead(null);
+  const refreshBusiness = useCallback((id: number) => {
     setHighlight(id);
     void load(view, q, segmentId);
   }, [load, view, q, segmentId]);
+
+  const finished = (id: number) => {
+    setCall(null);
+    refreshBusiness(id);
+  };
 
   const onCall = (row: BusinessRow) => {
     if (call && call.customerId === row.id && !call.open) { setCall({ ...call, open: true }); return; } // resume a draft
@@ -183,10 +186,13 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
             placeholder="جستجو نام، تلفن، محله… یا شهر:تهران"
           />
         </div>
-        <button data-tour="open:add_lead" type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" onClick={() => setLead({ kind: "lead", open: true, prefillPhone: null })}>
-        <Icon name="plus" size="md" />
-        سرنخ تازه</button>
       </div>
+      <button data-tour="open:add_lead" type="button" className="qa-fab crm-create"
+        aria-label="افزودن سرنخ یا مشتری" aria-haspopup="dialog"
+        onClick={() => setLead({ key: crypto.randomUUID(), open: true, prefillPhone: null })}>
+        <Icon name="plus" size="md" />
+        ثبت
+      </button>
       <div className="flex flex-wrap gap-2" role="group" aria-label="چیدمان مشتریان">
         <Button variant={layout === "list" ? "primary" : "secondary"} className="touch" aria-pressed={layout === "list"} onPress={() => setLayout("list")}>
           <Icon name="list" size="sm" /> فهرست
@@ -195,7 +201,7 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
           <Icon name="grid" size="sm" /> تابلو
         </Button>
       </div>
-      <details className="card p-2" open>
+      <details className="card crm-filters p-2" open>
       <summary className="touch cursor-pointer"><Icon name="filter" size="sm" /> فیلترهای مشتریان</summary>
       <ScrollFade className="crm-views" role="group" aria-label="نمای فهرست" tour="crm:views">
         {VIEW_ORDER.map((v) => (
@@ -208,21 +214,26 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
           <Icon name="heart" size="md" filled={onlyFavs} />
           دلخواه‌ها<i>{faDigits(String(favs.length))}</i>
         </button>
-        {shown.length > 0 && mapAction && !selectionOpen ? (
-          <Link href={mapAction.href!(shown.map((r) => r.id))} prefetch={false} className="inline-flex items-center gap-[var(--space-2)]" data-tour="crm:on-map">
-            <Icon name={mapAction.icon} size="md" />
-            فهرست روی نقشه
-          </Link>
-        ) : null}
-        {canPlan ? (
-          <button type="button" aria-pressed={selecting} disabled={adding} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
-            <Icon name={selecting ? "x" : "check"} size="md" />
-            {selecting ? "لغو انتخاب" : "انتخاب"}
-          </button>
-        ) : null}
       </ScrollFade>
       <SegmentBar q={q} segments={segments} segmentId={segmentId} onSegment={setSegmentId} canSave={canPlan} />
       </details>
+      {(canPlan || (shown.length > 0 && mapAction && !selectionOpen)) ? (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="عملیات فهرست مشتریان">
+          {shown.length > 0 && mapAction && !selectionOpen ? (
+            <Link href={mapAction.href!(shown.map((r) => r.id))} prefetch={false} className="btn ghost touch" data-tour="crm:on-map">
+              <Icon name={mapAction.icon} size="md" />
+              فهرست روی نقشه
+            </Link>
+          ) : null}
+          {canPlan ? (
+            <Button variant="secondary" className="touch" aria-pressed={selecting} isDisabled={adding}
+              onPress={() => (selecting ? stopSelecting() : setSelecting(true))}>
+              <Icon name={selecting ? "x" : "check"} size="md" />
+              {selecting ? "لغو انتخاب" : "انتخاب"}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="crm-list" data-tour="crm:list" aria-busy={loading}>
         {failed ? (
           <EmptyState icon="warn" title="فهرست مشتریان بارگذاری نشد"
@@ -269,16 +280,17 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
           onReopen={() => setCall((c) => (c ? { ...c, open: true } : c))}
           onFinished={finished}
           onRedial={(id, phone) => { setCall(null); startCall(id, phone); }}
-          onSpawnLead={(phone) => { setCall(null); setLead({ kind: "lead", open: true, prefillPhone: phone }); }}
+          onSpawnLead={(phone) => { setCall(null); setLead({ key: crypto.randomUUID(), open: true, prefillPhone: phone }); }}
         />
       ) : null}
       {lead ? (
         <AddLeadFlow
+          key={lead.key}
           open={lead.open}
           prefillPhone={lead.prefillPhone}
-          onHide={() => setLead((l) => (l ? { ...l, open: false } : l))}
-          onReopen={() => setLead((l) => (l ? { ...l, open: true } : l))}
-          onFinished={finished}
+          onHide={() => setLead((l) => (l?.key === lead.key ? { ...l, open: false } : l))}
+          onReopen={() => setLead((l) => (l?.key === lead.key ? { ...l, open: true } : l))}
+          onFinished={refreshBusiness}
           onOpenExisting={(id) => { setLead(null); setSheet({ id }); }}
           onCallNow={(id, phone) => startCall(id, phone)}
           onOpenBusiness={(id) => setSheet({ id })}

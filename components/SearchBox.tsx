@@ -391,6 +391,8 @@ export default function SearchBox({
                   },
                 ]}
               />
+            </div>
+            <div className="border-b border-border p-2 flex flex-wrap gap-1.5 items-center" role="group" aria-label="عملیات جستجوی نقشه">
               {sortAnchor ? (
                 <span className="flex items-center gap-1 rounded-[var(--radius-sm)] border border-accent bg-accent/10 px-2 py-1 text-[length:var(--text-xs)] text-accent">
                   <Icon name="map-pin" size="sm" /> شما
@@ -416,7 +418,7 @@ export default function SearchBox({
               )}
               {!inBatchView && (
                 <button type="button" onClick={() => onSelectAll?.()} className="rounded-[var(--radius-sm)] px-2 py-1 text-[length:var(--text-xs)] border border-accent text-accent hover:bg-accent hover:text-accent-ink">
-                  <Icon name="check" size="sm" /> همه
+                  <Icon name="check" size="sm" /> انتخاب همه
                 </button>
               )}
             </div>

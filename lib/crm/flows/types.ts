@@ -7,7 +7,7 @@ import type {
 } from "../vocab";
 
 export type StepKind =
-  | "choice" | "multi" | "input" | "roles" | "basics" | "link" | "pin" | "hours" | "stars" | "driver" | "date"
+  | "referral" | "choice" | "multi" | "input" | "roles" | "basics" | "link" | "pin" | "hours" | "stars" | "driver" | "date"
   | "amount"   // numeric entry, prefilled from ctx.vars[step.input.field]
   | "pick"     // searchable list from step.choices
   | "stepper"   // one +/- row per ctx.items entry
@@ -29,6 +29,7 @@ export interface FlowSet {
   skip_reason?: SkipReason;
   invalid?: boolean;
   source?: LeadSource;
+  current_customer?: boolean;
   business_type?: BusinessType;
   price_tier?: PriceTier;
   owner?: "me" | "pool" | number;

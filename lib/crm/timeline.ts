@@ -32,7 +32,7 @@ export function decodeTimelineCursor(raw: string): TimelineCursor {
   return c as TimelineCursor;
 }
 const ACTIVITY_TYPE_LABEL: Record<string, string> = {
-  call: "تماس", visit: "بازدید", message: "پیام", note: "یادداشت", lead_created: "سرنخ ثبت شد",
+  call: "تماس", visit: "بازدید", message: "پیام", note: "یادداشت", lead_created: "سرنخ ثبت شد", customer_created: "مشتری ثبت شد",
   verification: "تأیید", owner_change: "تغییر مسئول", temperature_change: "تغییر دما", stage_change: "تغییر مرحله",
   sample: "نمونه", quotation: "پیش‌فاکتور", order: "تحویل سفارش", merge: "ادغام", correction: "اصلاح", system: "وضعیت اولیه",
 };

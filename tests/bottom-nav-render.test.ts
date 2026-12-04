@@ -3,70 +3,34 @@ import { describe, it, expect, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ToastProvider } from "@/components/ToastProvider";
-import BottomNav from "@/components/mobile/BottomNav";
+import AppNavigation from "@/components/meridian/AppNavigation";
+import { appTabs } from "@/lib/appNav";
+import { accountLinks } from "@/lib/accountLinks";
 import QuickActions from "@/components/mobile/QuickActions";
 import StickyAction from "@/components/mobile/StickyAction";
-import { bottomTabs, quickActionsFor } from "@/lib/mobileNav";
+import { quickActionsFor } from "@/lib/mobileNav";
 
 let path = "/sales/orders/12";
 vi.mock("next/navigation", () => ({ usePathname: () => path, useRouter: () => ({ push: () => {}, refresh: () => {} }) }));
 
-describe("the phone's bottom bar", () => {
-  const html = (role: Parameters<typeof bottomTabs>[0]["role"]) =>
-    renderToStaticMarkup(createElement(BottomNav, bottomTabs({ role })));
+describe("the shared navigation rail", () => {
+  const html = (role: Parameters<typeof appTabs>[0]["role"]) =>
+    renderToStaticMarkup(createElement(AppNavigation, {
+      tabs: appTabs({ role }), account: accountLinks({ role }), banners: null,
+    }));
 
-  it("shows each primary destination as icon and word, plus «بیشتر»", () => {
+  it("shows allowed groups as labeled icon buttons", () => {
     const h = html("phone_sales");
-    for (const w of ["امروز", "مشتریان و سرنخ‌ها", "کارهای من", "سفارش‌ها", "بیشتر"]) expect(h).toContain(w);
+    for (const label of ["کار روزانه", "مشتریان و سرنخ‌ها", "فروش", "حساب من"]) expect(h).toContain(label);
     expect(h).toContain('aria-label="ناوبری اصلی"');
-    expect((h.match(/<svg/g) ?? []).length).toBeGreaterThanOrEqual(5);
+    expect(h).not.toContain('data-group="org"');
   });
 
-  it("lights the destination the page is inside (longest prefix), not its neighbours", () => {
+  it("identifies the group from the most specific matching route", () => {
     path = "/sales/orders/12";
-    const h = html("phone_sales");
-    expect(h.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(h).toMatch(/<a [^>]*aria-current="page"[^>]*>(?:(?!<\/a>)[\s\S])*سفارش‌ها/);
-  });
-
-  it("lights «بیشتر» when the page is one of the other destinations", () => {
-    path = "/finance/commission";
-    const h = html("phone_sales");
-    expect(h.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(h).toMatch(/data-active="true"/);
-    expect(h).toMatch(/href="\/finance\/commission"[^>]*aria-current="page"/);
-  });
-
-  it("the «بیشتر» sheet lists every other destination under its group heading", () => {
-    path = "/work/today";
-    const h = html("owner");
-    for (const w of ["همهٔ بخش‌ها", "حسابداری", "تراز آزمایشی", "کاربران", "گزارش‌ها", "تحلیل فروش"]) expect(h).toContain(w);
-  });
-
-  it("a driver gets their two items, and «بیشتر» holds only «حساب من»", () => {
-    const h = html("delivery_driver");
-    expect(h).toContain("مسیر امروز");
-    expect(h).toContain("آموزش");
-    expect(h).toContain("بیشتر");
-    expect(h).toContain("تنظیمات اعلان‌ها");
-    expect(h).not.toContain("نقشهٔ پوشش");
-    expect(h).not.toContain("ورود به‌عنوان");
-  });
-
-  it("«حساب من» comes last in the sheet, and repeats no tab", () => {
-    path = "/work/today";
-    const h = html("owner");
-    expect(h.lastIndexOf("حساب من")).toBeGreaterThan(h.lastIndexOf("تنظیمات سازمان"));
-    for (const w of ["ورود به‌عنوان…", "تنظیمات اعلان‌ها", "امنیت و ورود"]) expect(h).toContain(w);
-    expect(bottomTabs({ role: "owner" }).account.map((l) => l.href)).not.toContain("/crm/coverage-map");
-  });
-
-  it("lights «بیشتر» on a settings page", () => {
+    expect(html("phone_sales")).toMatch(/data-group="sales"[^>]*data-active="true"/);
     path = "/settings/security";
-    const h = html("phone_sales");
-    expect(h.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(h).toMatch(/data-active="true"/);
-    expect(h).toMatch(/href="\/settings\/security"[^>]*aria-current="page"/);
+    expect(html("phone_sales")).toMatch(/data-group="account"[^>]*data-active="true"/);
   });
 });
 

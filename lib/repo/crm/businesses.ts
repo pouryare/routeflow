@@ -7,6 +7,7 @@ import { tehranTodayIso } from "@/lib/jalali";
 import { canSeeBusiness, crmFilter, groupFilter, isCrmManager, type Session } from "@/lib/session";
 import { resolveDue } from "@/lib/crm/due";
 import type { FlowContext } from "@/lib/crm/flows/types";
+import { normPhone } from "@/lib/crm/phone";
 import { normalisePersian } from "@/lib/persian";
 import { CONTACT_ROLES, CONTACT_ROLE_LABEL, LEAD_SOURCE_LABEL, LEAD_SOURCES, isOneOf, type ContactRole } from "@/lib/crm/vocab";
 
@@ -129,7 +130,13 @@ function searchSql(q: string | undefined): { sql: string; params: string[] } {
   const text = normalisePersian(q ?? "").trim();
   if (!text) return { sql: "", params: [] };
   const digits = text.replace(/\D/g, "");
-  if (digits.length >= 4) return { sql: " AND (c.phone_norm LIKE ? ESCAPE '\\' OR c.business_name LIKE ? ESCAPE '\\')", params: [`%${escapeLike(digits)}%`, `%${escapeLike(text)}%`] };
+  if (digits.length >= 4) {
+    const phone = `%${normPhone(text) ?? digits}%`;
+    return {
+      sql: " AND (c.phone_norm LIKE ? OR EXISTS (SELECT 1 FROM contacts k WHERE k.customer_id = c.id AND k.organization_id = c.organization_id AND k.active = 1 AND k.phone_norm LIKE ?) OR c.business_name LIKE ? ESCAPE '\\')",
+      params: [phone, phone, `%${escapeLike(text)}%`],
+    };
+  }
   return { sql: " AND (c.business_name LIKE ? ESCAPE '\\' OR c.area_label LIKE ? ESCAPE '\\' OR c.address LIKE ? ESCAPE '\\')", params: [`%${escapeLike(text)}%`, `%${escapeLike(text)}%`, `%${escapeLike(text)}%`] };
 }
 

@@ -366,9 +366,9 @@ From a 12-second clip of six bottom-sheet motions. The owner answered one questi
 |---|---|---|
 | 1. Snap points | A small «peek» stop, only on sheets over a map | The map's customer sheet on a phone (`CustomerDetailPanel`): peek (name only, map free), half (opens here), full. Drag or tap the handle, swipe down a step; down from peek closes. Heights are a share of the map, not the screen |
 | 2. Drag to close | Already built | HeroUI Drawer |
-| 3. Rubber band | Yes, a small stretch | A sheet that cannot grow any more stretches up to 40 px when pulled further, then springs back (`rubberBand`). Off with the effects switch and reduced motion. A quick upward pull no longer closes a sheet (HeroUI read it as a dismissing flick) |
+| 3. Rubber band | Yes, a small stretch | The map’s customer sheet can stretch up to 40 px past its full stop (`rubberBand`). Shared drawers stay at the expanded stop after an upward pull and scroll within it. |
 | 4. Mini player | Not relevant | — |
-| 5. Keyboard lift | Yes, with the visible motion | `.flow-drawer` glides its height to React Aria's `--visual-viewport-height`, so the sheet rides up with the keys. Off with the effects switch and reduced motion. Checked by shrinking the viewport in Chromium; not yet on a real iPhone or a cheap Android |
+| 5. Keyboard lift | Anchored to the visible viewport | The shared drawer uses React Aria’s `--visual-viewport-height` and the visual viewport’s top offset. Its body scrolls to keep the focused field clear of the sticky action. Checked with a simulated keyboard viewport in Chromium. |
 | 6. Floating card, rows one by one | No | Sheets stay attached to the bottom edge, rows show at once |
 
 Sounds wired on the way: `sheet.full` (rising to full), `sheet.snap` (stop changed), `sheet.settle` (the stretch springs back).

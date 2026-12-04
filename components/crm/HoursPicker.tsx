@@ -1,6 +1,6 @@
 "use client";
 
-import { AnswerButton, GoButton, SkipButton } from "@/components/tapflow/Answer";
+import { AnswerButton, GoButton } from "@/components/tapflow/Answer";
 import { useState } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import type { CustomStepApi } from "@/components/tapflow/TapFlow";
@@ -49,8 +49,8 @@ export default function HoursPicker({ api }: { api: CustomStepApi }) {
           <div className="tf-grid">
             {PRESETS.map((p) => chip(p.label, p.label, false, () => { setDays(p.days); setPhase("from"); }))}
             {chip("custom", "روزهای خاص…", false, () => { setDays([]); setPhase("custom"); })}
+            {ranges.length === 0 ? chip("skip", "نمی‌دانم", false, () => api.submit("skip")) : null}
           </div>
-          {ranges.length === 0 ? <SkipButton icon="help" onPress={() => api.submit("skip")}>نمی‌دانم</SkipButton> : null}
         </>
       )}
 

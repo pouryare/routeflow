@@ -203,19 +203,22 @@ describe.each(ROUTES)("%s", (route) => {
 });
 
 describe("header", () => {
-  it("opens the shared navigation drawer by keyboard at tablet width", async () => {
-    const { page, close } = await open("/people/users", { width: 900, height: 900 });
+  it("opens a right-hand navigation drawer by keyboard and restores the rail focus", async () => {
+    const { page, close } = await open("/people/users", { width: 390, height: 844 });
     try {
-      const trigger = page.getByRole("button", { name: "بیشتر", exact: true });
-      await trigger.focus();
+      const trigger = page.getByRole("button", { name: "باز کردن نوار کناری", exact: true });
       await trigger.press("Enter");
-      const dialog = page.getByRole("dialog", { name: "همهٔ بخش‌ها" });
+      const dialog = page.getByRole("dialog", { name: "بخش‌های برنامه" });
       await dialog.waitFor({ state: "visible" });
-      expect(await dialog.locator('a[href="/people/users"]').getAttribute("aria-current")).toBe("page");
-      await page.waitForFunction(() => Boolean(document.activeElement?.closest("[data-slot=drawer-dialog]")));
+      const current = dialog.locator('a[href="/people/users"]');
+      expect(await current.getAttribute("aria-current")).toBe("page");
+      await page.waitForFunction(() => {
+        const drawer = document.querySelector(".app-navigation-drawer");
+        return drawer?.contains(document.activeElement) && Math.abs(drawer.getBoundingClientRect().right - window.innerWidth) < 3;
+      });
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
-      await page.waitForFunction(() => document.activeElement?.classList.contains("preline-header__menu"));
+      await page.waitForFunction(() => document.activeElement?.classList.contains("app-navigation__toggle"));
       expect(await trigger.getAttribute("aria-expanded")).toBe("false");
     } finally {
       await close();
@@ -225,14 +228,46 @@ describe("header", () => {
   it("shows the active desktop group and returns width when the sidebar closes", async () => {
     const { page, close } = await open("/people/users", { width: 1440, height: 900 });
     try {
-      const sidebar = page.locator(".preline-sidebar");
+      const sidebar = page.locator(".app-navigation");
       const current = sidebar.locator('a[aria-current="page"][href="/people/users"]');
       await current.waitFor({ state: "visible" });
       const openWidth = await page.locator(".preline-header").evaluate((element) => element.clientWidth);
-      await sidebar.locator(":scope > summary").press("Enter");
+      await sidebar.getByRole("button", { name: "جمع کردن نوار کناری" }).press("Enter");
       await current.waitFor({ state: "hidden" });
-      await page.getByRole("button", { name: "بیشتر", exact: true }).waitFor({ state: "visible" });
       expect(await page.locator(".preline-header").evaluate((element) => element.clientWidth)).toBeGreaterThan(openWidth);
+      await page.locator(".app-context__group").click();
+      await current.waitFor({ state: "visible" });
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("CRM list controls", () => {
+  it("uses the filter card surface for the fade and keeps list actions outside the filter card", async () => {
+    const { page, close } = await open("/crm", { width: 390, height: 844 });
+    try {
+      const filters = page.locator(".crm-views");
+      const actions = page.getByRole("group", { name: "عملیات فهرست مشتریان" });
+      await actions.getByRole("button", { name: "انتخاب", exact: true }).waitFor();
+      expect(await filters.getByText("انتخاب", { exact: true }).count()).toBe(0);
+      expect(await filters.getByText("فهرست روی نقشه", { exact: true }).count()).toBe(0);
+      for (const skin of ["light", "dark"]) {
+        const colors = await page.evaluate((mode) => {
+          document.documentElement.dataset.skin = mode;
+          const fade = document.querySelector(".crm-views + .scrollfade__edge--left")!;
+          const card = fade.closest("details")!;
+          card.style.transition = "none";
+          return {
+            surface: getComputedStyle(card).backgroundColor,
+            gradient: getComputedStyle(fade).backgroundImage,
+          };
+        }, skin);
+        expect(colors.gradient).toContain(colors.surface);
+      }
+      await page.getByText("فیلترهای مشتریان", { exact: true }).click();
+      expect(await filters.isVisible()).toBe(false);
+      expect(await actions.isVisible()).toBe(true);
     } finally {
       await close();
     }

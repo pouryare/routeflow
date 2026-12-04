@@ -50,9 +50,8 @@ export default function RouteFade({ children }: { children: ReactNode }) {
     function reveal(page: HTMLElement) {
       if (!motionAllowed()) return;
       const top = Math.max(0, document.querySelector(".chrome")?.getBoundingClientRect().bottom ?? 0);
-      const bar = document.querySelector(".bottomnav")?.getBoundingClientRect();
-      const bottom = bar?.height ? Math.min(innerHeight, bar.top) : innerHeight;
-      const visible = { left: 0, top, width: innerWidth, height: Math.max(0, bottom - top) };
+      const rail = document.querySelector(".app-navigation")?.getBoundingClientRect();
+      const visible = { left: 0, top, width: rail?.left ?? innerWidth, height: Math.max(0, innerHeight - top) };
       const circle = point && routeCircleClips(point, page.getBoundingClientRect(), visible);
       animation = page.animate(
         circle ? [{ clipPath: circle.closed }, { clipPath: circle.open }] : [{ opacity: 0 }, { opacity: 1 }],

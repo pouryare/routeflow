@@ -7,10 +7,10 @@ import BottomSheet from "@/components/mobile/BottomSheet";
 import ReminderFlow from "@/components/flows/ReminderFlow";
 import type { QuickAction } from "@/lib/mobileNav";
 
-/** One «+ ثبت» button above the bar: the things done standing up, from any page. A reminder or
+/** One floating «+ ثبت» button: the things done standing up, from any page. A reminder or
  *  note opens its tap flow right here; the rest take you to the page whose own flow opens on
  *  arrival (`?new=1`). Which actions appear is decided per role in `quickActionsFor`, so nothing
- *  here leads to a refusal. Phone only (CSS). */
+ *  here leads to a refusal. Routes with their own floating create action use that action instead. */
 export default function QuickActions({ actions }: { actions: QuickAction[] }) {
   const [sheet, setSheet] = useState(false);
   const [flow, setFlow] = useState<{ key: number; open: boolean; kind: "reminder" | "note" } | null>(null);

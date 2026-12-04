@@ -103,3 +103,16 @@ it("clears a reachable Instagram duplicate without erasing the phone", async () 
   expect(input("تلفن").value).toBe("09121234567");
 });
 
+
+it("checks and submits all nonblank phone numbers", async () => {
+  const add = [...host.querySelectorAll("button")].find((button) => button.textContent === "افزودن شماره")!;
+  await act(async () => add.click());
+  await act(async () => add.click());
+  await type(input("تلفن"), "09121234567");
+  await type(input("تلفن ۳"), "02188776655");
+  await flushCheck();
+  const url = new URL(String(fetchMock.mock.calls.at(-1)![0]), "https://routeflow.test");
+  expect(url.searchParams.getAll("phone")).toEqual(["9121234567", "2188776655"]);
+  await act(async () => (host.querySelector("button.tf-go") as HTMLButtonElement).click());
+  expect(JSON.parse(submit.mock.calls[0]![1]!)).toMatchObject({ phone: "09121234567", extraPhones: ["02188776655"] });
+});

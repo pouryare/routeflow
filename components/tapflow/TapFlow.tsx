@@ -53,7 +53,7 @@ export interface TapFlowProps {
 
 /** Steps the host renders itself via `renderCustom`, rather than TapFlow's own body.
  *  `driver` / `date` are the lead-run planner's picker steps. */
-const CUSTOM = new Set(["basics", "link", "pin", "hours", "stars", "driver", "date", "photo"]);
+const CUSTOM = new Set(["referral", "basics", "link", "pin", "hours", "stars", "driver", "date", "photo"]);
 
 /** One question per screen, in the shared BottomSheet (a HeroUI Drawer; docs/tap-flow-principles.md).
  *  Controlled: the host owns FlowState, which is what lets undo reopen the last question.
@@ -74,7 +74,7 @@ export default function TapFlow(p: TapFlowProps) {
   };
 
   return (
-    <BottomSheet open={open} title={p.title} subtitle={p.subtitle} onClose={onClose} closeLabel="بستن فرم" live>
+    <BottomSheet open={open} title={p.title} subtitle={p.subtitle} onClose={onClose} closeLabel="بستن فرم" scrollKey={view?.id ?? "done"} live>
       {p.state.saved
         ? p.done
         : view && (

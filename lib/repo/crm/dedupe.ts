@@ -6,6 +6,7 @@ import { distanceKm } from "@/lib/geo";
 
 export interface DupMatch {
   kind: "phone" | "instagram" | "name";
+  phone?: string;
   reachable: boolean;
   /** null when the caller cannot see the business -- they learn only that it exists. */
   id: number | null;

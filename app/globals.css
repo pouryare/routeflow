@@ -2414,27 +2414,7 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
 }
 .meridian .phc__date { margin: 0 0 2px; font-size: 12.5px; color: var(--muted); }
-.meridian .phc__section { color: var(--accent); font-weight: 600; }
 .meridian .phc__overview { margin: 0; max-width: 68ch; font-size: 13.5px; line-height: 1.75; color: var(--muted); }
-
-.meridian .phc__tabs {
-  display: flex; flex-wrap: wrap; gap: 4px; margin-block-end: 10px;
-}
-.meridian .phc__tabs a {
-  display: inline-flex; align-items: center; min-block-size: 44px; padding-inline: 12px;
-  border-radius: var(--radius); color: var(--foreground); text-decoration: none;
-}
-.meridian .phc__tabs a:hover { background: var(--surface-secondary); }
-.meridian .phc__tabs a[aria-current="page"] {
-  background: var(--accent-soft); color: var(--accent-soft-foreground); font-weight: 700;
-}
-.meridian .phc__tabs a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-
-/* Keep the map usable within the phone viewport while retaining every sibling link. */
-@media (max-width: 639px) {
-  .meridian .app:has(.map-viewport) .phc__tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
-  .meridian .app:has(.map-viewport) .phc__tabs a { flex: none; white-space: nowrap; }
-}
 
 /* ---- 4 · document-pocket cards ------------------------------------------- */
 .meridian .pockets {
@@ -4519,7 +4499,11 @@ body {
    on a desk, clear of the phone's home indicator, the title at the inline start with the
    close button at the inline end, and body text at reading colour rather than HeroUI's
    muted default for drawer copy. */
-.meridian .flow-drawer { justify-content: center; }
+.meridian .flow-drawer__backdrop { bottom: auto; }
+.meridian .flow-drawer { position: absolute; inset: 0; height: 100%; justify-content: center; }
+.meridian .flow-drawer .drawer__handle,
+.meridian .flow-drawer__header { touch-action: none; flex-shrink: 0; }
+.meridian .flow-drawer .drawer__body { align-content: start; grid-auto-rows: max-content; }
 .meridian .flow-drawer__dialog {
   width: 100%; max-width: 640px; padding: 8px 0 env(safe-area-inset-bottom, 0px);
   direction: rtl;
@@ -4545,20 +4529,13 @@ body {
    sheet with a field near the top lost its title under the screen edge. React Aria keeps
    --visual-viewport-height at the height left above the keyboard; capping by it keeps the sheet,
    bottom-aligned, just above the keys. */
-.meridian .flow-drawer__dialog { max-height: calc(var(--visual-viewport-height, 100dvh) * .92); }
-/* The keyboard lift. React Aria changes --visual-viewport-height in one step as the keyboard opens,
-   which made the sheet jump. The wrapper's height glides to the new value instead, so the sheet
-   (bottom-aligned in it) rides up with the keys and back down when they close. Off with the
-   effects switch and reduced motion: then the sheet jumps, still clear of the keys. */
-.meridian .flow-drawer { transition: height var(--dur-slow) var(--ease-glide); }
-html[data-fx="off"] .meridian .flow-drawer { transition: none; }
-@media (prefers-reduced-motion: reduce) { .meridian .flow-drawer { transition: none; } }
+.meridian .flow-drawer__dialog { max-height: min(92%, calc(100% - 8px)); }
 /* Half and full height for a long list (BottomSheet `expandable`). Height moves on the slide's
    clock; it is one element, and only while the person asked for it. */
 .meridian .flow-drawer__dialog--half,
 .meridian .flow-drawer__dialog--full { transition: translate var(--drawer-enter-duration) var(--drawer-enter-ease), height var(--dur-panel) var(--ease-glide); }
-.meridian .flow-drawer__dialog--half { height: calc(var(--visual-viewport-height, 100dvh) * .55); }
-.meridian .flow-drawer__dialog--full { height: calc(var(--visual-viewport-height, 100dvh) * .92); }
+.meridian .flow-drawer__dialog--half { height: 55%; }
+.meridian .flow-drawer__dialog--full { height: min(92%, calc(100% - 8px)); }
 .meridian .flow-drawer__grip { min-height: 24px; padding-block: 10px; margin-top: -8px; cursor: ns-resize; }
 @media (prefers-reduced-motion: reduce) {
   .meridian .flow-drawer__dialog--half, .meridian .flow-drawer__dialog--full { transition: none; }
@@ -4730,6 +4707,7 @@ html[data-fx="off"] .meridian .flow-drawer { transition: none; }
 .meridian .tapflow .tf-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
 @media (prefers-reduced-motion: reduce) { .meridian .tapflow .tf-opt { transition: none; } }
 /* ---- 8c · CRM list (/crm) -------------------------------------------------------- */
+.meridian .crm-filters { background: var(--surface); }
 .meridian .crm-views { display: flex; align-items: center; min-inline-size: 0; max-inline-size: 100%; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
 .meridian .crm-views button {
   flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 44px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
@@ -5016,8 +4994,8 @@ html[data-fx="off"] .meridian .flow-drawer { transition: none; }
   padding: 0 16px; pointer-events: none;
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
 }
-@media (max-width: 767px) { .meridian .app ~ .tourcard-wrap, .meridian:has(.bottomnav) .tourcard-wrap { bottom: calc(100px + env(safe-area-inset-bottom, 0px)); } }
-.tourcard-wrap[data-at="top"], .meridian:has(.bottomnav) .tourcard-wrap[data-at="top"] { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
+@media (max-width: 767px) { .meridian:has(.app-navigation) .tourcard-wrap { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); } }
+.tourcard-wrap[data-at="top"], .meridian:has(.app-navigation) .tourcard-wrap[data-at="top"] { bottom: auto; top: calc(12px + env(safe-area-inset-top, 0px)); }
 .driver-active .tourcard-wrap, .driver-active .tourcard-wrap *, .driver-active .tourchip, .driver-active .tourchip * { pointer-events: auto; }
 .tourcard { pointer-events: auto; width: 100%; max-width: 480px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.28); border: 1px solid var(--accent); }
 .tourcard__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -5060,7 +5038,12 @@ html[data-fx="off"] .tourhand { display: none; }
   display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--radius-lg);
   background: var(--surface); border: 1px solid var(--accent); box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
 }
-@media (max-width: 767px) { .meridian:has(.bottomnav) .tourchip { bottom: calc(100px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 767px) {
+  .meridian:has(.app-navigation) .tourchip {
+    inset-inline-start: 60px;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+}
 .tourchip__text { flex: 1; min-width: 0; font-size: var(--text-sm); color: var(--foreground); display: inline-flex; align-items: center; gap: 6px; }
 .tourchip > button { min-height: 44px; }
 
@@ -5081,12 +5064,15 @@ html[data-fx="off"] .tourhand { display: none; }
 .meridian .tourcard__head, .meridian .tutcard__head { flex-direction: row; }
 
 
-/* ---- phone chrome: bottom bar, quick action, sticky action ------------------------------------
-   Below 768px the 30-destination pill in the header does not fit a thumb, so the bar replaces it
-   (components/mobile/BottomNav.tsx, derived from the same appTabs). From 768px up none of this
-   shows and the header is as it was. Fixed things sit below the sheets (z-index 70/71) so a sheet
-   covers them, and clear the home indicator with env(safe-area-inset-bottom). */
-.meridian .bottomnav, .meridian .qa-fab { display: none; }
+/* Floating creation action and mobile sticky actions. */
+.meridian .qa-fab {
+  display: inline-flex; align-items: center; gap: 6px; position: fixed; z-index: 60;
+  inset-inline-end: 14px; inset-block-end: calc(14px + env(safe-area-inset-bottom));
+  min-height: 48px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--accent);
+  color: var(--accent-foreground); font: inherit; font-weight: 700; cursor: pointer;
+  box-shadow: 0 6px 20px -6px rgb(30 41 59 / 45%);
+}
+.meridian .app:has(.crm-create) > .qa-fab { display: none; }
 /* From md up the sticky action is an ordinary button in the flow. */
 .meridian .sticky-action { padding: 8px 0; }
 .meridian .sticky-action__btn {
@@ -5098,44 +5084,14 @@ html[data-fx="off"] .tourhand { display: none; }
 @media (max-width: 767px) {
   .meridian .top > .segwrap { display: none; }
   .meridian .app { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
-  .meridian .bottomnav {
-    display: flex; position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 60;
-    background: var(--background); border-top: 1px solid var(--separator); direction: rtl;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-  .meridian .bottomnav__item {
-    flex: 1 1 0; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; gap: 3px; padding: 6px 2px; border: 0; background: none; color: var(--muted);
-    font: inherit; font-size: 11px; line-height: 1.2; text-decoration: none; cursor: pointer;
-  }
-  .meridian .bottomnav__item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* The page you are on: HeroUI's soft accent pill behind the icon, as its tabs mark a selection. */
-  .meridian .bottomnav__item:is([aria-current="page"], [data-active]) { color: var(--accent-soft-foreground); font-weight: 600; }
-  /* The pill is the icon wrapper's ::before, so BottomNav can slide it from the item you
-     left (lib/pillSlide) without moving the icon itself. */
-  .meridian .bottomnav__icon { position: relative; isolation: isolate; display: inline-flex; padding: 3px 16px; }
-  .meridian .bottomnav__icon::before {
-    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 999px;
-    background: var(--accent-soft); opacity: 0; transition: opacity 160ms var(--ease);
-  }
-  .meridian .bottomnav__item:is([aria-current="page"], [data-active]) .bottomnav__icon::before { opacity: 1; transition: none; }
-  .meridian .bottomnav__item:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-  .meridian .qa-fab {
-    display: inline-flex; align-items: center; gap: 6px; position: fixed; z-index: 60;
-    inset-inline-end: 14px; inset-block-end: calc(70px + env(safe-area-inset-bottom));
-    min-height: 48px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--accent);
-    color: var(--accent-foreground); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
-    box-shadow: 0 6px 20px -6px rgba(30,41,59,.45);
-  }
   .meridian .sticky-action {
-    position: fixed; inset-inline: 0; z-index: 59;
-    inset-block-end: calc(56px + env(safe-area-inset-bottom)); padding: 8px 14px;
+    position: fixed; inset-inline: var(--navigation-width, 0px) 0; z-index: 59;
+    inset-block-end: env(safe-area-inset-bottom); padding: 8px 14px;
     background: linear-gradient(to top, var(--background) 70%, transparent);
   }
   .meridian .sticky-action__btn { width: 100%; min-height: 52px; font-size: 16px; }
   .meridian .sticky-action-gap { height: 76px; }
 }
-.meridian .mobilemore__group { display: grid; gap: 8px; padding: 0 16px 16px; }
 @media (prefers-reduced-motion: reduce) { .meridian .qa-fab { box-shadow: none; } }
 
 /* ---- phone-first inputs: picker field, keypad, day chips ---------------------------------------
@@ -5623,11 +5579,12 @@ span.burst { display: inline-flex; }
   @keyframes chip-swell { 40% { transform: scale(1.07); } }
 }
 
-/* ScrollFade (components/mobile/ScrollFade.tsx): a dark fade on each edge that has more to scroll to. */
+/* Fade overflowing rows into the surrounding surface in either theme. */
 .scrollfade { position: relative; min-width: 0; max-width: 100%; }
+:is(.card, .drawer__dialog, .mapsearch__panel) .scrollfade, .scrollfade:has(> .bg-surface) { --scrollfade-surface: var(--surface); }
 .scrollfade__edge { position: absolute; top: 0; bottom: 6px; width: 28px; pointer-events: none; opacity: 0; transition: opacity 160ms ease; z-index: 1; }
-.scrollfade__edge--left { left: 0; background: linear-gradient(to right, color-mix(in srgb, var(--foreground, #000) 22%, transparent), transparent); }
-.scrollfade__edge--right { right: 0; background: linear-gradient(to left, color-mix(in srgb, var(--foreground, #000) 22%, transparent), transparent); }
+.scrollfade__edge--left { left: 0; background: linear-gradient(to right, var(--scrollfade-surface, var(--background, Canvas)), transparent); }
+.scrollfade__edge--right { right: 0; background: linear-gradient(to left, var(--scrollfade-surface, var(--background, Canvas)), transparent); }
 .scrollfade[data-more-left="true"] .scrollfade__edge--left, .scrollfade[data-more-right="true"] .scrollfade__edge--right { opacity: 1; }
 
 /* DateReel (components/mobile/DateReel.tsx): three snap-scrolling drums with a band over the middle row. */
@@ -5916,6 +5873,12 @@ html[data-fx="off"] .pwfield[data-rolling] input { color: inherit; }
 
 /* Undo countdown: on a toast with an undo, a ring around ✕ empties over its lifetime (ACTION_LIFETIME_MS,
    --undo-ms), and stops while the toast is hovered, focused, touched, or the tab is hidden. */
+@media (width < 640px) {
+  .meridian:has(.app-navigation) .app-toasts.toast-region--top {
+    left: calc(50% - 27px);
+    width: calc(100vw - 86px);
+  }
+}
 .app-toasts [data-slot="toast"]:has([data-undo-ring]) [data-slot="toast-close"] { position: relative; }
 .app-toasts [data-slot="toast"]:has([data-undo-ring]) [data-slot="toast-close"]::before {
   content: ""; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
@@ -6057,27 +6020,42 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   --preline-line: var(--color-neutral-700);
   --preline-primary: var(--accent-text);
 }
-.meridian .preline-header > .topright { margin-inline-start: auto; }
-.meridian .preline-header__menu {
-  display: none;
+.meridian .top.preline-header {
+  flex-wrap: nowrap;
+  min-block-size: 52px;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: var(--radius-lg);
+  box-shadow: none;
+}
+.meridian .preline-header > .topright { margin-inline-start: auto; gap: 2px; }
+.meridian .app-context {
+  min-inline-size: 0;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding-inline: 12px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--preline-primary);
-  font: inherit;
-  cursor: pointer;
+  gap: 2px;
 }
-.meridian .preline-header__menu:focus-visible {
-  outline: 2px solid var(--preline-primary);
-  outline-offset: 2px;
+.meridian .app-context__group {
+  display: inline-flex; align-items: center; gap: 4px; padding-inline: 6px;
+  min-block-size: 44px; min-inline-size: 44px; color: var(--muted);
+  border-radius: var(--radius-md);
 }
-@media (width >= 768px) {
-  .meridian .preline-header > .segwrap { display: none; }
-  .meridian .preline-header__menu { display: inline-flex; }
+.meridian .app-context__compact-page, .meridian .app-context__group[data-same] span { display: none; }
+.meridian .app-context__group[data-same] { justify-content: center; }
+.meridian .app-context__page { font-weight: 600; overflow-wrap: anywhere; }
+.meridian .app-context > svg { flex: none; color: var(--muted); }
+@media (width < 768px) {
+  .meridian .app-context__group span, .meridian .app-context > svg { display: none; }
+  .meridian .app-context__group { justify-content: center; }
+}
+
+@media (width < 360px) {
+  .meridian .app-context__group { min-inline-size: 0; padding-inline: 3px; }
+  .meridian .app-context__group svg,
+  .meridian .app-context:has(.app-context__group) .app-context__page { display: none; }
+  .meridian .app-context .app-context__group .app-context__compact-page {
+    display: inline; font-size: var(--text-sm); font-weight: 600; color: var(--foreground);
+  }
 }
 
 /* Preline/Tailwind's standard circular radius scale on migrated screens. Keep explicit
@@ -6194,61 +6172,75 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
   --focus: var(--preline-color-dark);
 }
 
-.meridian .preline-sidebar { display: none; }
-@media (width >= 1280px) {
-  .meridian .app:has(> .preline-sidebar[open]) {
-    padding-inline-start: calc(16rem + clamp(16px, 3vw, 72px));
-  }
-  .meridian .app:has(> .preline-sidebar[open]) .preline-header__menu {
-    display: none;
-  }
-  .meridian .preline-sidebar {
-    display: block;
-    position: fixed;
-    z-index: 40;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    inline-size: 16rem;
-    max-block-size: 100dvh;
-    overflow: auto;
-    padding: 12px;
-    border-inline-end: 1px solid var(--color-neutral-200);
-    background: #fff;
-    color: var(--color-neutral-900);
-  }
-  .meridian .preline-sidebar:not([open]) {
-    inline-size: auto;
-    inset-block-start: auto;
-    inset-block-end: 16px;
-  }
-  :root[data-skin="dark"] .meridian .preline-sidebar {
-    border-color: var(--color-neutral-700);
-    background: var(--color-neutral-800);
-    color: var(--color-neutral-100);
-  }
-  :root[data-contrast="high"] .meridian .preline-sidebar {
-    border-color: var(--border);
-    background: var(--surface);
-    color: var(--foreground);
-  }
-  .meridian .preline-sidebar :is(summary, a) {
-    min-block-size: 44px;
-    padding: 10px;
-    border-radius: 8px;
-  }
-  .meridian .preline-sidebar summary { cursor: pointer; }
-  .meridian .preline-sidebar a { display: block; color: inherit; }
-  .meridian .preline-sidebar ul { padding-inline-start: 12px; }
-  .meridian .preline-sidebar a[aria-current="page"] {
-    background: var(--accent-soft);
-    color: var(--accent-soft-foreground);
-    font-weight: 700;
-  }
-  .meridian .preline-sidebar :is(summary, a):focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: -2px;
-  }
+/* Preline mini rail at the RTL start edge. Only the docked panel reserves width. */
+.meridian .app:has(> .app-navigation) {
+  --navigation-width: 54px;
+  padding-inline-start: calc(var(--navigation-width) + clamp(8px, 1.5vw, 24px));
 }
+.meridian .app-navigation {
+  position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 42;
+  inline-size: var(--navigation-width); overflow: auto; scrollbar-width: thin;
+  padding: max(6px, env(safe-area-inset-top)) 4px max(6px, env(safe-area-inset-bottom));
+  background: var(--color-neutral-900); color: var(--color-neutral-100);
+  border-inline-end: 1px solid var(--color-neutral-700);
+}
+.meridian .app-navigation__group-button,
+.meridian .app-navigation__toggle {
+  display: flex; align-items: center; gap: 8px; text-align: start;
+  min-block-size: 44px; min-inline-size: 44px; inline-size: 100%; padding-inline: 10px;
+  border: 0; border-radius: var(--radius-lg); color: inherit; cursor: pointer;
+}
+.meridian .app-navigation__toggle { margin-block-end: 6px; }
+.meridian .app-navigation__group-button[data-active],
+.meridian .app-navigation a[aria-current="page"] { background: var(--color-neutral-700); }
+.meridian .app-navigation .app-navigation__label,
+.meridian .app-navigation .app-navigation__chevron { display: none; }
+.meridian .app-navigation__chevron { margin-inline-start: auto; }
+.meridian :is(.app-navigation, .app-navigation-drawer) ul {
+  margin: 0; padding: 0 10px 0 0; list-style: none;
+}
+.meridian :is(.app-navigation, .app-navigation-drawer) a {
+  display: flex; align-items: center; min-block-size: 44px; padding-inline: 10px;
+  border-radius: var(--radius-lg); color: inherit; overflow-wrap: anywhere;
+}
+.meridian .app-navigation a:hover,
+.meridian .app-navigation button:hover { background: var(--color-neutral-800); }
+.meridian :is(.app-navigation, .app-navigation-drawer, .app-context) :is(a, button):focus-visible {
+  outline: 2px solid currentColor; outline-offset: -2px;
+}
+@media (width >= 1024px) {
+  .meridian .app:has(> .app-navigation[data-expanded="true"]) { --navigation-width: 212px; }
+  .meridian .app-navigation[data-expanded="true"] :is(.app-navigation__label, .app-navigation__chevron) { display: inline-flex; }
+}
+.meridian .app-navigation-overlay { direction: ltr; }
+.meridian .app-navigation-drawer[data-placement="right"] {
+  direction: rtl; inline-size: min(280px, 90vw); background: var(--surface);
+  color: var(--foreground); padding: 12px;
+}
+.meridian .app-navigation-drawer .drawer__header {
+  flex-direction: row; justify-content: space-between; align-items: center;
+}
+.meridian .app-navigation-drawer .drawer__header button { min-inline-size: 44px; min-block-size: 44px; }
+.meridian .app-navigation-drawer .drawer__body { color: inherit; }
+.meridian .app-navigation-drawer :is([aria-current="page"], [data-active]) {
+  background: var(--accent-soft); color: var(--accent-soft-foreground);
+}
+:root:not([data-contrast="high"]) .meridian:has(.crm-board) {
+  --background: var(--color-neutral-50);
+  --surface: #fff;
+  --surface-secondary: var(--color-neutral-100);
+}
+:root[data-skin="dark"]:not([data-contrast="high"]) .meridian:has(.crm-board) {
+  --background: var(--color-neutral-950);
+  --surface: var(--color-neutral-900);
+  --surface-secondary: var(--color-neutral-800);
+}
+@media print {
+  .meridian .app:has(> .app-navigation) { padding-inline-start: 0; }
+  .meridian :is(.app-navigation, .qa-fab) { display: none; }
+}
+.meridian .crm-board .crm-card:not(.hl) { border-color: var(--preline-card-line); }
+.meridian .crm-board .crm-card { box-shadow: var(--preline-soft-shadow); }
 
 .meridian .star-choice:focus-within .radio__content {
   outline: 2px solid var(--focus);

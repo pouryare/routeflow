@@ -1,74 +1,43 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Drawer } from "@heroui/react";
 import { Icon } from "@/components/meridian/Icon";
 import WidgetBoundary from "@/components/WidgetBoundary";
 import { playSound } from "@/lib/sound";
 import { useBackToClose } from "@/lib/useBackToClose";
 import { haptic } from "@/lib/haptics";
-import { rubberBand, stretchAllowed, TAP_PX } from "@/lib/sheetStops";
+import { TAP_PX } from "@/lib/sheetStops";
 
-/** Pulling a sheet up by its handle or header (native listeners on the dialog, which HeroUI
- *  captures the pointer on, and whose own props would replace HeroUI's):
- *  - a half-height sheet grows to full (`onGrow`);
- *  - a sheet that cannot grow any more stretches a little and springs back on release, the rubber
- *    band (lib/sheetStops.ts), unless effects are off.
- *  An upward move never reaches HeroUI, which would otherwise read a quick pull up as a flick and
- *  close the sheet; its drag down to dismiss is untouched. Returns the handle's ref and the last
- *  gesture's upward pull, so the handle can tell a tap from a pull. */
-function usePullUp(atMax: boolean, onGrow: () => void) {
-  const latest = useRef({ atMax, onGrow });
-  useEffect(() => { latest.current = { atMax, onGrow }; });
+/** Grow from the handle or header. HeroUI still handles pulls down to dismiss. */
+function usePullUp(onGrow: () => void) {
+  const latest = useRef(onGrow);
+  useEffect(() => { latest.current = onGrow; });
   const lastPull = useRef(0);
   const ref = useCallback((handle: HTMLDivElement | null) => {
     const dialog = handle?.closest<HTMLElement>("[data-slot='drawer-dialog']");
     if (!dialog) return;
     let from: number | null = null;
-    let grew = false;
-    let startHeight = 0;
-    let stretched = false;
     const down = (e: PointerEvent) => {
-      const t = e.target as Element;
+      const target = e.target as Element;
       from = null;
       lastPull.current = 0;
-      if (!t.closest("[data-slot='drawer-handle'], [data-slot='drawer-header']")) return;
-      if (t.closest("input, textarea, button, [role='button'], select, a")) return;
+      if (e.button !== 0 || !target.closest("[data-slot='drawer-handle'], [data-slot='drawer-header']")) return;
+      if (target.closest("input, textarea, button, [role='button'], select, a")) return;
       from = e.clientY;
-      grew = false;
-      startHeight = dialog.offsetHeight;
     };
     const move = (e: PointerEvent) => {
       if (from === null) return;
       const pull = from - e.clientY;
-      lastPull.current = Math.max(lastPull.current, pull);
-      if (pull <= 0 && !stretched) return;
+      if (pull <= 0 && lastPull.current <= TAP_PX) return;
       e.stopPropagation();
-      if (pull <= TAP_PX) return;
-      if (!dialog.hasPointerCapture(e.pointerId)) dialog.setPointerCapture(e.pointerId);
-      if (!latest.current.atMax) {
-        if (!grew) { grew = true; latest.current.onGrow(); }
-        return;
+      if (pull > TAP_PX && lastPull.current <= TAP_PX) {
+        if (!dialog.hasPointerCapture(e.pointerId)) dialog.setPointerCapture(e.pointerId);
+        latest.current();
       }
-      if (grew || !stretchAllowed()) return;
-      stretched = true;
-      dialog.style.transition = "none";
-      dialog.style.maxHeight = "none";
-      dialog.style.height = `${startHeight + rubberBand(Math.max(0, pull))}px`;
+      lastPull.current = Math.max(lastPull.current, pull);
     };
-    const up = () => {
-      from = null;
-      if (!stretched) return;
-      stretched = false;
-      playSound("sheet.settle");
-      dialog.style.transition = "height 300ms var(--spring-snap)";
-      dialog.style.height = `${startHeight}px`;
-      dialog.addEventListener("transitionend", () => {
-        dialog.style.transition = "";
-        dialog.style.height = "";
-        dialog.style.maxHeight = "";
-      }, { once: true });
-    };
+    const up = () => { from = null; };
     dialog.addEventListener("pointerdown", down);
     dialog.addEventListener("pointermove", move);
     dialog.addEventListener("pointerup", up);
@@ -83,6 +52,40 @@ function usePullUp(atMax: boolean, onGrow: () => void) {
   return [ref, lastPull] as const;
 }
 
+function useSheetViewport(open: boolean) {
+  const [viewport, setViewport] = useState({ top: 0, height: 0 });
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const visual = window.visualViewport;
+    if (!open || !visual) return;
+    const update = () => {
+      const top = visual.scale === 1 ? visual.offsetTop : 0;
+      setViewport((previous) => previous.top === top && previous.height === visual.height ? previous : { top, height: visual.height });
+    };
+    update();
+    visual.addEventListener("scroll", update);
+    visual.addEventListener("resize", update);
+    return () => {
+      visual.removeEventListener("scroll", update);
+      visual.removeEventListener("resize", update);
+    };
+  }, [open]);
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const field = document.activeElement;
+    if (!open || !body || !field?.matches("input, textarea, [contenteditable='true']") || !body.contains(field)) return;
+    const visible = body.getBoundingClientRect();
+    const input = field.getBoundingClientRect();
+    const action = body.querySelector(".tf-go, .sheet-save");
+    const actionTop = action && (field.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING)
+      ? action.getBoundingClientRect().top : visible.bottom;
+    const bottom = Math.min(visible.bottom, actionTop);
+    if (input.bottom > bottom) body.scrollTop += input.bottom - bottom + 8;
+    else if (input.top < visible.top) body.scrollTop -= visible.top - input.top + 8;
+  }, [open, viewport]);
+  return { bodyRef, viewportTop: viewport.top };
+}
+
 export default function BottomSheet({
   open,
   title,
@@ -91,6 +94,7 @@ export default function BottomSheet({
   closeLabel,
   bodyClassName = "tapflow",
   live = false,
+  scrollKey,
   wide = false,
   dirty = false,
   expandable = false,
@@ -106,6 +110,7 @@ export default function BottomSheet({
   bodyClassName?: string;
   /** For a body whose content replaces itself (a tap flow's next question). */
   live?: boolean;
+  scrollKey?: string;
   /** Room for a map: the sheet widens past the 640 px column on a large screen. */
   wide?: boolean;
   /** The body holds input that closing would throw away: closing asks first, and drag-down
@@ -126,6 +131,10 @@ export default function BottomSheet({
   }
 
   useEffect(() => { if (open) haptic("light"); }, [open]);
+  const { bodyRef, viewportTop } = useSheetViewport(open);
+  useLayoutEffect(() => {
+    if (scrollKey !== undefined && bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [bodyRef, scrollKey]);
 
   /** Every way of closing comes through here. false = stayed open to ask about unsaved input. */
   const requestClose = (): boolean => {
@@ -140,14 +149,14 @@ export default function BottomSheet({
   useBackToClose(open, requestClose);
 
   // Pull the handle or header up to expand, or tap the handle to toggle (usePullUp).
-  const grow = () => { setExpanded(true); haptic("selection"); playSound("sheet.full"); };
+  const grow = () => { if (expanded) return; setExpanded(true); haptic("selection"); playSound("sheet.full"); };
   const toggle = () => { if (expanded) { setExpanded(false); haptic("selection"); playSound("sheet.snap"); } else grow(); };
-  const [pullRef, lastPull] = usePullUp(!expandable || expanded, grow);
+  const [pullRef, lastPull] = usePullUp(grow);
 
   const dialogClass = [
     "flow-drawer__dialog",
     wide ? "flow-drawer__dialog--wide" : "",
-    expandable ? (expanded ? "flow-drawer__dialog--full" : "flow-drawer__dialog--half") : "",
+    expanded ? "flow-drawer__dialog--full" : expandable ? "flow-drawer__dialog--half" : "",
   ].filter(Boolean).join(" ");
 
   // Sounds on a change only: a sheet that mounts already open (or closed) says nothing.
@@ -163,6 +172,8 @@ export default function BottomSheet({
       isOpen={open}
       onOpenChange={(isOpen) => { if (!isOpen) requestClose(); }}
       variant="blur"
+      className="flow-drawer__backdrop"
+      style={{ top: viewportTop }}
       isDismissable={!dirty}
     >
       <Drawer.Content placement="bottom" className="flow-drawer">
@@ -181,6 +192,7 @@ export default function BottomSheet({
             </Button>
           </Drawer.Header>
           <Drawer.Body
+            ref={bodyRef}
             className={bodyClassName}
             aria-live={live ? "polite" : undefined}
             onScroll={expandable && !expanded ? (e) => { if (e.currentTarget.scrollTop > 24) setExpanded(true); } : undefined}

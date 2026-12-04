@@ -16,13 +16,10 @@ describe("the header is one row", () => {
     }
   });
 
-  it("puts the compact menu inside .top, before the actions", () => {
-    const top = header.indexOf('className="top preline-header"');
-    const nav = header.indexOf("compact sections={sections}");
-    const actions = header.indexOf('className="topright"');
-    expect(top).toBeGreaterThan(-1);
-    expect(nav).toBeGreaterThan(top);
-    expect(actions).toBeGreaterThan(nav);
+  it("puts the context breadcrumb before the account actions", () => {
+    const chrome = read("components/meridian/AppNavigation.tsx");
+    expect(chrome.indexOf('className="app-context"')).toBeGreaterThan(chrome.indexOf('className="top preline-header"'));
+    expect(chrome.indexOf('className="app-context"')).toBeLessThan(chrome.indexOf('className="topright"'));
   });
 
   it("the date moved to the page-overview card rather than disappearing", () => {
@@ -51,11 +48,11 @@ describe("group chips are pills, not circles", () => {
   });
 });
 
-describe("the compact navigation pilot", () => {
-  it("exposes the navigation drawer as a dialog and reserves current-page state for links", () => {
-    const nav = read("components/mobile/BottomNav.tsx");
-    expect(nav).toMatch(/className="preline-header__menu" aria-haspopup="dialog" aria-expanded=\{moreOpen\}/);
+describe("the shared navigation rail", () => {
+  it("owns its own right-hand drawer and reserves current-page state for links", () => {
+    const nav = read("components/meridian/AppNavigation.tsx");
+    expect(nav).toContain('placement="right"');
     expect(nav).not.toMatch(/<button[^>]*aria-current=/);
-    expect(nav).toMatch(/<nav aria-label="همهٔ بخش‌های برنامه">/);
+    expect(nav).toContain('<nav aria-label="ناوبری اصلی">');
   });
 });

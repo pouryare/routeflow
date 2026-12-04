@@ -32,7 +32,7 @@ describe("CRM vocabulary", () => {
   });
   it("classifies sources and allowed next actions", () => {
     expect(v.LEAD_SOURCES.map((source) => v.SOURCE_KIND[source])).toEqual([
-      "link", "link", "link", "link", "link", "ref", "ref", "here", "other",
+      "link", "link", "link", "link", "link", "ref", "basics", "here", "other",
     ]);
     expect([...v.FOOD_APP_SOURCES]).toEqual(["SNAPPFOOD", "TAPSI_FOOD"]);
     // "reminder" is the eighth kind, and it is not optional: the lead-visit flow sets
