@@ -34,6 +34,19 @@ function nextLabelFor(ctx: FlowContext, st: FlowState): string | null {
   return raw ? `${interpolate(acc.next_title ?? "پیگیری", ctx, acc)} · ${labelDue(nextOpenAt(hoursOf(st.values), raw), now)}` : null;
 }
 
+function summaryChips({ acc, values }: FlowState) {
+  return [
+    basicsOf(values)?.name,
+    acc.business_type ? BUSINESS_TYPE_LABEL[acc.business_type] : null,
+    acc.source ? `منبع: ${LEAD_SOURCE_LABEL[acc.source]}` : null,
+    acc.price_tier && acc.price_tier !== "unknown" ? `قیمت: ${PRICE_TIER_LABEL[acc.price_tier]}` : null,
+    hoursOf(values).length ? formatHours(hoursOf(values)) : null,
+    acc.current_customer ? "مشتری فعلی" : VERIFICATION_LABEL[acc.verification ?? "unverified"],
+    pinOf(values)?.precision === "approx" ? "مکان تقریبی" : null,
+    hasPhone(values) ? null : "بدون تلفن",
+  ].filter((x): x is string => !!x);
+}
+
 function ReferralStep({ api }: { api: CustomStepApi }) {
   const [name, setName] = useState("");
   return (
@@ -135,19 +148,8 @@ export default function AddLeadFlow({
   }
   const v = state.values;
   const acc = state.acc;
-  const pin = pinOf(v);
   const basics = basicsOf(v);
   const phone = normPhone(basics?.phone) ?? normPhone(basics?.extraPhones?.find(normPhone));
-  const chips = [
-    basicsOf(v)?.name,
-    acc.business_type ? BUSINESS_TYPE_LABEL[acc.business_type] : null,
-    acc.source ? `منبع: ${LEAD_SOURCE_LABEL[acc.source]}` : null,
-    acc.price_tier && acc.price_tier !== "unknown" ? `قیمت: ${PRICE_TIER_LABEL[acc.price_tier]}` : null,
-    hoursOf(v).length ? formatHours(hoursOf(v)) : null,
-    acc.current_customer ? "مشتری فعلی" : VERIFICATION_LABEL[acc.verification ?? "unverified"],
-    pin?.precision === "approx" ? "مکان تقریبی" : null,
-    hasPhone(v) ? null : "بدون تلفن",
-  ].filter((x): x is string => !!x);
   const after = (then: (id: number) => void) => {
     if (created !== null) { onHide(); then(created); }
   };
@@ -188,7 +190,7 @@ export default function AddLeadFlow({
       hours={hoursOf(v)}
       renderCustom={renderCustom}
       done={created !== null ? (
-        <FlowDone key={created} chips={chips} next={nextLabelFor(ctx, state)} actions={actions} onReturn={onHide}
+        <FlowDone key={created} chips={summaryChips(state)} next={nextLabelFor(ctx, state)} actions={actions} onReturn={onHide}
           onAnother={() => { setCreated(null); setState(startFlow(addLeadFlow, ctx)); }} />
       ) : failed ? (
         <>

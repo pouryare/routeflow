@@ -52,6 +52,40 @@ function usePullUp(onGrow: () => void) {
   return [ref, lastPull] as const;
 }
 
+function useSheetViewport(open: boolean) {
+  const [viewport, setViewport] = useState({ top: 0, height: 0 });
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const visual = window.visualViewport;
+    if (!open || !visual) return;
+    const update = () => {
+      const top = visual.scale === 1 ? visual.offsetTop : 0;
+      setViewport((previous) => previous.top === top && previous.height === visual.height ? previous : { top, height: visual.height });
+    };
+    update();
+    visual.addEventListener("scroll", update);
+    visual.addEventListener("resize", update);
+    return () => {
+      visual.removeEventListener("scroll", update);
+      visual.removeEventListener("resize", update);
+    };
+  }, [open]);
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    const field = document.activeElement;
+    if (!open || !body || !field?.matches("input, textarea, [contenteditable='true']") || !body.contains(field)) return;
+    const visible = body.getBoundingClientRect();
+    const input = field.getBoundingClientRect();
+    const action = body.querySelector(".tf-go, .sheet-save");
+    const actionTop = action && (field.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING)
+      ? action.getBoundingClientRect().top : visible.bottom;
+    const bottom = Math.min(visible.bottom, actionTop);
+    if (input.bottom > bottom) body.scrollTop += input.bottom - bottom + 8;
+    else if (input.top < visible.top) body.scrollTop -= visible.top - input.top + 8;
+  }, [open, viewport]);
+  return { bodyRef, viewportTop: viewport.top };
+}
+
 export default function BottomSheet({
   open,
   title,
@@ -97,36 +131,7 @@ export default function BottomSheet({
   }
 
   useEffect(() => { if (open) haptic("light"); }, [open]);
-  const [viewport, setViewport] = useState({ top: 0, height: 0 });
-  const bodyRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const visual = window.visualViewport;
-    if (!open || !visual) return;
-    const update = () => {
-      const top = visual.scale === 1 ? visual.offsetTop : 0;
-      setViewport((previous) => previous.top === top && previous.height === visual.height ? previous : { top, height: visual.height });
-    };
-    update();
-    visual.addEventListener("scroll", update);
-    visual.addEventListener("resize", update);
-    return () => {
-      visual.removeEventListener("scroll", update);
-      visual.removeEventListener("resize", update);
-    };
-  }, [open]);
-  useLayoutEffect(() => {
-    const body = bodyRef.current;
-    const field = document.activeElement;
-    if (!open || !body || !field?.matches("input, textarea, [contenteditable='true']") || !body.contains(field)) return;
-    const visible = body.getBoundingClientRect();
-    const input = field.getBoundingClientRect();
-    const action = body.querySelector(".tf-go, .sheet-save");
-    const actionTop = action && (field.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING)
-      ? action.getBoundingClientRect().top : visible.bottom;
-    const bottom = Math.min(visible.bottom, actionTop);
-    if (input.bottom > bottom) body.scrollTop += input.bottom - bottom + 8;
-    else if (input.top < visible.top) body.scrollTop -= visible.top - input.top + 8;
-  }, [open, viewport]);
+  const { bodyRef, viewportTop } = useSheetViewport(open);
   useLayoutEffect(() => {
     if (scrollKey !== undefined && bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [scrollKey]);
@@ -168,7 +173,7 @@ export default function BottomSheet({
       onOpenChange={(isOpen) => { if (!isOpen) requestClose(); }}
       variant="blur"
       className="flow-drawer__backdrop"
-      style={{ top: viewport.top }}
+      style={{ top: viewportTop }}
       isDismissable={!dirty}
     >
       <Drawer.Content placement="bottom" className="flow-drawer">
