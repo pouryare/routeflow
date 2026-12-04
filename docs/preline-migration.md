@@ -4,8 +4,8 @@ Routeflow uses original React markup and existing HeroUI, React Aria and MapLibr
 
 | Preline demo | Routeflow surface | Adaptation |
 | --- | --- | --- |
-| [Single Wide Sidebar Layout](https://preline.co/blocks/navigation-layout/multi-panel-layouts/#single-wide-sidebar-layout) | `DesktopSidebar` | RTL start edge, role navigation, collapsible for dense screens |
-| [Floating Website Header](https://preline.co/blocks/marketing/floating-headers/#floating-website-header) and [Website Header with Offcanvas Menu](https://preline.co/blocks/marketing/website-headers/#website-header-with-offcanvas-menu) | `AppHeader`, `BottomNav` | Shared role destinations, compact header and labeled navigation drawer |
+| [Mini Rail with Inverted Sidebar Layout](https://preline.co/blocks/navigation-layout/multi-panel-layouts/#mini-rail-with-inverted-sidebar-layout) | `AppNavigation` | RTL icon rail, docked labels on desktop, and a right-side HeroUI drawer on smaller screens. Group links use the same role gates on both. |
+| [Breadcrumbs](https://preline.co/docs/breadcrumb.html) | `AppNavigation` | A compact group and page path. The group button opens the matching sidebar section. |
 | [Pinned File Preview Cards](https://preline.co/blocks/data-display/file-views/#pinned-file-preview-cards) | `PocketCard` | Visible page edges and existing document order |
 | [Team Directory Table with Actions](https://preline.co/blocks/marketing/team-sections/#team-directory-table-with-actions) | Users, Groups and Representatives | Desktop table, phone cards and shared editing sheet |
 | [Avatar Group with Profile Popovers](https://preline.co/blocks/ui-components/profile-popovers/#avatar-group-with-profile-popovers) | `SalesTeamCard`, `TeamProfilePopover` | Per-person sales metrics |

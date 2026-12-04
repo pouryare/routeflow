@@ -1,3 +1,4 @@
+import { APP_GROUPS } from "@/lib/appNav";
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -56,6 +57,7 @@ const hrefs = new Set([
 function exists(target: string): boolean {
   if (LITERAL.has(target)) return true;
   if (target === "nav:more") return true;
+  if (target.startsWith("nav:group:")) return APP_GROUPS.some((group) => target === `nav:group:${group.id}`);
   if (target.startsWith("nav:") || target.startsWith("link:")) return hrefs.has(target.slice(target.indexOf(":") + 1));
   if (target.startsWith("quick:")) return QUICK_ACTIONS.some((a) => a.id === target.slice(6));
   const [flowId, stepId, optionId] = target.split(":");

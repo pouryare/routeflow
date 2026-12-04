@@ -23,6 +23,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   {
     version: "2026-12-04",
     items: [
+      { text: "نوار کناری در گوشی و رایانه صفحه‌های هر بخش را نشان می‌دهد. بالای صفحه مسیر بخش و صفحه را می‌بینید و «ثبت» همچنان دکمه‌ای شناور است.", roles: [...MANAGERS, "rep_manager", ...SELLERS], tour: "shell-sidebar" },
       { text: "در «افزودن سرنخ یا مشتری» می‌توانید چند شماره ثبت کنید و مکان را خالی بگذارید. گزینهٔ «مشتری فعلی» پرونده را بدون تماس و یادآوری ذخیره می‌کند.", roles: [...MANAGERS, "rep_manager", ...SELLERS], tour: "crm-add-lead" },
     ],
   },

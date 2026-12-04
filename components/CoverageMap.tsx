@@ -585,25 +585,17 @@ export default function CoverageMap({
      effect below lists `ink` as a dependency, which is what repaints the already-drawn
      district layers once a new one arrives. */
   const viewportRef = useRef<HTMLDivElement>(null);
-  /* Item 26: the map fills what the shell leaves below it, and no more. At 100dvh it
-     ran a full screen below the header and the page card, so the page scrolled and the
-     map read as an embedded frame. Measured rather than guessed, because the header
-     wraps to two rows below 1024px and the page card's height depends on its copy. */
+  /* Size the map to the space below the shell and page introduction. */
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
     const fit = () => {
       const top = el.getBoundingClientRect().top + window.scrollY;
-      /* On a phone the fixed bottom bar covers the last stretch of the viewport, so the map
-         stops above it: measured, not guessed, because the bar grows by the home-indicator
-         inset on some phones. Zero where the bar is not shown. */
-      const bar = document.querySelector<HTMLElement>(".bottomnav");
-      const barPx = bar && getComputedStyle(bar).display !== "none" ? bar.offsetHeight : 0;
-      el.style.height = `${Math.max(360, Math.floor(window.innerHeight - top - 16 - barPx))}px`;
+      el.style.height = `${Math.max(360, Math.floor(window.innerHeight - top - 16))}px`;
       mapRef.current?.resize();
     };
     fit();
-    /* The bar streams in with the header, which may land after this effect; fit again once it has. */
+    /* The header may stream in after this effect; fit again once it has. */
     const raf = requestAnimationFrame(() => requestAnimationFrame(fit));
     document.fonts?.ready.then(fit).catch(() => {});
     window.addEventListener("resize", fit);

@@ -186,10 +186,13 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
             placeholder="جستجو نام، تلفن، محله… یا شهر:تهران"
           />
         </div>
-        <button data-tour="open:add_lead" type="button" className="inline-flex shrink-0 items-center justify-center gap-[var(--space-2)] btn solid" onClick={() => setLead({ key: crypto.randomUUID(), open: true, prefillPhone: null })}>
-        <Icon name="plus" size="md" />
-        افزودن سرنخ یا مشتری</button>
       </div>
+      <button data-tour="open:add_lead" type="button" className="qa-fab crm-create"
+        aria-label="افزودن سرنخ یا مشتری" aria-haspopup="dialog"
+        onClick={() => setLead({ key: crypto.randomUUID(), open: true, prefillPhone: null })}>
+        <Icon name="plus" size="md" />
+        ثبت
+      </button>
       <div className="flex flex-wrap gap-2" role="group" aria-label="چیدمان مشتریان">
         <Button variant={layout === "list" ? "primary" : "secondary"} className="touch" aria-pressed={layout === "list"} onPress={() => setLayout("list")}>
           <Icon name="list" size="sm" /> فهرست
@@ -198,7 +201,7 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
           <Icon name="grid" size="sm" /> تابلو
         </Button>
       </div>
-      <details className="card p-2" open>
+      <details className="card crm-filters p-2" open>
       <summary className="touch cursor-pointer"><Icon name="filter" size="sm" /> فیلترهای مشتریان</summary>
       <ScrollFade className="crm-views" role="group" aria-label="نمای فهرست" tour="crm:views">
         {VIEW_ORDER.map((v) => (
@@ -211,21 +214,26 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
           <Icon name="heart" size="md" filled={onlyFavs} />
           دلخواه‌ها<i>{faDigits(String(favs.length))}</i>
         </button>
-        {shown.length > 0 && mapAction && !selectionOpen ? (
-          <Link href={mapAction.href!(shown.map((r) => r.id))} prefetch={false} className="inline-flex items-center gap-[var(--space-2)]" data-tour="crm:on-map">
-            <Icon name={mapAction.icon} size="md" />
-            فهرست روی نقشه
-          </Link>
-        ) : null}
-        {canPlan ? (
-          <button type="button" aria-pressed={selecting} disabled={adding} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
-            <Icon name={selecting ? "x" : "check"} size="md" />
-            {selecting ? "لغو انتخاب" : "انتخاب"}
-          </button>
-        ) : null}
       </ScrollFade>
       <SegmentBar q={q} segments={segments} segmentId={segmentId} onSegment={setSegmentId} canSave={canPlan} />
       </details>
+      {(canPlan || (shown.length > 0 && mapAction && !selectionOpen)) ? (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="عملیات فهرست مشتریان">
+          {shown.length > 0 && mapAction && !selectionOpen ? (
+            <Link href={mapAction.href!(shown.map((r) => r.id))} prefetch={false} className="btn ghost touch" data-tour="crm:on-map">
+              <Icon name={mapAction.icon} size="md" />
+              فهرست روی نقشه
+            </Link>
+          ) : null}
+          {canPlan ? (
+            <Button variant="secondary" className="touch" aria-pressed={selecting} isDisabled={adding}
+              onPress={() => (selecting ? stopSelecting() : setSelecting(true))}>
+              <Icon name={selecting ? "x" : "check"} size="md" />
+              {selecting ? "لغو انتخاب" : "انتخاب"}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="crm-list" data-tour="crm:list" aria-busy={loading}>
         {failed ? (
           <EmptyState icon="warn" title="فهرست مشتریان بارگذاری نشد"

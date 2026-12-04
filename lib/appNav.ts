@@ -1,6 +1,5 @@
-/** The app navigation, grouped by the work each destination serves. The same groups feed
- *  the desktop header and the mobile «بیشتر» sheet. A group with one visible tab is a
- *  direct link in the desktop header (see pillModel).
+/** The app navigation, grouped by the work each destination serves. These groups feed the
+ *  docked sidebar and the compact side drawer.
  *
  *  Extracted from the layout so the shape can be tested -- the invariants that matter
  *  (every ready tab lands in exactly one group, no two visible tabs share a label or an

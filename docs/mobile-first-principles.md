@@ -51,19 +51,19 @@ as targets and correct them here when someone measures.
 ## 3. Anatomy of the phone shell
 
 ```
-┌────────────────────────────┐
-│ header (search, bell, me)  │   desk pill nav is hidden below 768px
-├────────────────────────────┤
-│ page content               │   board / map / list: CSS picks the phone layout
-│  … StickyAction (optional) │   sits above the bar, inside the safe area
-│                    [ + ثبت ]│   QuickActions: only flows the role can use
-├────────────────────────────┤
-│ ≤4 tabs per role  · بیشتر   │   BottomNav, derived from appTabs (a test fails on drift)
-└────────────────────────────┘     env(safe-area-inset-bottom) under it
+┌────────────────────────────┬─────┐
+│ group · page   search bell │ rail│
+├────────────────────────────┤     │
+│ page content               │     │
+│ sticky action (optional)   │     │
+│                   [ + ثبت ]│     │
+└────────────────────────────┴─────┘
 ```
 
+The RTL rail opens a side drawer on phones and tablets. Its groups expose role-gated pages. Page-level view and filter controls stay alongside the content they affect.
+
 Sheets live in the `.meridian` root through `useSheetHost` (a transformed ancestor cannot misplace
-them). A drivers' page is a bare single screen without the bar.
+them). Drivers’ dedicated pages continue to use their own shell.
 
 ## 4. The rules
 

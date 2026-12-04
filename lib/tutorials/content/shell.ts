@@ -1,7 +1,7 @@
 import type { Tutorial } from "../types";
 import { MANAGE_ROLES, OWNER_ROLES, type Role } from "@/lib/roles";
 
-/** Tutorials for everyone who works in the app shell (bottom bar, «+ ثبت» button): owners, managers
+/** Tutorials for everyone who works in the app shell (sidebar, «+ ثبت» button): owners, managers
  *  and phone sales. Every save in a tutorial is pretend (plan section 11) unless `real` says it is a
  *  setup job that should really be saved, such as adding a staff account.
  *
@@ -18,7 +18,7 @@ const SELLERS: readonly Role[] = [...MANAGE_ROLES, "phone_sales"];
 /** Shell roles that reach «دریافت‌ها» and «شکایات» (everyone but the rep manager). */
 const MONEY: readonly Role[] = SELLERS;
 
-/** The bottom-bar tour, one per bar layout (lib/mobileNav.ts PRIMARY_BY_ROLE). */
+/** The sidebar tour, one per role layout. */
 const barTour = (id: string, roles: readonly Role[], tabs: [string, string][]): Tutorial => ({
   id,
   title: "آشنایی با برنامه",
@@ -28,21 +28,34 @@ const barTour = (id: string, roles: readonly Role[], tabs: [string, string][]): 
   keywords: ["شروع", "منو", "پایین", "راهنما"],
   steps: [
     { text: "سلام! خوش آمدید. در یک دقیقه نشانتان می‌دهیم هر چیزی کجاست.", say: "سَلام! خوش آمَدید. دَر یِک دَقیقه نِشانِتان می‌دَهیم هَر چیزی کُجاست." },
-    ...tabs.map(([href, text]) => ({ text, target: `nav:${href}`, advance: "next" as const })),
-    { text: "بقیهٔ صفحه‌ها در «بیشتر» هستند، از جمله «آموزش برنامه» که همهٔ آموزش‌ها را دارد.", target: "nav:more", advance: "next" },
-    { text: "این دکمه از هر صفحه‌ای کار سریع ثبت می‌کند: یادآوری، یادداشت، سفارش، دریافت و شکایت.", target: "quick", advance: "next" },
+    ...tabs.map(([group, text]) => ({ text, target: `nav:group:${group}`, advance: "next" as const })),
+    { text: "نوار کناری را باز کنید و هر بخش را بزنید تا صفحه‌های آن را ببینید.", target: "nav:more", advance: "next" },
+    { text: "دکمهٔ شناور «ثبت» فرم مربوط به همان صفحه یا گزینه‌های ثبت سریع را باز می‌کند.", target: "quick", advance: "next" },
   ],
 });
 
-const TODAY: [string, string] = ["/work/today", "«امروز»: کارهای امروز، عددهای مهم و کارهایی که منتظر شماست."];
-const CRM: [string, string] = ["/crm", "«مشتریان و سرنخ‌ها»: پیدا کردن هر مشتری، تماس و ثبت نتیجه."];
-const ORDERS: [string, string] = ["/sales/orders", "«سفارش‌ها»: همهٔ سفارش‌ها و اینکه هر کدام در چه مرحله‌ای است."];
-const MAP: [string, string] = ["/crm/coverage-map", "«نقشهٔ پوشش»: مشتری‌ها روی نقشه، تا ببینید کجا کار شده و کجا نه."];
+const TODAY: [string, string] = ["day", "«امروز»: کارهای امروز، عددهای مهم و کارهایی که منتظر شماست."];
+const CRM: [string, string] = ["customers", "«مشتریان و سرنخ‌ها»: پیدا کردن هر مشتری، تماس و ثبت نتیجه."];
+const ORDERS: [string, string] = ["sales", "«سفارش‌ها»: همهٔ سفارش‌ها و اینکه هر کدام در چه مرحله‌ای است."];
+const MAP: [string, string] = ["customers", "«نقشهٔ پوشش»: مشتری‌ها روی نقشه، تا ببینید کجا کار شده و کجا نه."];
 
 export const SHELL_TUTORIALS: Tutorial[] = [
+  {
+    id: "shell-sidebar",
+    title: "نوار کناری و ثبت",
+    roles: SHELL,
+    screen: "/crm",
+    ghost: false,
+    keywords: ["نوار کناری", "منو", "ثبت"],
+    steps: [
+      { text: "با دکمهٔ بالای نوار کناری، نام بخش‌ها را باز یا جمع کنید.", target: "nav:more", advance: "next" },
+      { text: "هر بخش را بزنید تا صفحه‌های آن را ببینید. نوار بالا مسیر صفحه را نشان می‌دهد.", target: "nav:group:customers", advance: "next" },
+      { text: "دکمهٔ شناور ثبت در این صفحه فرم افزودن سرنخ یا مشتری را باز می‌کند.", target: "open:add_lead", advance: "next" },
+    ],
+  },
   barTour("bar-manage", MANAGERS, [TODAY, CRM, ORDERS, MAP]),
-  barTour("bar-rep-manager", ["rep_manager"], [TODAY, CRM, ["/work/tasks", "«کارتابل»: کارهای تیم، چه کسی چه کاری دارد و کدام عقب افتاده."], MAP]),
-  barTour("bar-phone", ["phone_sales"], [TODAY, CRM, ["/work/pocket", "«کارهای من»: تماس‌ها و کارهای امروز شما به ترتیب."], ORDERS]),
+  barTour("bar-rep-manager", ["rep_manager"], [TODAY, CRM, ["day", "«کارتابل»: کارهای تیم، چه کسی چه کاری دارد و کدام عقب افتاده."], MAP]),
+  barTour("bar-phone", ["phone_sales"], [TODAY, CRM, ["day", "«کارهای من»: تماس‌ها و کارهای امروز شما به ترتیب."], ORDERS]),
   {
     id: "share-tour",
     title: "آشنایی با «سهم من»",
