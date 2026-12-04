@@ -134,7 +134,7 @@ export default function BottomSheet({
   const { bodyRef, viewportTop } = useSheetViewport(open);
   useLayoutEffect(() => {
     if (scrollKey !== undefined && bodyRef.current) bodyRef.current.scrollTop = 0;
-  }, [scrollKey]);
+  }, [bodyRef, scrollKey]);
 
   /** Every way of closing comes through here. false = stayed open to ask about unsaved input. */
   const requestClose = (): boolean => {
