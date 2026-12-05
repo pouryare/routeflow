@@ -40,6 +40,7 @@ import ArchiveMonthsForm from "@/components/meridian/ArchiveMonthsForm";
 import LogRetentionForm from "@/components/meridian/LogRetentionForm";
 import { retentionPreview } from "@/lib/repo/logRetention";
 import { archiveHotMonths } from "@/lib/repo/historyArchive";
+import BasemapCard from "@/components/meridian/BasemapCard";
 
 export const metadata = pageMetadata("/admin/status");
 
@@ -143,6 +144,11 @@ export default async function StatusPage() {
       <div className="mt-[var(--space-4)]">
         <IdleSignoutForm rules={idleRules} />
       </div>
+      {platform ? (
+        <div className="mt-[var(--space-4)]">
+          <BasemapCard />
+        </div>
+      ) : null}
     </>
   );
 }

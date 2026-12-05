@@ -22,6 +22,8 @@ const PATHS = {
   "storage-weekly": "/api/storages/sweep?task=weekly",
   // Old history to the archive twins, nightly (db/migrations/1762700000000_history-archive.sql).
   archive: "/api/admin/archive",
+  // Weekly Tehran extract refresh (docs/map-tiles.md); replaces the archive atomically.
+  map: "/api/admin/map/refresh",
 };
 
 const which = process.argv[2];

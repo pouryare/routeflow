@@ -45,9 +45,30 @@ The extract is cut from the Protomaps daily planet build, which is a foreign hos
 - The response varies by `Accept-Encoding` (gzip or not). Keep that header in the cache key, or let Arvan store the gzip copy only.
 - After replacing the file, purge `/api/map/tiles/*` on the CDN, or wait out the 7 days.
 
+## Resolution policy: online-first, local-first
+
+The tile route resolves each tile through a policy the platform owner sets on `/admin/status` (saved in `platform_settings`, seeded from the environment):
+
+- `online-first` (default): try `ROUTEFLOW_MAP_ONLINE_TILES` (an `/z/x/y` URL template) first; on any network, HTTP, content-type, or empty-body failure, fall back to the retained local archive. A 200 HTML error page is never served as a tile.
+- `local-first`: read the local archive first; try online only on a local miss.
+
+A genuine miss (open sea, outside the extract) is `204`; `503` only when neither source can serve the tile. The browser always calls this server — no map request goes to a foreign host directly.
+
+## Managing it from the dashboard
+
+On `/admin/status` (platform owner only) the Basemap card shows the active mode, the archive path/size, and the refresh source, and offers:
+
+- **دانلود فایل** — `GET /api/admin/map/download` streams `basemap.pmtiles` as an attachment.
+- **بازسازی اکنون** — `POST /api/admin/map/refresh` runs the extract now (platform-owner session or `x-sweep-token`).
+- The policy fields (mode, online tiles, refresh source, path, bbox, maxzoom) save through `POST /api/admin/map/settings`.
+
+A replaced archive is only read after `systemctl restart routeflow`: `readTile()` holds the old file open for the life of the process. The card says this after a refresh.
+
+`scripts/refresh-basemap.mjs` reads only the environment, not `platform_settings`; drive it through `POST /api/admin/map/refresh` (or the weekly timer) so the owner's saved source and path are used. Running the script by hand ignores them.
+
 ## Refreshing
 
-OpenStreetMap changes slowly for our purposes. Refresh every few months, or when a rep reports a missing street: cut a new file, copy it, restart, purge the CDN. Phones pick the new tiles up as their cached ones age out; bump `TILE_CACHE` in `public/sw.js` to force it.
+OpenStreetMap changes slowly for our purposes. The install writes `routeflow-map.timer` (weekly, `scripts/run-sweeps.mjs map`), which runs `scripts/refresh-basemap.mjs`: `pmtiles extract` from the configured source into a temp file, `pmtiles show` to validate, then an atomic rename over `data/map/basemap.pmtiles`. On failure the temp file is deleted and the last good archive is kept. After a refresh, restart the app and purge the CDN. Phones pick the new tiles up as their cached ones age out; bump `TILE_CACHE` in `public/sw.js` to force it.
 
 ## Credit
 

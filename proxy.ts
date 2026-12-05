@@ -56,7 +56,8 @@ export function proxy(req: NextRequest) {
       pathname === "/api/analysis/refresh" ||
       pathname === "/api/predict/refresh" ||
       pathname === "/api/storages/sweep" ||
-      pathname === "/api/admin/archive")
+      pathname === "/api/admin/archive" ||
+      pathname === "/api/admin/map/refresh")
   ) {
     return NextResponse.next();
   }

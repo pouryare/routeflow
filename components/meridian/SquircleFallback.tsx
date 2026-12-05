@@ -27,52 +27,65 @@ export default function SquircleFallback() {
   useEffect(() => {
     if (!shouldRunFallback()) return;
 
-    const root = document.querySelector(".meridian") ?? document.body;
-    const nodes = Array.from(root.querySelectorAll<HTMLElement>(SELECTOR_STRING));
+    /* Wait one frame before touching the DOM. This effect fires as soon as this component
+       commits, but sibling client components in the same shell may still be hydrating;
+       writing --sq-clip onto their server-rendered nodes mid-hydration is exactly the
+       "attributes didn't match" warning React raises. A rAF pushes the writes past the
+       hydration pass so the inline styles are added to settled DOM, not contested DOM. */
+    let dispose = () => {};
+    const raf = requestAnimationFrame(() => {
+      const root = document.querySelector(".meridian") ?? document.body;
+      const nodes = Array.from(root.querySelectorAll<HTMLElement>(SELECTOR_STRING));
 
-    /** Measure one element and write its clip, or clear it if it no longer qualifies. */
-    const apply = (el: HTMLElement) => {
-      const rect = el.getBoundingClientRect();
-      // A collapsed element has no box to trace; clearing beats writing a broken path.
-      if (rect.width === 0 || rect.height === 0) {
-        el.style.removeProperty("--sq-clip");
-        return;
-      }
+      /** Measure one element and write its clip, or clear it if it no longer qualifies. */
+      const apply = (el: HTMLElement) => {
+        const rect = el.getBoundingClientRect();
+        // A collapsed element has no box to trace; clearing beats writing a broken path.
+        if (rect.width === 0 || rect.height === 0) {
+          el.style.removeProperty("--sq-clip");
+          return;
+        }
 
-      const radius = parseCornerRadius(getComputedStyle(el).borderRadius);
-      // Unreadable radius or a pill: a squircle is invisible on a pill, so leave it be.
-      if (radius === null || isPillRadius(radius, rect.width, rect.height)) {
-        el.style.removeProperty("--sq-clip");
-        return;
-      }
+        const radius = parseCornerRadius(getComputedStyle(el).borderRadius);
+        // Unreadable radius or a pill: a squircle is invisible on a pill, so leave it be.
+        if (radius === null || isPillRadius(radius, rect.width, rect.height)) {
+          el.style.removeProperty("--sq-clip");
+          return;
+        }
 
-      el.style.setProperty("--sq-clip", `path("${superellipsePath(rect.width, rect.height, radius)}")`);
-    };
+        el.style.setProperty("--sq-clip", `path("${superellipsePath(rect.width, rect.height, radius)}")`);
+      };
 
-    nodes.forEach(apply);
+      nodes.forEach(apply);
 
-    /* Only width/height changes alter the path. Watching the box and comparing to the
-       last-seen size means the RevealRoute entrance -- which only animates transform and
-       opacity -- never wakes this up, and a scroll does not either. */
-    const sizes = new Map<HTMLElement, string>();
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        const el = entry.target as HTMLElement;
-        const key = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
-        if (sizes.get(el) === key) continue;
-        sizes.set(el, key);
-        apply(el);
-      }
-    });
-    nodes.forEach((el) => {
-      const r = el.getBoundingClientRect();
-      sizes.set(el, `${Math.round(r.width)}x${Math.round(r.height)}`);
-      observer.observe(el);
+      /* Only width/height changes alter the path. Watching the box and comparing to the
+         last-seen size means the RevealRoute entrance -- which only animates transform and
+         opacity -- never wakes this up, and a scroll does not either. */
+      const sizes = new Map<HTMLElement, string>();
+      const observer = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const el = entry.target as HTMLElement;
+          const key = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
+          if (sizes.get(el) === key) continue;
+          sizes.set(el, key);
+          apply(el);
+        }
+      });
+      nodes.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        sizes.set(el, `${Math.round(r.width)}x${Math.round(r.height)}`);
+        observer.observe(el);
+      });
+
+      dispose = () => {
+        observer.disconnect();
+        nodes.forEach((el) => el.style.removeProperty("--sq-clip"));
+      };
     });
 
     return () => {
-      observer.disconnect();
-      nodes.forEach((el) => el.style.removeProperty("--sq-clip"));
+      cancelAnimationFrame(raf);
+      dispose();
     };
   }, []);
 

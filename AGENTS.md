@@ -29,3 +29,11 @@ Use the [migration source index](docs/preline-migration.md) to find the demo, it
 ## Project history
 
 Start with `docs/decisions.md` for product decisions and `docs/roadmap.md` for current status. For older context, consult `docs/roadmap-archive.md` and the relevant topic in `docs/archive/handoffs/`, then verify it against the current code. ZooCode's archived pocket-content plan is `docs/archive/zoocode-plan-2026-10-05-pocket-content.md`. Its implementation notes are historical and its tool restrictions and dependency pins are superseded.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
