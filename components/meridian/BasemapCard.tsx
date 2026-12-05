@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/meridian/Icon";
 import { useToast } from "@/components/ToastProvider";
@@ -72,19 +72,21 @@ export default function BasemapCard() {
   const [version, setVersion] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     const res = await fetch("/api/admin/map/status").catch(() => null);
     const j = (await res?.json().catch(() => ({}))) as StatusInfo | undefined;
     if (res?.ok && j) {
       setStatus(j);
       setVersion(j.latestVersion);
     }
-  }
+  }, []);
 
   useEffect(() => {
-    void load();
-    return () => abort.current?.abort();
-  }, []);
+    // Deferred a tick so the async load's setState stays out of the effect body
+    // (react-hooks/set-state-in-effect), the same pattern as VerifyVisits.
+    const t = window.setTimeout(() => void load(), 0);
+    return () => { window.clearTimeout(t); abort.current?.abort(); };
+  }, [load]);
 
   function toggle(id: string) {
     setSelected((cur) => {

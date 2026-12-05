@@ -75,17 +75,19 @@ function buildProvince(
     p.stdout.on("data", onData);
     p.stderr.on("data", onData);
     p.on("error", (err) => { send({ phase: "error", error: err.message }); resolve(); });
-    p.on("close", async () => {
+    p.on("close", () => {
       if (buf.trim()) { try { send(JSON.parse(buf.trim()) as BuildLine); } catch { /* ignore */ } }
       // The script's "done" line is a claim; the file on disk is the truth. Confirm the
       // archive and its version sidecar actually landed before reporting success, so the
       // dashboard's success state is driven by disk, not by an optimistic log line.
-      const ok = await fs.stat(dest).then((s) => s.size > 0).catch(() => false);
-      const ver = await fs.readFile(`${dest}.ver`, "utf8").then((v) => v.trim()).catch(() => "");
-      if (!ok || ver !== version) {
-        send({ phase: "error", error: `archive not found on disk after build: ${dest}` });
-      }
-      resolve();
+      void (async () => {
+        const ok = await fs.stat(dest).then((s) => s.size > 0).catch(() => false);
+        const ver = await fs.readFile(`${dest}.ver`, "utf8").then((v) => v.trim()).catch(() => "");
+        if (!ok || ver !== version) {
+          send({ phase: "error", error: `archive not found on disk after build: ${dest}` });
+        }
+        resolve();
+      })();
     });
   });
 }
