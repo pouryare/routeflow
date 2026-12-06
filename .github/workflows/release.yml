@@ -89,6 +89,12 @@ jobs:
       - name: The x64 tarball starts and answers /api/health
         run: |
           mkdir -p /tmp/rel && tar -xzf dist/routeflow-*-linux-x64.tar.gz -C /tmp/rel --strip-components=1
+          # Runtime scripts the app spawns by a computed path (invisible to Next's file tracer, so
+          # only an explicit pack step ships them). A missing one passes the health check but dies
+          # at run time -- e.g. the map build's scripts/refresh-basemap.mjs -> ENOENT. Fail here.
+          for s in scripts/refresh-basemap.mjs scripts/run-sweeps.mjs scripts/pg/backup.mjs; do
+            [ -f "/tmp/rel/$s" ] || { echo "release is missing runtime script $s"; exit 1; }
+          done
           cd /tmp/rel && PORT=3999 HOSTNAME=127.0.0.1 NODE_ENV=production ./node/bin/node server.js > /tmp/rel.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3999/login >/dev/null 2>&1 && break; sleep 1; done
           # No database here, so health must answer 503 with the version, not crash.

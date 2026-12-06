@@ -772,3 +772,48 @@ describe("after the install", () => {
     expect(fs.readFileSync(path.join(root, "ufw.log"), "utf8")).toContain("ufw allow 443/tcp");
   });
 });
+
+describe("release pack: runtime scripts are shipped", () => {
+  // The app spawns some scripts by a computed path (path.join(process.cwd(), "scripts", ...)),
+  // which Next's file tracer cannot see. pack.sh's git archive list is the only thing that ships
+  // them; if it forgets one, the bundle boots and passes /api/health but the feature dies with
+  // ENOENT at run time (the map build's refresh-basemap.mjs did exactly this). This guards it.
+  const PACK = fs.readFileSync(path.join(process.cwd(), "scripts", "release", "pack.sh"), "utf8");
+
+  /** The allow-list paths handed to `git archive HEAD` in pack.sh (one tree per line). */
+  function packList(): string[] {
+    const m = PACK.match(/git archive HEAD([^\n]*\n(?:[^\n]*\\\n)*[^\n]*)/);
+    if (!m) throw new Error("could not find the git archive line in pack.sh");
+    return m[1]
+      .replace(/\\\n/g, " ")
+      .split(/\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  /** Does the pack list cover this repo-relative script path? A bare dir (scripts) covers all. */
+  function shipped(rel: string): boolean {
+    return packList().some((entry) => rel === entry || rel.startsWith(entry + "/"));
+  }
+
+  it("ships the script the map build spawns by a computed path", () => {
+    // Referenced at app/api/admin/map/build/route.ts:52 and refresh/route.ts:30.
+    expect(shipped("scripts/refresh-basemap.mjs")).toBe(true);
+  });
+
+  it("ships the systemd/cron runtime scripts too", () => {
+    for (const s of [
+      "scripts/run-sweeps.mjs",
+      "scripts/pg/backup.mjs",
+      "scripts/pg/restore-drill.mjs",
+      "scripts/create-user.mjs",
+      "scripts/reset-login.mjs",
+    ]) {
+      expect(shipped(s), `${s} is not in pack.sh's git archive list`).toBe(true);
+    }
+  });
+
+  it("ships the whole scripts/ tree, so a new runtime script is covered by default", () => {
+    expect(packList()).toContain("scripts");
+  });
+});

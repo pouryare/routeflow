@@ -43,8 +43,11 @@ cp -a .next/static "$OUT/.next/static"
 rm -rf "$OUT/node_modules/playwright" "$OUT/node_modules/playwright-core"
 cp -a node_modules/playwright node_modules/playwright-core "$OUT/node_modules/"
 # Committed files only, so a developer's local photos or database can never end up in a release.
-git archive HEAD public content data db/migrations db/server \
-  scripts/pg scripts/_db.mjs scripts/create-user.mjs scripts/disable-second-factor.mjs scripts/reset-login.mjs scripts/run-sweeps.mjs \
+# The whole scripts/ tree is shipped (not a hand-picked list): a runtime script referenced by a
+# computed path -- e.g. scripts/refresh-basemap.mjs, spawned by the map build via
+# path.join(process.cwd(), "scripts", ...) -- is invisible to Next's file tracer, so an allow-list
+# that forgot it would ship a bundle whose map build dies with ENOENT at runtime.
+git archive HEAD public content data db/migrations db/server scripts \
   | tar -x -C "$OUT"
 install -D -m 755 deploy/routeflow "$OUT/bin/routeflow"
 install -D -m 755 deploy/monitor/routeflow-monitor "$OUT/bin/routeflow-monitor"
