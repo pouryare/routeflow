@@ -30,7 +30,18 @@ for x in json.load(sys.stdin).get("assets", []):
   [ -n "$urls" ] || { echo "the newest release has no linux-$arch files" >&2; return 1; }
   while read -r u name; do
     echo "downloading $name"
-    curl -fL --max-time 600 "${auth[@]}" -H "Accept: application/octet-stream" -o "$name.part" "$u" || { rm -f "$name.part"; return 1; }
+    # aria2 (multi-connection + resume + retry) when present; curl otherwise. A fresh server
+    # has no aria2 yet, so this first download normally uses curl; later ones use aria2.
+    if command -v aria2c >/dev/null 2>&1; then
+      local a2=()
+      [ -z "${GITHUB_TOKEN:-}" ] || a2=(--header="Authorization: Bearer $GITHUB_TOKEN")
+      aria2c -x 8 -s 8 -k 1M --retry-wait=5 -m 12 --allow-overwrite=true --auto-file-renaming=false \
+        --summary-interval=0 --console-log-level=warn "${a2[@]}" \
+        --header="Accept: application/octet-stream" -d . -o "$name.part" "$u" >/dev/null 2>&1 \
+        && [ -s "$name.part" ] || { rm -f "$name.part"; return 1; }
+    else
+      curl -fL --max-time 600 "${auth[@]}" -H "Accept: application/octet-stream" -o "$name.part" "$u" || { rm -f "$name.part"; return 1; }
+    fi
     mv "$name.part" "$name"
   done <<<"$urls"
 }

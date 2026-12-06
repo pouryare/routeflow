@@ -431,6 +431,37 @@ describe("install helpers", () => {
       expect(out).toContain("incoming: ran");
       expect(out).toContain("ran");
     });
+
+    it("treats aria2 as a required step (pending until recorded)", () => {
+      const c = conf();
+      expect(sh("patch_status aria2", c)).toBe("pending");
+      expect(sh("mark_patch aria2 ran; patch_status aria2", c)).toBe("ran");
+    });
+
+    it("prune_incoming keeps the live tarball and the newest N, never a .part", () => {
+      const c = conf();
+      const inc = path.join(root, "incoming");
+      fs.mkdirSync(inc, { recursive: true });
+      const arch = HOST_ARCH;
+      // Live 0.3.4, plus 0.3.3, 0.3.2, 0.3.1 (with sums) and a half-copied 0.3.5 (.part, no sum).
+      for (const v of ["0.3.1", "0.3.2", "0.3.3", "0.3.4"]) {
+        const f = path.join(inc, `routeflow-${v}-linux-${arch}.tar.gz`);
+        fs.writeFileSync(f, "x");
+        fs.writeFileSync(`${f}.sha256`, "sum");
+      }
+      const part = path.join(inc, `routeflow-0.3.5-linux-${arch}.tar.gz.part`);
+      fs.writeFileSync(part, "partial");
+      fs.symlinkSync("releases/0.3.4", path.join(root, "current"));
+      fs.mkdirSync(path.join(root, "releases", "0.3.4"), { recursive: true });
+      // keep=2 newest non-live (0.3.3, 0.3.2); live 0.3.4 kept; 0.3.1 deleted; .part untouched.
+      expect(sh("KEEP_INCOMING=2; prune_incoming", c)).toBe("");
+      const left = fs.readdirSync(inc).sort();
+      expect(left).toContain(`routeflow-0.3.4-linux-${arch}.tar.gz`);
+      expect(left).toContain(`routeflow-0.3.3-linux-${arch}.tar.gz`);
+      expect(left).toContain(`routeflow-0.3.2-linux-${arch}.tar.gz`);
+      expect(left).not.toContain(`routeflow-0.3.1-linux-${arch}.tar.gz`);
+      expect(left).toContain(`routeflow-0.3.5-linux-${arch}.tar.gz.part`);
+    });
   });
 
   it("shows the first login once and then removes it", () => {
