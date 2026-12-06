@@ -12,7 +12,7 @@ import { IRAN_PROVINCES } from "@/lib/iranProvinces";
 const SHIPPED_PROVINCE = "tehran";
 const SHIPPED_VERSION = "shipped";
 
-export interface ProvinceState {
+interface ProvinceState {
   id: string;
   /** The build version this province's archive holds, or null when not downloaded. */
   version: string | null;
@@ -24,13 +24,10 @@ export function provinceArchivePath(id: string): string {
   return path.join(PROVINCES_DIR, `${id}.pmtiles`);
 }
 
-export function provinceVersionPath(id: string): string {
-  return path.join(PROVINCES_DIR, `${id}.pmtiles.ver`);
-}
-
 /** Reads one province's version sidecar, or null when the archive/version is absent. */
 export async function provinceVersion(id: string): Promise<string | null> {
-  return (await fs.readFile(provinceVersionPath(id), "utf8").catch(() => null))?.trim() || null;
+  const verPath = path.join(PROVINCES_DIR, `${id}.pmtiles.ver`);
+  return (await fs.readFile(verPath, "utf8").catch(() => null))?.trim() || null;
 }
 
 /** The full state for every province, read from disk in one pass. */
@@ -49,10 +46,4 @@ export async function provinceStates(): Promise<ProvinceState[]> {
       return { id: p.id, version: null, size: null };
     })
   );
-}
-
-/** The set of province ids already downloaded (used to skip re-downloads). */
-export async function downloadedProvinceIds(): Promise<Set<string>> {
-  const states = await provinceStates();
-  return new Set(states.filter((s) => s.version !== null).map((s) => s.id));
 }

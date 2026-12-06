@@ -12,9 +12,9 @@
 export type ProviderId = "openfreemap" | "versatiles" | "protomaps";
 
 /** Which kind of source a provider is. Online = live tiles; offline = extractable archive. */
-export type ProviderKind = "online" | "offline";
+type ProviderKind = "online" | "offline";
 
-export interface ProviderVersion {
+interface ProviderVersion {
   /** A stable identifier for the build, shown in the UI and stamped beside the archive. */
   version: string;
   /** The planet .pmtiles URL to extract from (offline), or the online base (online). */
@@ -129,9 +129,6 @@ export const PROVIDERS: Record<ProviderId, Provider> = {
 };
 
 export const PROVIDER_IDS: ProviderId[] = ["openfreemap", "versatiles", "protomaps"];
-
-/** The online source the owner has selected (defaults to OpenFreeMap). */
-export const ONLINE_PROVIDER_IDS: ProviderId[] = ["openfreemap", "versatiles"];
 
 /** The offline archive source, refreshed by cron to keep the local fallback current. */
 export const OFFLINE_PROVIDER_ID: ProviderId = "protomaps";

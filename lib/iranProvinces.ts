@@ -1,6 +1,6 @@
 /** Auto-generated from data/iran-provinces.geojson (geoBoundaries IRN-ADM1, OSM/ODbL).
  *  Each province has a precomputed [west,south,east,north] bbox for pmtiles extract. */
-export interface IranProvince { id: string; name: string; fa: string; bbox: [number, number, number, number] }
+interface IranProvince { id: string; name: string; fa: string; bbox: [number, number, number, number] }
 export const IRAN_PROVINCES: IranProvince[] = [
   {
     "id": "east-azerbaijan",
@@ -344,4 +344,3 @@ export const IRAN_PROVINCES: IranProvince[] = [
     ]
   }
 ];
-export const IRAN_PROVINCE_IDS = new Set(IRAN_PROVINCES.map((p) => p.id));
