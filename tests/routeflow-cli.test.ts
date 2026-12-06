@@ -907,3 +907,57 @@ describe("routeflow: downloadable database backup", () => {
   });
 
 });
+
+describe("routeflow: GitHub asset downloads", () => {
+  it("requests GitHub asset bytes with aria2", () => {
+    const r = run(`
+      auth=()
+      aria2c() {
+        local dir file accept=0
+        while [ "$#" -gt 0 ]; do
+          case "$1" in
+            -d) dir=$2; shift ;;
+            -o) file=$2; shift ;;
+            '--header=Accept: application/octet-stream') accept=1 ;;
+          esac
+          shift
+        done
+        if [ "$accept" = 1 ]; then printf asset; else printf '{"metadata":true}'; fi > "$dir/$file"
+      }
+      curl() { exit 1; }
+      download_asset https://api.github.com/assets/1 release 5 "$ROOT"
+      cat "$ROOT/release.part"
+    `);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toBe("asset");
+  });
+
+  it("discards an aria2 response with the wrong byte count and retries with curl", () => {
+    const r = run(`
+      auth=()
+      aria2c() { printf '{"metadata":true}' > "$ROOT/release.part"; }
+      curl() { printf asset > "$ROOT/release.part"; }
+      download_asset https://api.github.com/assets/1 release 5 "$ROOT"
+      cat "$ROOT/release.part"
+    `);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toBe("asset");
+    expect(r.err).toContain("falling back");
+  });
+
+  it("uses authenticated curl for private GitHub assets", () => {
+    const r = run(`
+      auth=(-H "Authorization: Bearer fixture")
+      aria2c() { exit 1; }
+      curl() {
+        [[ " $* " == *"Authorization: Bearer fixture"* ]] || exit 1
+        printf asset > "$ROOT/release.part"
+      }
+      download_asset https://api.github.com/assets/1 release 5 "$ROOT"
+      cat "$ROOT/release.part"
+    `);
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toBe("asset");
+    expect(r.err).toBe("");
+  });
+});

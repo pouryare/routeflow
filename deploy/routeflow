@@ -676,13 +676,15 @@ download_asset() {
   local u=$1 name=$2 size=$3 dest="${4:-$ROOT/incoming}/$2.part" n=${DOWNLOAD_SEGMENTS:-8} i try chunk pids=() printer="" fail=0 got
   # Fast path: aria2 does multi-connection + resume + retry in one battle-tested tool. The
   # server's link to GitHub is slow and drops, so prefer it; fall through to the hand-rolled
-  # segmented curl below when aria2 is absent (dev/CI) or fails.
-  if command -v aria2c >/dev/null 2>&1; then
+  # segmented curl below when aria2 is absent or fails. Private assets use curl
+  # so authorization stays on GitHub when a download redirects.
+  if [ "${#auth[@]}" = 0 ] && command -v aria2c >/dev/null 2>&1; then
     local adir abase
     adir=$(dirname "$dest"); abase=$(basename "$dest")
     if aria2c -x 8 -s 8 -k 1M --retry-wait=5 -m 12 --allow-overwrite=true --auto-file-renaming=false \
-        --summary-interval=0 --console-log-level=warn -d "$adir" -o "$abase" "$u" >/dev/null 2>&1 \
-       && [ -s "$dest" ]; then
+        --summary-interval=0 --console-log-level=warn --header="Accept: application/octet-stream" \
+        -d "$adir" -o "$abase" "$u" >/dev/null 2>&1 \
+       && [ -s "$dest" ] && { [ "$size" = 0 ] || [ "$(stat -c %s "$dest")" = "$size" ]; }; then
       return 0
     fi
     warn "aria2 could not finish $name; falling back to the segmented download"
