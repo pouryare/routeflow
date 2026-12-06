@@ -393,6 +393,46 @@ describe("install helpers", () => {
     expect(sh("ROUTEFLOW_FRESH=1; step_done packages && echo y || echo n")).toBe("n");
   });
 
+  describe("commands and patches", () => {
+    const conf = () => { const c = path.join(root, "conf"); fs.mkdirSync(c, { recursive: true }); return c; };
+    const sh = (extra: string, c: string) => spawnSync("bash", ["-c", `. "${SCRIPT}"; ${extra}`], {
+      env: { ...process.env, ROUTEFLOW_ROOT: root, ROUTEFLOW_CONF_DIR: c }, encoding: "utf8",
+    }).stdout.trim();
+
+    it("derives pending for a required step the ledger never recorded, ran after marking", () => {
+      const c = conf();
+      // Fresh: pmtiles/incoming are required but unrecorded -> pending.
+      expect(sh("patch_status pmtiles", c)).toBe("pending");
+      // After a recorded run -> ran.
+      expect(sh("mark_patch pmtiles ran; patch_status pmtiles", c)).toBe("ran");
+      // A failed attempt -> failed.
+      expect(sh("mark_patch incoming failed; patch_status incoming", c)).toBe("failed");
+    });
+
+    it("renders one row per required step with its status (no-whiptail path)", () => {
+      const c = conf();
+      const out = sh("need_root() { :; }; cmd_patches", c);
+      expect(out).toContain("pmtiles");
+      expect(out).toContain("incoming");
+      expect(out).toContain("pending"); // fresh -> pending rows
+    });
+
+    it("reports a required command missing after an upgrade (bootstrap trap)", () => {
+      const c = conf();
+      // Simulate: live release requires pmtiles, but nothing recorded it (old script ran upgrade).
+      fs.writeFileSync(path.join(c, "install-steps"), "packages\n"); // unrelated step present
+      expect(sh("patch_status pmtiles", c)).toBe("pending");
+    });
+
+    it("reruns a pending step and marks it ran", () => {
+      const c = conf();
+      // Stub the step function so the rerun is deterministic and offline.
+      const out = sh("need_root() { :; }; ensure_incoming_writable() { return 0; }; cmd_patches_run incoming; patch_status incoming", c);
+      expect(out).toContain("incoming: ran");
+      expect(out).toContain("ran");
+    });
+  });
+
   it("shows the first login once and then removes it", () => {
     const conf = path.join(root, "conf");
     fs.mkdirSync(conf);

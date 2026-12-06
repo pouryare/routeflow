@@ -341,17 +341,123 @@ ensure_pmtiles() {
 # say so. The dir is group-owned by $APP_USER and the deploy user is in that group; a re-run after
 # a manual chmod or a rebuilt user puts it back. Non-fatal: a server with no deploy user just skips.
 ensure_incoming_writable() {
-  local dir="$ROOT/incoming"
+  local dir="$ROOT/incoming" probe
   install -d -o "$APP_USER" -g "$APP_USER" -m 2775 "$dir"
   if id deploy >/dev/null 2>&1; then
     usermod -aG "$APP_USER" deploy
+    # Probe with a real write, not `test -w`: under runuser/sudo, test -w misreads group-write
+    # and cries wolf when the deploy user can actually write (a touch is the truth).
+    probe="$dir/.wtest.$$"
     if [ "$(id -u)" = 0 ] && command -v runuser >/dev/null 2>&1 \
-       && runuser -u deploy -- test -w "$dir" 2>/dev/null; then
+       && runuser -u deploy -- touch "$probe" 2>/dev/null; then
+      rm -f "$probe"
       say "incoming/ is writable by the deploy user"
     else
+      rm -f "$probe" 2>/dev/null || true
       warn "the deploy user cannot write $dir; GitHub's deploy job will fail. Check: namei -l $dir"
     fi
   fi
+  return 0
+}
+
+# ---- Commands and Patches: track which setup/upgrade steps ran, and rerun the ones that did not.
+# The bootstrap trap (an upgrade is performed by the OLD release's script) can leave a new step
+# like ensure_pmtiles unexecuted on the release that introduces it. Rather than trust a mutable
+# "ok" flag, status is DERIVED: a step the live release requires but the ledger never recorded is
+# "pending" — visible and one command from fixed.
+
+# The steps the live release requires to have run (install-only steps like `packages` are excluded;
+# migrations are reported separately by cmd_upgrade).
+patch_required() { printf '%s\n' pmtiles incoming; }
+
+# The status dir holds one file per step: ran|failed. Absent + required => pending; absent + not
+# required => skipped.
+patch_status_dir() { printf '%s\n' "$CONF_DIR/patch-status"; }
+
+mark_patch() { # mark_patch <name> <ran|failed>
+  local d; d=$(patch_status_dir); install -d -m 755 "$d"
+  printf '%s\n' "$2" >"$d/$1"
+}
+
+# Echo one of: ran | failed | pending | skipped.
+patch_status() {
+  local name=$1 rec req=0 r
+  local d; d=$(patch_status_dir)
+  rec=$(cat "$d/$name" 2>/dev/null || true)
+  case "$rec" in ran | failed) printf '%s\n' "$rec"; return 0 ;; esac
+  while read -r r; do [ "$r" = "$name" ] && req=1; done < <(patch_required)
+  [ "$req" = 1 ] && printf 'pending\n' || printf 'skipped\n'
+}
+
+# The rerunnable steps and their functions (install-only `packages` is intentionally not here).
+patch_run_fn() {
+  case "$1" in
+    pmtiles) echo ensure_pmtiles ;;
+    incoming) echo ensure_incoming_writable ;;
+    *) return 1 ;;
+  esac
+}
+
+# Plain-text rows for the TUI and the tests: "status  name". Order = required order, then the rest.
+patch_rows() {
+  local name st
+  for name in $(patch_required); do
+    st=$(patch_status "$name"); printf '%s\t%s\n' "$st" "$name"
+  done
+}
+
+# Rerun one step (or --all pending/failed) under the LIVE script, then mark it ran/failed.
+cmd_patches_run() {
+  local name=$1 fn st d; d=$(patch_status_dir)
+  need_root patches
+  load_conf
+  if [ "$name" = "--all" ]; then
+    for name in $(patch_required); do
+      st=$(patch_status "$name")
+      [ "$st" = pending ] || [ "$st" = failed ] || continue
+      cmd_patches_run "$name"
+    done
+    return 0
+  fi
+  fn=$(patch_run_fn "$name") || die "unknown patch step: $name (rerunnable: $(patch_required | tr '\n' ' '))"
+  say "Rerunning $name ($fn)"
+  if "$fn"; then mark_patch "$name" ran; say "$name: ran"; else mark_patch "$name" failed; warn "$name: failed"; return 1; fi
+}
+
+# The Commands and Patches section: show each tracked step's status; offer a rerun.
+cmd_patches() {
+  local name st rows=() glyph label
+  need_root patches
+  load_conf
+  while IFS=$'\t' read -r st name; do
+    case "$st" in
+      ran) glyph="✔" ;; failed) glyph="✖" ;; pending) glyph="○" ;; *) glyph="•" ;;
+    esac
+    rows+=("$name" "$glyph $st  $name")
+  done < <(patch_rows)
+  if [ -t 0 ] && command -v whiptail >/dev/null 2>&1; then
+    local choice
+    choice=$(whiptail --title "Commands and Patches — $(current_version)" \
+      --menu "Setup/upgrade steps. ○ pending = did not run (rerun it)." 20 76 12 \
+      "${rows[@]}" 3>&1 1>&2 2>&3) || return 0
+    cmd_patches_run "$choice"
+  else
+    printf 'Commands and Patches — %s\n' "$(current_version)"
+    while IFS=$'\t' read -r st name; do
+      case "$st" in ran) glyph="✔" ;; failed) glyph="✖" ;; pending) glyph="○" ;; *) glyph="•" ;; esac
+      printf '  %s %-8s %s\n' "$glyph" "$st" "$name"
+    done < <(patch_rows)
+    printf 'Rerun pending/failed: routeflow patches run --all  (or: patches run <name>)\n'
+  fi
+}
+
+# After switch_to, run the NEW release's own setup so the version being installed applies its rules
+# immediately (fixes the bootstrap trap). Isolated in a subshell that sources the new script.
+rerun_new_release_setup() {
+  local version=$1
+  [ -x "$ROOT/releases/$version/bin/routeflow" ] || return 0
+  bash -c 'set -e; source "$1"; load_conf; ensure_pmtiles; mark_patch pmtiles ran; ensure_incoming_writable; mark_patch incoming ran' \
+    _ "$ROOT/releases/$version/bin/routeflow" || warn "post-switch setup for $version reported an error; see: routeflow patches"
   return 0
 }
 
@@ -458,14 +564,17 @@ cmd_upgrade() {
     systemctl start routeflow-backup@incr || die "the backup failed; nothing was changed. Fix it or rerun with a working backup."
   fi
   # An older server may predate the basemap feature; make sure its pmtiles binary is present.
-  ensure_pmtiles
+  ensure_pmtiles && mark_patch pmtiles ran || mark_patch pmtiles failed
   # Re-assert the deploy user's write access to incoming/ so GitHub's deploy job keeps working.
-  ensure_incoming_writable
+  ensure_incoming_writable && mark_patch incoming ran || mark_patch incoming failed
   mapfile -t pending < <(pending_migrations "$ROOT/releases/$version")
   say "Migrations to run: ${#pending[@]}"
   run_migrations "$ROOT/releases/$version" || die "migrations failed; the live release ($from) was not touched. Read the error above."
   say "Starting $version"
   switch_to "$version"
+  # Bootstrap-trap fix: the OLD script ran this upgrade, so a step new in $version never executed
+  # above. Re-run the NEW release's own setup now that it is live, so it applies its own rules.
+  rerun_new_release_setup "$version"
   SMOKE_PASSWORD=${SMOKE_PASSWORD:-$(secret_value SMOKE_PASSWORD)}
   if wait_healthy "$version" && smoke_check; then
     say "$version is live (was ${from:-none}). Migrations applied: ${#pending[@]}${pending[*]:+ (${pending[*]})}"
@@ -2297,7 +2406,7 @@ APT
 menu() {
   command -v whiptail >/dev/null || die "whiptail is not installed; run a command instead (routeflow help)"
   local choice arg
-  choice=$(whiptail --title "RouteFlow $(current_version)" --menu "What do you want to do?" 20 76 11 \
+  choice=$(whiptail --title "RouteFlow $(current_version)" --menu "What do you want to do?" 20 76 13 \
     status "Check the app, database, disk and backups" \
     update "Fetch the newest release from GitHub; upgrade now or tonight" \
     github-deploy "Let GitHub copy each new release here (guided)" \
@@ -2309,6 +2418,7 @@ menu() {
     restore "Replace the database with a backup" \
     secrets "List the secret names (set them with: routeflow secrets set KEY)" \
     install "Install or re-apply the server setup" \
+    patches "Commands and Patches: see which steps ran; rerun any that did not" \
     3>&1 1>&2 2>&3) || exit 0
   case "$choice" in
     upgrade | install)
@@ -2346,6 +2456,7 @@ main() {
     import) cmd_import "$@" ;;
     sql) cmd_sql "$@" ;;
     maintenance) cmd_maintenance "$@" ;;
+    patches) cmd_patches "$@" ;;
     reset-login) cmd_reset_login "$@" ;;
     tidy) cmd_tidy ;;
     support-file) cmd_support_file "$@" ;;
