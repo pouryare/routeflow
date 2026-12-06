@@ -406,11 +406,11 @@ function ProvinceMap({
 
   const controls = (
     <div className="flex flex-wrap gap-[var(--space-2)] text-[length:var(--text-xs)]">
-      <button type="button" onClick={onSelectAll} className="rounded-[var(--radius-sm)] border border-[var(--border)] px-[var(--space-2)] py-1 text-[var(--muted)]">
-        انتخاب همه
+      <button type="button" onClick={onSelectAll} className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border)] px-[var(--space-2)] py-1 text-[var(--muted)]">
+        <Icon name="check" size="sm" /> انتخاب همه
       </button>
-      <button type="button" onClick={onClearAll} className="rounded-[var(--radius-sm)] border border-[var(--border)] px-[var(--space-2)] py-1 text-[var(--muted)]">
-        پاک‌کردن همه
+      <button type="button" onClick={onClearAll} className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border)] px-[var(--space-2)] py-1 text-[var(--muted)]">
+        <Icon name="x" size="sm" /> پاک‌کردن همه
       </button>
       <span className="self-center text-[var(--muted)]">{selected.size} استان انتخاب شده</span>
     </div>
@@ -419,9 +419,9 @@ function ProvinceMap({
   const selectedList = selected.size > 0 ? (
     <div className="flex flex-wrap gap-[var(--space-1)] text-[length:var(--text-xs)]" aria-label="استان‌های انتخاب‌شده">
       {IRAN_PROVINCE_LIST.filter((p) => selected.has(p.id)).map((p) => (
-        <span key={p.id} className="rounded-[var(--radius-sm)] bg-[var(--accent)] px-[var(--space-2)] py-1 text-accent-ink">
+        <span key={p.id} className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--accent)] px-[var(--space-2)] py-1 text-accent-ink">
           {p.fa}
-          {downloaded.has(p.id) ? " ✓" : ""}
+          {downloaded.has(p.id) ? <Icon name="check" size="sm" /> : null}
         </span>
       ))}
     </div>
