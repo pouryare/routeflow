@@ -1,7 +1,13 @@
 #!/usr/bin/env node
-// Builds one province's basemap archive: pmtiles extract from the provider's planet file into a
+// Builds one province's basemap archive: pmtiles extract from the provider's planet into a
 // temp file, validate it, then atomically replace the live archive and stamp its version.
 // The last good file is kept on failure.
+//
+// The planet is read REMOTELY (pmtiles extract takes a URL): only the chunks the province
+// bbox needs are fetched, so a province is a few tens of MB instead of the planet's ~130 GB.
+// This is what makes a build fit on a small server -- downloading the whole planet first
+// would need ~130 GB free and fail with ENOSPC. pmtiles does the ranged, multi-threaded,
+// resumable HTTP itself (aria2 is not needed here; it is used for whole-file downloads).
 //
 // Progress is emitted as NDJSON on stdout — one JSON object per line — so the caller
 // (POST /api/admin/map/build) can stream phase + percent to the dashboard:
@@ -9,7 +15,7 @@
 //   {"phase":"done","percent":100,"version":"20261125","path":"…"}
 //
 // Required env:
-//   ROUTEFLOW_MAP_SOURCE     planet .pmtiles URL to extract from
+//   ROUTEFLOW_MAP_SOURCE     planet .pmtiles URL to extract from (local path or remote URL)
 //   ROUTEFLOW_MAP_TILES      destination archive path
 //   ROUTEFLOW_MAP_BBOX       west,south,east,north
 //   ROUTEFLOW_MAP_VERSION    version string to stamp beside the archive
@@ -32,25 +38,6 @@ const settings = {
 /** Emit one NDJSON progress line. */
 function emit(obj) {
   process.stdout.write(JSON.stringify(obj) + "\n");
-}
-
-/** Download `url` to `dest`, streaming byte-level progress as `download` NDJSON lines. Throws on
- *  a non-2xx status so the caller keeps the existing archive. */
-async function download(url, dest) {
-  const res = await fetch(url);
-  if (!res.ok || !res.body) throw new Error(`download failed: HTTP ${res.status}`);
-  const total = Number(res.headers.get("content-length")) || 0;
-  const out = await fs.open(dest, "w");
-  let got = 0;
-  try {
-    for await (const chunk of res.body) {
-      await out.write(chunk);
-      got += chunk.length;
-      emit({ phase: "download", percent: total ? Math.min(99, Math.round((got / total) * 100)) : 0, message: "در حال دانلود منبع" });
-    }
-  } finally {
-    await out.close();
-  }
 }
 
 /** Run a command, streaming its stderr through a parser that turns pmtiles' progress into
@@ -85,6 +72,22 @@ function percentOf(line) {
   return m ? Number(m[1]) : null;
 }
 
+/** Free bytes on the filesystem holding `dir`, or Infinity when it cannot be read. */
+async function freeBytes(dir) {
+  try {
+    const st = await fs.statfs(dir);
+    return st.bavail * st.bsize;
+  } catch {
+    return Infinity;
+  }
+}
+
+function human(bytes) {
+  if (bytes === Infinity) return "unknown";
+  const gb = bytes / 1024 ** 3;
+  return gb >= 1 ? `${gb.toFixed(1)} GB` : `${(bytes / 1024 ** 2).toFixed(0)} MB`;
+}
+
 async function main() {
   const { source, dest, bbox, version, maxzoom } = settings;
   if (!source || !dest || !bbox) {
@@ -94,21 +97,26 @@ async function main() {
   const dir = path.dirname(dest);
   await fs.mkdir(dir, { recursive: true });
   const tmp = path.join(dir, `.basemap-${process.pid}-${Date.now()}.pmtiles`);
-  const planet = path.join(dir, `.planet-${process.pid}-${Date.now()}.pmtiles`);
   const bin = process.env.ROUTEFLOW_PMTILES_BIN ?? "pmtiles";
 
   try {
-    // Download the planet once (byte-level progress), then extract every province from the
-    // local copy — pmtiles extract cannot stream a remote clustered source directly.
-    emit({ phase: "download", percent: 0, message: "شروع دانلود منبع" });
-    await download(source, planet);
+    // A province archive is tens of MB; require a small floor so an almost-full disk fails
+    // with a clear message instead of ENOSPC mid-write. (The old code needed ~130 GB here
+    // because it downloaded the whole planet first -- that is gone.)
+    const free = await freeBytes(dir);
+    const need = 512 * 1024 * 1024; // 512 MB floor
+    if (free < need) {
+      emit({ phase: "error", error: `not enough free disk in ${dir}: have ${human(free)}, need at least ${human(need)}. Free space and try again.` });
+      process.exit(1);
+    }
 
+    // pmtiles extract reads the planet directly (local path or remote URL), fetching only the
+    // bbox's chunks over ranged, multi-threaded, resumable HTTP. No full-planet download.
     emit({ phase: "extract", percent: 0, message: "استخراج کاشی‌ها آغاز شد" });
-    await run(bin, ["extract", planet, tmp, `--bbox=${bbox}`, `--maxzoom=${maxzoom}`], (line) => {
+    await run(bin, ["extract", source, tmp, `--bbox=${bbox}`, `--maxzoom=${maxzoom}`], (line) => {
       const pct = percentOf(line);
       if (pct !== null) emit({ phase: "extract", percent: Math.min(80, Math.round(pct * 0.8)), message: "در حال استخراج کاشی‌ها" });
     });
-    await fs.rm(planet, { force: true }).catch(() => {});
 
     emit({ phase: "validate", percent: 85, message: "اعتبارسنجی فایل" });
     await run(bin, ["show", tmp]);
@@ -122,10 +130,7 @@ async function main() {
     emit({ phase: "install", percent: 95, message: "نصب فایل" });
     emit({ phase: "done", percent: 100, version, path: dest, message: "نقشه ساخته شد؛ برای استفاده ری‌استارت لازم است" });
   } catch (err) {
-    await Promise.all([
-      fs.rm(tmp, { force: true }).catch(() => {}),
-      fs.rm(planet, { force: true }).catch(() => {}),
-    ]);
+    await fs.rm(tmp, { force: true }).catch(() => {});
     emit({ phase: "error", error: `refresh failed, kept the existing archive: ${err.message}` });
     process.exit(1);
   }

@@ -289,6 +289,44 @@ pmtiles_asset() {
   esac
 }
 
+# Install aria2c if it is missing. The server's link is slow and drops, so every whole-file
+# download (release tarballs, the pmtiles binary) uses aria2's multi-connection + resume + retry
+# when it is present, and falls back to curl when it is not (dev/CI have no aria2). Non-fatal:
+# a machine that cannot get aria2 keeps the curl path.
+ensure_aria2() {
+  if command -v aria2c >/dev/null 2>&1; then
+    say "aria2 already installed ($(command -v aria2c))"
+    return 0
+  fi
+  if [ "$(id -u)" = 0 ] && command -v apt-get >/dev/null 2>&1; then
+    DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null 2>&1 || true
+    if DEBIAN_FRONTEND=noninteractive apt-get install -y -qq aria2 >/dev/null 2>&1 && command -v aria2c >/dev/null 2>&1; then
+      say "aria2 installed at $(command -v aria2c)"
+      return 0
+    fi
+  fi
+  warn "could not install aria2; downloads fall back to curl (resume + retry, single stream)"
+  return 0
+}
+
+# Drop old release tarballs from incoming/, keeping the live version's file and the newest
+# KEEP_INCOMING (default 2) for a rollback. A .part without a .sha256 is a copy still arriving
+# (the deploy job sends the sum last) -- never touch it. Run after a successful upgrade.
+prune_incoming() {
+  local keep=${KEEP_INCOMING:-2} live arch f v a n=0
+  [ -d "$ROOT/incoming" ] || return 0
+  arch=$(machine_arch) || return 0
+  live=$(current_version)
+  # Newest first by version, so the loop keeps the top `keep` and deletes the rest.
+  for f in $(ls -1 "$ROOT"/incoming/routeflow-*-linux-"$arch".tar.gz 2>/dev/null | sort -Vr); do
+    [ -f "$f.sha256" ] || continue          # still being copied: skip
+    read -r v a < <(parse_tarball_name "$f")
+    if [ "$v" = "$live" ]; then continue; fi # keep the live release's tarball
+    n=$((n + 1))
+    if [ "$n" -gt "$keep" ]; then rm -f "$f" "$f.sha256"; fi
+  done
+}
+
 # Install the pmtiles binary the basemap build needs, if it is not already on the service's PATH.
 # One static Go binary from the Protomaps releases (BSD), unpacked from its release tarball into
 # /usr/local/bin, and recorded in the secrets so scripts/refresh-basemap.mjs finds it whatever the
@@ -312,8 +350,14 @@ ensure_pmtiles() {
     return 0
   fi
   t=$(mktemp); d=$(mktemp -d)
-  if curl -fsSL --max-time 180 -o "$t" "$url" 2>/dev/null && [ -s "$t" ] \
-     && tar -xzf "$t" -C "$d" 2>/dev/null; then
+  # aria2 (multi-connection, resume, retry) when present; curl otherwise.
+  if command -v aria2c >/dev/null 2>&1; then
+    aria2c -x 8 -s 8 -k 1M --retry-wait=5 -m 12 --summary-interval=0 --console-log-level=warn \
+      -d "$(dirname "$t")" -o "$(basename "$t")" "$url" >/dev/null 2>&1 || true
+  else
+    curl -fsSL --max-time 180 -o "$t" "$url" 2>/dev/null || true
+  fi
+  if [ -s "$t" ] && tar -xzf "$t" -C "$d" 2>/dev/null; then
     # The tarball holds a single "pmtiles" binary; find it whatever the top folder is named.
     local found; found=$(find "$d" -type f -name pmtiles | head -1)
     if [ -n "$found" ]; then
@@ -368,7 +412,7 @@ ensure_incoming_writable() {
 
 # The steps the live release requires to have run (install-only steps like `packages` are excluded;
 # migrations are reported separately by cmd_upgrade).
-patch_required() { printf '%s\n' pmtiles incoming; }
+patch_required() { printf '%s\n' pmtiles incoming aria2; }
 
 # The status dir holds one file per step: ran|failed. Absent + required => pending; absent + not
 # required => skipped.
@@ -394,6 +438,7 @@ patch_run_fn() {
   case "$1" in
     pmtiles) echo ensure_pmtiles ;;
     incoming) echo ensure_incoming_writable ;;
+    aria2) echo ensure_aria2 ;;
     *) return 1 ;;
   esac
 }
@@ -456,7 +501,7 @@ cmd_patches() {
 rerun_new_release_setup() {
   local version=$1
   [ -x "$ROOT/releases/$version/bin/routeflow" ] || return 0
-  bash -c 'set -e; source "$1"; load_conf; ensure_pmtiles; mark_patch pmtiles ran; ensure_incoming_writable; mark_patch incoming ran' \
+  bash -c 'set -e; source "$1"; load_conf; ensure_pmtiles; mark_patch pmtiles ran; ensure_incoming_writable; mark_patch incoming ran; ensure_aria2; mark_patch aria2 ran' \
     _ "$ROOT/releases/$version/bin/routeflow" || warn "post-switch setup for $version reported an error; see: routeflow patches"
   return 0
 }
@@ -567,6 +612,9 @@ cmd_upgrade() {
   ensure_pmtiles && mark_patch pmtiles ran || mark_patch pmtiles failed
   # Re-assert the deploy user's write access to incoming/ so GitHub's deploy job keeps working.
   ensure_incoming_writable && mark_patch incoming ran || mark_patch incoming failed
+  # aria2 makes every whole-file download (release tarballs, pmtiles) resume + retry over the
+  # server's unreliable link; install it if missing (curl fallback keeps working without it).
+  ensure_aria2 && mark_patch aria2 ran || mark_patch aria2 failed
   mapfile -t pending < <(pending_migrations "$ROOT/releases/$version")
   say "Migrations to run: ${#pending[@]}"
   run_migrations "$ROOT/releases/$version" || die "migrations failed; the live release ($from) was not touched. Read the error above."
@@ -579,6 +627,7 @@ cmd_upgrade() {
   if wait_healthy "$version" && smoke_check; then
     say "$version is live (was ${from:-none}). Migrations applied: ${#pending[@]}${pending[*]:+ (${pending[*]})}"
     prune_releases
+    prune_incoming
     return 0
   fi
   warn "$version failed its checks (health within 60 s, then the smoke check)"
@@ -625,6 +674,20 @@ cmd_upgrade_scheduled() {
 # stream with the same resume. The caller checks the sum. Run again after a failure: the pieces that arrived are kept.
 download_asset() {
   local u=$1 name=$2 size=$3 dest="${4:-$ROOT/incoming}/$2.part" n=${DOWNLOAD_SEGMENTS:-8} i try chunk pids=() printer="" fail=0 got
+  # Fast path: aria2 does multi-connection + resume + retry in one battle-tested tool. The
+  # server's link to GitHub is slow and drops, so prefer it; fall through to the hand-rolled
+  # segmented curl below when aria2 is absent (dev/CI) or fails.
+  if command -v aria2c >/dev/null 2>&1; then
+    local adir abase
+    adir=$(dirname "$dest"); abase=$(basename "$dest")
+    if aria2c -x 8 -s 8 -k 1M --retry-wait=5 -m 12 --allow-overwrite=true --auto-file-renaming=false \
+        --summary-interval=0 --console-log-level=warn -d "$adir" -o "$abase" "$u" >/dev/null 2>&1 \
+       && [ -s "$dest" ]; then
+      return 0
+    fi
+    warn "aria2 could not finish $name; falling back to the segmented download"
+    rm -f "$dest"
+  fi
   if [ "$size" -lt 4194304 ] || [ "$n" -lt 2 ]; then
     for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
       curl -fL -C - --speed-limit 1024 --speed-time 60 "${auth[@]}" -H "Accept: application/octet-stream" -o "$dest" "$u" && return 0
@@ -2281,6 +2344,7 @@ $problems"
     DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends qrencode || true
     # The basemap build shells out to the pmtiles binary; install it now so the map card works.
     ensure_pmtiles
+    ensure_aria2
     mark_step packages
   fi
 
