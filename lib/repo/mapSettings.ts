@@ -13,7 +13,7 @@ import { getDb } from "@/lib/db";
 import { withDbScope } from "@/lib/database/scope";
 import { DEFAULT_PROVIDER, isProviderId, type ProviderId } from "@/lib/mapProviders";
 
-export type MapMode = "online-first" | "local-first";
+type MapMode = "online-first" | "local-first";
 
 /** The policy the resolver and refresher read. Every field has an environment default. */
 export interface MapSettings {

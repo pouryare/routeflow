@@ -21,7 +21,7 @@ interface ProviderVersion {
   url: string;
 }
 
-export interface Provider {
+interface Provider {
   id: ProviderId;
   label: string;
   kind: ProviderKind;
