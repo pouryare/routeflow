@@ -278,6 +278,55 @@ secrets_write() {
 
 secret_value() { secrets_read | sed -n "s/^$1=//p" | tail -1; }
 
+# The pmtiles Go binary's release asset name for a machine type (docs/map-tiles.md). The build
+# script (scripts/refresh-basemap.mjs) shells out to this to cut each province's archive.
+pmtiles_asset() {
+  case "${1:-$(machine_arch)}" in
+    x64) echo "pmtiles_amd64" ;;
+    arm64) echo "pmtiles_arm64" ;;
+    *) return 1 ;;
+  esac
+}
+
+# Install the pmtiles binary the basemap build needs, if it is not already on the service's PATH.
+# One static Go binary from the Protomaps releases (BSD), dropped in /usr/local/bin, and recorded
+# in the secrets so scripts/refresh-basemap.mjs finds it whatever the service user's PATH is.
+# A failure here must not stop an install/upgrade: the map build simply keeps reporting its error.
+ensure_pmtiles() {
+  local bin=/usr/local/bin/pmtiles asset arch url t
+  if [ -x "$bin" ] || command -v pmtiles >/dev/null 2>&1; then
+    say "pmtiles already installed ($(command -v pmtiles 2>/dev/null || echo "$bin"))"
+    return 0
+  fi
+  arch=$(machine_arch) || { warn "unsupported machine for pmtiles; the basemap build will not work"; return 0; }
+  asset=$(pmtiles_asset "$arch") || { warn "no pmtiles build for $(uname -m)"; return 0; }
+  # The release tag moves; ask GitHub for the latest pmtiles asset URL, then follow it to the binary.
+  url=$(curl -fsSL --max-time 30 -H "Accept: application/vnd.github+json" \
+        "https://api.github.com/repos/protomaps/go-pmtiles/releases/latest" 2>/dev/null \
+        | grep -oE "\"browser_download_url\": \"[^\"]*/${asset}\"" | head -1 | sed -E 's/.*: "(.*)"/\1/') || true
+  if [ -z "$url" ]; then
+    warn "could not find the pmtiles download URL; install it by hand from https://github.com/protomaps/go-pmtiles/releases"
+    return 0
+  fi
+  t=$(mktemp)
+  if curl -fsSL --max-time 120 -o "$t" "$url" 2>/dev/null && [ -s "$t" ]; then
+    install -m 755 "$t" "$bin" && say "pmtiles installed at $bin" || warn "could not write $bin"
+  else
+    warn "the pmtiles download failed; the basemap build will not work until it is installed"
+  fi
+  rm -f "$t"
+  # Record the path in the secrets so the build script finds it regardless of the service PATH.
+  if [ -x "$bin" ] && [ "$(secret_value ROUTEFLOW_PMTILES_BIN)" != "$bin" ]; then
+    local sf; sf=$(secret_tmp)
+    secrets_read >"$sf/old"
+    printf 'ROUTEFLOW_PMTILES_BIN=%s\n' "$bin" >"$sf/new"
+    merge_env "$sf/old" "$sf/new" >"$sf/all"
+    secrets_write "$sf/all"
+    rm -rf "$sf"
+  fi
+  return 0
+}
+
 # Moves any secret lines left in the plain env file (a first install writes them there) into
 # $SECRETS. Values already in $SECRETS win, so a restored copy keeps its SESSION_SECRET.
 secrets_absorb() {
@@ -380,6 +429,8 @@ cmd_upgrade() {
     say "Backup before the upgrade"
     systemctl start routeflow-backup@incr || die "the backup failed; nothing was changed. Fix it or rerun with a working backup."
   fi
+  # An older server may predate the basemap feature; make sure its pmtiles binary is present.
+  ensure_pmtiles
   mapfile -t pending < <(pending_migrations "$ROOT/releases/$version")
   say "Migrations to run: ${#pending[@]}"
   run_migrations "$ROOT/releases/$version" || die "migrations failed; the live release ($from) was not touched. Read the error above."
@@ -2089,6 +2140,8 @@ $problems"
       ca-certificates curl tar gnupg openssl whiptail ufw unattended-upgrades caddy postgresql-client
     # Only for the QR code at the end: a failure here must not stop the install.
     DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends qrencode || true
+    # The basemap build shells out to the pmtiles binary; install it now so the map card works.
+    ensure_pmtiles
     mark_step packages
   fi
 

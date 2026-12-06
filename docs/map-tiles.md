@@ -19,7 +19,7 @@ The phone never downloads the PMTiles file. It asks for small `/z/x/y` tiles lik
 
 The extract is cut from the Protomaps daily planet build, which is a foreign host, so do this once on a machine that can reach it, then copy the result to the server.
 
-1. Install the `pmtiles` command (one Go binary, BSD licence) from <https://github.com/protomaps/go-pmtiles/releases>.
+1. Install the `pmtiles` command (one Go binary, BSD licence) from <https://github.com/protomaps/go-pmtiles/releases>. On a RouteFlow server this is done for you: `routeflow install` and `routeflow upgrade` run `ensure_pmtiles`, which drops the binary in `/usr/local/bin/pmtiles` and records `ROUTEFLOW_PMTILES_BIN` in the secrets, so the Basemap card's build works with no manual step.
 2. Pick a build date from <https://maps.protomaps.com/builds/> and cut Tehran province:
 
    ```bash

@@ -64,6 +64,12 @@ describe("routeflow: machine type and tarball names", () => {
     expect(run("parse_tarball_name routeflow-0.2-linux-x64.tar.gz").code).not.toBe(0);
     expect(run("parse_tarball_name 'routeflow-0.2.0-linux-x64.tar.gz;rm'").code).not.toBe(0);
   });
+
+  it("names the pmtiles release asset for each machine type", () => {
+    expect(run("pmtiles_asset x64").out).toBe("pmtiles_amd64");
+    expect(run("pmtiles_asset arm64").out).toBe("pmtiles_arm64");
+    expect(run("pmtiles_asset armv7l").code).not.toBe(0);
+  });
 });
 
 describe("routeflow: unpacking a release", () => {
