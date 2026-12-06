@@ -848,3 +848,48 @@ describe("release pack: runtime scripts are shipped", () => {
     expect(packList()).toContain("scripts");
   });
 });
+
+describe("routeflow: downloadable database backup", () => {
+  it("writes a private file and prints an SCP command with the SSH port", () => {
+    const r = run(`
+      need_root() { :; }
+      runuser() { shift 3; "$@"; }
+      as_app() { printf 'mock database dump'; }
+      SUDO_USER=operator
+      cmd_downloadable_backup 2001:db8::1 2222
+    `);
+    expect(r.code, r.err).toBe(0);
+    const file = r.out.match(/Database backup: (.+)/)?.[1];
+    expect(file).toBeDefined();
+    try {
+      expect(fs.readFileSync(file!, "utf8")).toBe("mock database dump");
+      expect(fs.statSync(file!).mode & 0o777).toBe(0o600);
+      expect(r.out).toContain("scp -P 2222 operator@\\[2001:db8::1\\]:");
+    } finally {
+      if (file) {
+        fs.unlinkSync(file);
+        fs.rmdirSync(path.dirname(file));
+      }
+    }
+  });
+
+  it("rejects invalid SSH ports before starting a backup", () => {
+    const r = run("need_root() { :; }; cmd_downloadable_backup example.test 65536");
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("Enter an SSH port");
+  });
+  it("refuses a staging-only dump before replacing the app database", () => {
+    const archive = path.join(root, "staging.dump");
+    fs.writeFileSync(archive, "placeholder");
+    const r = run(`
+      need_root() { :; }
+      pg_restore() { printf '%s\n' '1; 1259 123 TABLE historical_staging customers routeflow'; }
+      confirm() { printf 'unexpected confirmation'; }
+      cmd_import "${archive}"
+    `);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("missing RouteFlow's public.organizations table");
+    expect(r.out).not.toContain("unexpected confirmation");
+  });
+
+});
