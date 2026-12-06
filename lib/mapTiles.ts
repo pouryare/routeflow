@@ -15,7 +15,7 @@ export const MAP_TILES_FILE =
   process.env.ROUTEFLOW_MAP_TILES ?? path.join(process.cwd(), "data", "map", "basemap.pmtiles");
 
 /** Deepest zoom stored in the file. MapLibre over-zooms the z15 tiles past this. */
-export const MAP_TILES_MAX_ZOOM = 15;
+const MAP_TILES_MAX_ZOOM = 15;
 
 /** z/x/y from the URL, or null when it is not a tile this file could hold. */
 export function parseTileCoord(z: string, x: string, y: string): { z: number; x: number; y: number } | null {
