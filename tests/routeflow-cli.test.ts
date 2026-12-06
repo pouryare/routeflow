@@ -538,6 +538,20 @@ describe("installer: Arvan record and photo upload rule", () => {
   });
 });
 
+// These fixtures stub curl to exercise its download and retry paths. Hide the
+// optional aria2 executable in the child shell, including on GitHub runners.
+function curlFixtureEnv(bin: string): NodeJS.ProcessEnv {
+  const bashEnv = path.join(bin, "curl-fixture.bash");
+  fs.writeFileSync(bashEnv, `command() {
+  if [[ "$#" == 2 && "$1" == -v && "$2" == aria2c ]]; then
+    return 1
+  fi
+  builtin command "$@"
+}
+`);
+  return { ...process.env, PATH: `${bin}:${process.env.PATH}`, BASH_ENV: bashEnv };
+}
+
 describe("install.sh download", () => {
   // A fake curl: the release list and the two asset downloads come from here, or everything fails.
   function setup(works: boolean) {
@@ -565,7 +579,7 @@ esac
   it("downloads this machine's release files, then checks them", () => {
     const dir = setup(true);
     const r = spawnSync("bash", [path.join(dir, "install.sh")], {
-      encoding: "utf8", input: "\n", env: { ...process.env, PATH: `${dir}/bin:${process.env.PATH}`, ROUTEFLOW_API: "http://x" },
+      encoding: "utf8", input: "\n", timeout: 5_000, env: { ...curlFixtureEnv(path.join(dir, "bin")), ROUTEFLOW_API: "http://x" },
     });
     expect(r.stdout).toContain(`downloading routeflow-0.0.1-linux-${HOST_ARCH}.tar.gz`);
     expect(r.stdout).not.toContain("linux-other");
@@ -575,7 +589,7 @@ esac
   it("says how to upload the files by hand when the download fails, and waits", () => {
     const dir = setup(false);
     const r = spawnSync("bash", [path.join(dir, "install.sh")], {
-      encoding: "utf8", input: "\n", timeout: 3000, env: { ...process.env, PATH: `${dir}/bin:${process.env.PATH}`, ROUTEFLOW_API: "http://x" },
+      encoding: "utf8", input: "\n", timeout: 3000, env: { ...curlFixtureEnv(path.join(dir, "bin")), ROUTEFLOW_API: "http://x" },
     });
     expect(r.stdout).toContain("Upload the files by hand");
     expect(r.stdout).toContain("scp routeflow-*-linux-");
@@ -605,7 +619,7 @@ esac
   }
   const update = (bin: string) =>
     spawnSync("bash", ["-c", `. "${SCRIPT}"; need_root() { :; }; cmd_update`], {
-      encoding: "utf8", env: { ...process.env, ROUTEFLOW_ROOT: root, PATH: `${bin}:${process.env.PATH}`, ROUTEFLOW_API: "http://x", UPGRADE_AT: "*-*-* 03:30:00 Asia/Tehran" },
+      encoding: "utf8", env: { ...curlFixtureEnv(bin), ROUTEFLOW_ROOT: root, ROUTEFLOW_API: "http://x", UPGRADE_AT: "*-*-* 03:30:00 Asia/Tehran" },
     });
 
   it("downloads this machine's files into incoming/ and leaves them for tonight when not asked to upgrade now", () => {
@@ -655,7 +669,7 @@ esac
 `, { mode: 0o755 });
     fs.writeFileSync(path.join(bin, "sleep"), "#!/bin/bash\nexit 0\n", { mode: 0o755 });
     const r = spawnSync("bash", ["-c", `. "${SCRIPT}"; need_root() { :; }; cmd_update`], {
-      encoding: "utf8", env: { ...process.env, ROUTEFLOW_ROOT: root, PATH: `${bin}:${process.env.PATH}`, ROUTEFLOW_API: "http://x", DOWNLOAD_SEGMENTS: "4", UPGRADE_AT: "*-*-* 03:30:00 Asia/Tehran" },
+      encoding: "utf8", env: { ...curlFixtureEnv(bin), ROUTEFLOW_ROOT: root, ROUTEFLOW_API: "http://x", DOWNLOAD_SEGMENTS: "4", UPGRADE_AT: "*-*-* 03:30:00 Asia/Tehran" },
     });
     expect(r.stderr).not.toContain("did not finish");
     expect(r.status).toBe(0);
@@ -847,4 +861,49 @@ describe("release pack: runtime scripts are shipped", () => {
   it("ships the whole scripts/ tree, so a new runtime script is covered by default", () => {
     expect(packList()).toContain("scripts");
   });
+});
+
+describe("routeflow: downloadable database backup", () => {
+  it("writes a private file and prints an SCP command with the SSH port", () => {
+    const r = run(`
+      need_root() { :; }
+      runuser() { shift 3; "$@"; }
+      as_app() { printf 'mock database dump'; }
+      SUDO_USER=operator
+      cmd_downloadable_backup 2001:db8::1 2222
+    `);
+    expect(r.code, r.err).toBe(0);
+    const file = r.out.match(/Database backup: (.+)/)?.[1];
+    expect(file).toBeDefined();
+    try {
+      expect(fs.readFileSync(file!, "utf8")).toBe("mock database dump");
+      expect(fs.statSync(file!).mode & 0o777).toBe(0o600);
+      expect(r.out).toContain("scp -P 2222 operator@\\[2001:db8::1\\]:");
+    } finally {
+      if (file) {
+        fs.unlinkSync(file);
+        fs.rmdirSync(path.dirname(file));
+      }
+    }
+  });
+
+  it("rejects invalid SSH ports before starting a backup", () => {
+    const r = run("need_root() { :; }; cmd_downloadable_backup example.test 65536");
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("Enter an SSH port");
+  });
+  it("refuses a staging-only dump before replacing the app database", () => {
+    const archive = path.join(root, "staging.dump");
+    fs.writeFileSync(archive, "placeholder");
+    const r = run(`
+      need_root() { :; }
+      pg_restore() { printf '%s\n' '1; 1259 123 TABLE historical_staging customers routeflow'; }
+      confirm() { printf 'unexpected confirmation'; }
+      cmd_import "${archive}"
+    `);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("missing RouteFlow's public.organizations table");
+    expect(r.out).not.toContain("unexpected confirmation");
+  });
+
 });
