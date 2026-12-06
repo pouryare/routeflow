@@ -57,6 +57,55 @@ const PHASE_LABEL: Record<string, string> = {
   log: "گزارش",
 };
 
+/** The settings patch for picking a provider. Online sources (OpenFreeMap, VersaTiles) switch
+ *  the resolver to online-first and set the live tile template; the offline source (Protomaps)
+ *  switches to local-first so the retained archive serves tiles with no network. */
+function providerPatch(id: string, p: ProviderInfo | undefined): Record<string, unknown> {
+  const patch: Record<string, unknown> = { provider: id };
+  if (p && p.kind === "online" && p.tileTemplate) {
+    patch.mode = "online-first";
+    patch.onlineTiles = p.tileTemplate;
+  } else if (p && p.kind === "offline") {
+    patch.mode = "local-first";
+  }
+  return patch;
+}
+
+/** Run one streaming NDJSON build/refresh request, forwarding each line to `onLine` and
+ *  returning whether it finished without an error line. Shared by build() and refreshWithSweep()
+ *  so the component stays under the architecture function-length limit. */
+async function runBuildStream(
+  url: string,
+  body: unknown,
+  signal: AbortSignal,
+  onLine: (line: BuildLine & { swept?: number }) => void
+): Promise<boolean> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  }).catch(() => null);
+  if (!res?.ok || !res.body) return false;
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  let failed = false;
+  const handle = (line: BuildLine & { swept?: number }) => {
+    onLine(line);
+    if (line.phase === "error") failed = true;
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop() ?? "";
+    for (const t of lines) if (t.trim()) { try { handle(JSON.parse(t) as BuildLine & { swept?: number }); } catch { /* ignore */ } }
+  }
+  return !failed;
+}
+
 /** The platform owner's basemap controls, on /admin/status: provider, provinces, build progress.
  *  A replaced archive is only read after `systemctl restart routeflow`, so the page says so. */
 export default function BasemapCard() {
@@ -101,20 +150,10 @@ export default function BasemapCard() {
     setBusy(true);
     setMsg(null);
     const p = status?.providers.find((x) => x.id === id);
-    // Online sources (OpenFreeMap, VersaTiles) switch the resolver to online-first and set the
-    // live tile template. Selecting the offline source (Protomaps) switches the resolver to
-    // local-first, so the retained local archive serves tiles without any network.
-    const patch: Record<string, unknown> = { provider: id };
-    if (p && p.kind === "online" && p.tileTemplate) {
-      patch.mode = "online-first";
-      patch.onlineTiles = p.tileTemplate;
-    } else if (p && p.kind === "offline") {
-      patch.mode = "local-first";
-    }
     const res = await fetch("/api/admin/map/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
+      body: JSON.stringify(providerPatch(id, p)),
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) {
@@ -130,49 +169,25 @@ export default function BasemapCard() {
     setMsg(null);
     setPhase("resolve");
     setPercent(0);
-    // Track the terminal outcome so a failed build never triggers the success refresh (which
-    // would raise a green toast beside the red error message).
-    let failed = false;
     abort.current = new AbortController();
-    const res = await fetch("/api/admin/map/build", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ provinces: [...selected] }),
-      signal: abort.current.signal,
-    }).catch(() => null);
-    if (!res?.ok || !res.body) {
-      setBusy(false);
-      setPhase(null);
-      const j = (await res?.json().catch(() => ({}))) as { error?: string };
-      return setMsg(friendlyError(j?.error, "ساخت نقشه ناموفق بود"));
-    }
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = "";
-    const handle = (line: BuildLine) => {
+    const ok = await runBuildStream("/api/admin/map/build", { provinces: [...selected] }, abort.current.signal, (line) => {
       if (line.phase) setPhase(line.phase);
       if (typeof line.percent === "number") setPercent(line.percent);
       if (line.version) setVersion(line.version);
       if (line.phase === "done" && line.upToDate) setMsg(`این استان‌ها به‌روز هستند (نسخهٔ ${line.version}).`);
       if (line.phase === "done" && !line.upToDate) setMsg("نقشه ساخته شد؛ برای استفاده، سرویس routeflow را ری‌استارت کنید.");
-      if (line.phase === "error") { failed = true; setMsg(friendlyError(line.error, "ساخت نقشه ناموفق بود")); }
-    };
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      const lines = buf.split("\n");
-      buf = lines.pop() ?? "";
-      for (const t of lines) if (t.trim()) { try { handle(JSON.parse(t) as BuildLine); } catch { /* ignore */ } }
-    }
+      if (line.phase === "error") setMsg(friendlyError(line.error, "ساخت نقشه ناموفق بود"));
+    });
     setBusy(false);
     setPhase(null);
     // Only a successful build refreshes the route; a failed one keeps the error message and
     // the user's selection intact instead of firing a misleading success toast.
-    if (!failed) {
+    if (ok) {
       toast("نقشه ساخته شد", "success");
       await load();
       router.refresh();
+    } else if (!msg) {
+      setMsg(friendlyError(null, "ساخت نقشه ناموفق بود"));
     }
   }
 
@@ -183,46 +198,24 @@ export default function BasemapCard() {
     setMsg(null);
     setPhase("resolve");
     setPercent(0);
-    let failed = false;
     let swept = 0;
     abort.current = new AbortController();
-    const res = await fetch("/api/admin/map/refresh", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ keep: [...selected] }),
-      signal: abort.current.signal,
-    }).catch(() => null);
-    if (!res?.ok || !res.body) {
-      setBusy(false);
-      setPhase(null);
-      const j = (await res?.json().catch(() => ({}))) as { error?: string };
-      return setMsg(friendlyError(j?.error, "به‌روزرسانی ناموفق بود"));
-    }
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = "";
-    const handle = (line: BuildLine & { swept?: number }) => {
+    const ok = await runBuildStream("/api/admin/map/refresh", { keep: [...selected] }, abort.current.signal, (line) => {
       if (line.phase) setPhase(line.phase);
       if (typeof line.percent === "number") setPercent(line.percent);
       if (line.version) setVersion(line.version);
       if (typeof line.swept === "number") swept = line.swept;
       if (line.phase === "done") setMsg(`منبع آفلاین به‌روز شد${swept ? ` · ${swept} استان پاک شد` : ""}؛ برای استفاده سرویس routeflow را ری‌استارت کنید.`);
-      if (line.phase === "error") { failed = true; setMsg(friendlyError(line.error, "به‌روزرسانی ناموفق بود")); }
-    };
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
-      const lines = buf.split("\n");
-      buf = lines.pop() ?? "";
-      for (const t of lines) if (t.trim()) { try { handle(JSON.parse(t) as BuildLine & { swept?: number }); } catch { /* ignore */ } }
-    }
+      if (line.phase === "error") setMsg(friendlyError(line.error, "به‌روزرسانی ناموفق بود"));
+    });
     setBusy(false);
     setPhase(null);
-    if (!failed) {
+    if (ok) {
       toast("منبع آفلاین به‌روز شد", "success");
       await load();
       router.refresh();
+    } else if (!msg) {
+      setMsg(friendlyError(null, "به‌روزرسانی ناموفق بود"));
     }
   }
 
@@ -234,7 +227,61 @@ export default function BasemapCard() {
   // The province build panel is available whenever the offline (Protomaps) archive source
   // exists — independent of which online source is selected, since the cron keeps it fresh.
   const clustered = !!offlineProvider;
+
+  return (
+    <BasemapCardView
+      status={status}
+      provider={provider}
+      onlineProviders={onlineProviders}
+      offlineProvider={offlineProvider}
+      clustered={clustered}
+      downloaded={downloaded}
+      selected={selected}
+      busy={busy}
+      phase={phase}
+      percent={percent}
+      msg={msg}
+      version={version}
+      onSaveProvider={(id) => void saveProvider(id)}
+      onToggle={toggle}
+      onSelectAll={() => setSelected(new Set(IRAN_PROVINCE_LIST.map((p) => p.id)))}
+      onClearAll={() => setSelected(new Set())}
+      onBuild={() => void build()}
+      onRefreshSweep={() => void refreshWithSweep()}
+    />
+  );
+}
+
+interface ViewProps {
+  status: StatusInfo | null;
+  provider: string;
+  onlineProviders: ProviderInfo[];
+  offlineProvider: ProviderInfo | undefined;
+  clustered: boolean;
+  downloaded: Set<string>;
+  selected: Set<string>;
+  busy: boolean;
+  phase: string | null;
+  percent: number;
+  msg: string | null;
+  version: string | null;
+  onSaveProvider: (id: string) => void;
+  onToggle: (id: string) => void;
+  onSelectAll: () => void;
+  onClearAll: () => void;
+  onBuild: () => void;
+  onRefreshSweep: () => void;
+}
+
+/** The presentational body of the basemap card, split out so the stateful container stays
+ *  under the architecture function-length limit. */
+function BasemapCardView(props: ViewProps) {
+  const { status, provider, onlineProviders, offlineProvider, clustered, downloaded, selected, busy, phase, percent, msg, version } = props;
   const anyDownloaded = downloaded.size > 0;
+  const sourceOptions = [
+    ...(onlineProviders.length ? onlineProviders : [{ id: "openfreemap", label: "OpenFreeMap", kind: "online" as const, available: true, clustered: false, tileTemplate: "" }]),
+    ...(offlineProvider ? [offlineProvider] : []),
+  ];
 
   return (
     <section className="card flex flex-col gap-[var(--space-3)] p-[var(--space-4)]" dir="rtl" data-preline-demo>
@@ -246,7 +293,7 @@ export default function BasemapCard() {
       <div className="flex flex-col gap-[var(--space-1)]">
         <span className="text-[length:var(--text-sm)] text-[var(--muted)]">منبع نقشه</span>
         <div className="inline-flex rounded-[var(--radius-md)] border border-[var(--border)] p-1">
-          {[...(onlineProviders.length ? onlineProviders : [{ id: "openfreemap", label: "OpenFreeMap", kind: "online" as const, available: true, clustered: false, tileTemplate: "" }]), ...(offlineProvider ? [offlineProvider] : [])].map((p) => (
+          {sourceOptions.map((p) => (
             <label key={p.id} className={`cursor-pointer rounded-[var(--radius-sm)] px-[var(--space-4)] py-2 text-[length:var(--text-sm)] ${provider === p.id ? "bg-[var(--accent)] text-accent-ink" : "text-[var(--muted)]"}`}>
               <input
                 type="radio"
@@ -254,7 +301,7 @@ export default function BasemapCard() {
                 className="peer sr-only"
                 checked={provider === p.id}
                 disabled={busy || !p.available}
-                onChange={() => void saveProvider(p.id)}
+                onChange={() => props.onSaveProvider(p.id)}
               />
               {p.label}
               {p.kind === "offline" ? <span className="text-[length:var(--text-xs)]"> (آفلاین)</span> : null}
@@ -281,9 +328,9 @@ export default function BasemapCard() {
           <ProvinceMap
             selected={selected}
             downloaded={downloaded}
-            onToggle={toggle}
-            onSelectAll={() => setSelected(new Set(IRAN_PROVINCE_LIST.map((p) => p.id)))}
-            onClearAll={() => setSelected(new Set())}
+            onToggle={props.onToggle}
+            onSelectAll={props.onSelectAll}
+            onClearAll={props.onClearAll}
           />
         </div>
       ) : (
@@ -314,11 +361,11 @@ export default function BasemapCard() {
       <div className="flex flex-wrap gap-[var(--space-2)]">
         {clustered ? (
           <>
-            <button type="button" disabled={busy} onClick={() => void build()} className={`${BTN} bg-[var(--accent)] text-accent-ink`}>
+            <button type="button" disabled={busy} onClick={props.onBuild} className={`${BTN} bg-[var(--accent)] text-accent-ink`}>
               <Icon name="refresh" size="md" />
               {anyDownloaded ? "به‌روزرسانی نقشه" : "ساخت نقشه"}
             </button>
-            <button type="button" disabled={busy} onClick={() => void refreshWithSweep()} className={BTN} title="استان‌های انتخاب‌نشده پاک می‌شوند">
+            <button type="button" disabled={busy} onClick={props.onRefreshSweep} className={BTN} title="استان‌های انتخاب‌نشده پاک می‌شوند">
               <Icon name="refresh" size="md" />
               به‌روزرسانی + پاک‌کردن انتخاب‌نشده‌ها
             </button>
