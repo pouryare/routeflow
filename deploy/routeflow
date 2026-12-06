@@ -278,43 +278,53 @@ secrets_write() {
 
 secret_value() { secrets_read | sed -n "s/^$1=//p" | tail -1; }
 
-# The pmtiles Go binary's release asset name for a machine type (docs/map-tiles.md). The build
-# script (scripts/refresh-basemap.mjs) shells out to this to cut each province's archive.
+# The pmtiles Go release asset name (a versioned .tar.gz) for a machine type (docs/map-tiles.md).
+# The build script (scripts/refresh-basemap.mjs) shells out to the binary inside it to cut each
+# province's archive. The asset name carries the version, so the caller matches it by suffix.
 pmtiles_asset() {
   case "${1:-$(machine_arch)}" in
-    x64) echo "pmtiles_amd64" ;;
-    arm64) echo "pmtiles_arm64" ;;
+    x64) echo "Linux_x86_64.tar.gz" ;;
+    arm64) echo "Linux_arm64.tar.gz" ;;
     *) return 1 ;;
   esac
 }
 
 # Install the pmtiles binary the basemap build needs, if it is not already on the service's PATH.
-# One static Go binary from the Protomaps releases (BSD), dropped in /usr/local/bin, and recorded
-# in the secrets so scripts/refresh-basemap.mjs finds it whatever the service user's PATH is.
-# A failure here must not stop an install/upgrade: the map build simply keeps reporting its error.
+# One static Go binary from the Protomaps releases (BSD), unpacked from its release tarball into
+# /usr/local/bin, and recorded in the secrets so scripts/refresh-basemap.mjs finds it whatever the
+# service user's PATH is. A failure here must not stop an install/upgrade: the map build simply
+# keeps reporting its own error.
 ensure_pmtiles() {
-  local bin=/usr/local/bin/pmtiles asset arch url t
+  local bin=/usr/local/bin/pmtiles suffix arch url t d
   if [ -x "$bin" ] || command -v pmtiles >/dev/null 2>&1; then
     say "pmtiles already installed ($(command -v pmtiles 2>/dev/null || echo "$bin"))"
     return 0
   fi
   arch=$(machine_arch) || { warn "unsupported machine for pmtiles; the basemap build will not work"; return 0; }
-  asset=$(pmtiles_asset "$arch") || { warn "no pmtiles build for $(uname -m)"; return 0; }
-  # The release tag moves; ask GitHub for the latest pmtiles asset URL, then follow it to the binary.
+  suffix=$(pmtiles_asset "$arch") || { warn "no pmtiles build for $(uname -m)"; return 0; }
+  # The release tag moves; ask GitHub for the latest release, then pick the asset ending in our
+  # platform suffix (the name is versioned, e.g. go-pmtiles_1.31.2_Linux_x86_64.tar.gz).
   url=$(curl -fsSL --max-time 30 -H "Accept: application/vnd.github+json" \
         "https://api.github.com/repos/protomaps/go-pmtiles/releases/latest" 2>/dev/null \
-        | grep -oE "\"browser_download_url\": \"[^\"]*/${asset}\"" | head -1 | sed -E 's/.*: "(.*)"/\1/') || true
+        | grep -oE "\"browser_download_url\": \"[^\"]*${suffix}\"" | head -1 | sed -E 's/.*: "(.*)"/\1/') || true
   if [ -z "$url" ]; then
     warn "could not find the pmtiles download URL; install it by hand from https://github.com/protomaps/go-pmtiles/releases"
     return 0
   fi
-  t=$(mktemp)
-  if curl -fsSL --max-time 120 -o "$t" "$url" 2>/dev/null && [ -s "$t" ]; then
-    install -m 755 "$t" "$bin" && say "pmtiles installed at $bin" || warn "could not write $bin"
+  t=$(mktemp); d=$(mktemp -d)
+  if curl -fsSL --max-time 180 -o "$t" "$url" 2>/dev/null && [ -s "$t" ] \
+     && tar -xzf "$t" -C "$d" 2>/dev/null; then
+    # The tarball holds a single "pmtiles" binary; find it whatever the top folder is named.
+    local found; found=$(find "$d" -type f -name pmtiles | head -1)
+    if [ -n "$found" ]; then
+      install -m 755 "$found" "$bin" && say "pmtiles installed at $bin" || warn "could not write $bin"
+    else
+      warn "the pmtiles archive had no binary; the basemap build will not work until it is installed"
+    fi
   else
     warn "the pmtiles download failed; the basemap build will not work until it is installed"
   fi
-  rm -f "$t"
+  rm -rf "$t" "$d"
   # Record the path in the secrets so the build script finds it regardless of the service PATH.
   if [ -x "$bin" ] && [ "$(secret_value ROUTEFLOW_PMTILES_BIN)" != "$bin" ]; then
     local sf; sf=$(secret_tmp)
@@ -323,6 +333,24 @@ ensure_pmtiles() {
     merge_env "$sf/old" "$sf/new" >"$sf/all"
     secrets_write "$sf/all"
     rm -rf "$sf"
+  fi
+  return 0
+}
+
+# Make sure the GitHub deploy user can drop release tarballs in $ROOT/incoming on every run, and
+# say so. The dir is group-owned by $APP_USER and the deploy user is in that group; a re-run after
+# a manual chmod or a rebuilt user puts it back. Non-fatal: a server with no deploy user just skips.
+ensure_incoming_writable() {
+  local dir="$ROOT/incoming"
+  install -d -o "$APP_USER" -g "$APP_USER" -m 2775 "$dir"
+  if id deploy >/dev/null 2>&1; then
+    usermod -aG "$APP_USER" deploy
+    if [ "$(id -u)" = 0 ] && command -v runuser >/dev/null 2>&1 \
+       && runuser -u deploy -- test -w "$dir" 2>/dev/null; then
+      say "incoming/ is writable by the deploy user"
+    else
+      warn "the deploy user cannot write $dir; GitHub's deploy job will fail. Check: namei -l $dir"
+    fi
   fi
   return 0
 }
@@ -431,6 +459,8 @@ cmd_upgrade() {
   fi
   # An older server may predate the basemap feature; make sure its pmtiles binary is present.
   ensure_pmtiles
+  # Re-assert the deploy user's write access to incoming/ so GitHub's deploy job keeps working.
+  ensure_incoming_writable
   mapfile -t pending < <(pending_migrations "$ROOT/releases/$version")
   say "Migrations to run: ${#pending[@]}"
   run_migrations "$ROOT/releases/$version" || die "migrations failed; the live release ($from) was not touched. Read the error above."
@@ -2208,7 +2238,7 @@ APT
   systemctl enable --now routeflow-upgrade.timer routeflow-cdn-ips.timer routeflow-support-prune.timer >/dev/null
   systemctl enable --now routeflow-storage-jobs.timer routeflow-storage-daily.timer routeflow-storage-weekly.timer >/dev/null
   systemctl enable --now routeflow-archive.timer routeflow-map.timer >/dev/null
-  install -d -o "$APP_USER" -g "$APP_USER" -m 775 "$ROOT/incoming"
+  install -d -o "$APP_USER" -g "$APP_USER" -m 2775 "$ROOT/incoming"
   # The key-only user GitHub copies releases as (docs/release-and-deploy.md) may write here, nothing more.
   if [ -n "${DEPLOY_PUBKEY:-}" ] && ! id deploy >/dev/null 2>&1; then
     say "Deploy user (key only, can only drop files in $ROOT/incoming)"
@@ -2223,6 +2253,8 @@ APT
       chown deploy:deploy ~deploy/.ssh/authorized_keys; chmod 600 ~deploy/.ssh/authorized_keys
     fi
   fi
+  # Verify (and fix) the deploy user's write access to incoming/ on every run.
+  ensure_incoming_writable
 
   step "Caddy for $DOMAIN"
   write_caddy
