@@ -210,6 +210,7 @@ const COMPANY_FREE_WRITES = [
   "/api/admin/impersonate",
   "/api/admin/companies", "/api/admin/main-address", "/api/admin/server-ip", "/api/admin/arvan-purge", // creating and editing companies is the founder's own job, above any one company
   "/api/admin/archive", // the archive months are the whole server's, not one company's
+  "/api/admin/map", // the basemap archive is platform infrastructure, like the archive months
   "/api/notifications",
   "/api/push",
   "/api/prefs",

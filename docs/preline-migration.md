@@ -1,6 +1,6 @@
 # Preline migration source index
 
-Routeflow uses original React markup and existing HeroUI, React Aria and MapLibre behavior for the implementations below. GitHub shows the repository as private. Confirm Preline Pro access and contributor seats before using paid source. [Preline license](https://preline.co/license.html)
+Routeflow uses original React markup and existing HeroUI, React Aria and MapLibre behavior for the implementations below. GitHub shows the repository as private.
 
 | Preline demo | Routeflow surface | Adaptation |
 | --- | --- | --- |

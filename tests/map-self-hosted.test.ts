@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { parseTileCoord } from "@/lib/mapTiles";
+import { describe, expect, it, vi, afterEach } from "vitest";
+import { parseTileCoord, resolveTile } from "@/lib/mapTiles";
+import type { MapSettings } from "@/lib/repo/mapSettings";
 import { BASEMAP_LABELS, protomapsStyle } from "@/lib/mapStyle";
 import { BASEMAPS } from "@/lib/mapLayers";
 import { markerImage } from "@/components/coverage/markerImages";
@@ -53,5 +54,50 @@ describe("customer marker images", () => {
       expect(alpha(width / 2, width / 2)).toBe(255);
       expect(alpha(0, 0)).toBeLessThan(191);
     }
+  });
+});
+
+describe("tile resolution policy", () => {
+  const base: MapSettings = {
+    mode: "online-first",
+    provider: "openfreemap",
+    onlineTiles: "https://tiles.example/{z}/{x}/{y}.pbf",
+    tilesPath: "/nonexistent/basemap.pmtiles",
+    maxzoom: 15,
+  };
+  const bytes = Buffer.from([0x1a, 0x02, 0x08, 0x00]);
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  function stubFetch(status: number, type: string, body: Buffer) {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(body), { status, headers: { "content-type": type } })));
+  }
+
+  it("online-first serves the online tile", async () => {
+    stubFetch(200, "application/x-protobuf", bytes);
+    const r = await resolveTile(12, 2632, 1612, base);
+    expect(r.kind).toBe("tile");
+  });
+
+  it("online-first falls back to local on an HTML error page", async () => {
+    stubFetch(200, "text/html", Buffer.from("<html>nope</html>"));
+    const r = await resolveTile(12, 2632, 1612, base); // local file missing -> unavailable
+    expect(r.kind).toBe("unavailable");
+  });
+
+  it("online-first reports a miss when the source 404s", async () => {
+    stubFetch(404, "text/plain", Buffer.alloc(0));
+    const r = await resolveTile(12, 2632, 1612, base);
+    expect(r.kind).toBe("miss");
+  });
+
+  it("local-first with no local file and no online source is unavailable", async () => {
+    const r = await resolveTile(12, 2632, 1612, { ...base, mode: "local-first", onlineTiles: "" });
+    expect(r.kind).toBe("unavailable");
+  });
+
+  it("online-first with no online source falls through to local (missing -> unavailable)", async () => {
+    const r = await resolveTile(12, 2632, 1612, { ...base, onlineTiles: "" });
+    expect(r.kind).toBe("unavailable");
   });
 });
