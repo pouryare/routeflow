@@ -60,16 +60,6 @@ const readRows = (): Promise<KeyRow[]> =>
 
 const rowFor = (rows: KeyRow[], slot: MapKeySlot) => rows.find((r) => r.key === ROW_KEY[slot]);
 
-/** The active key for a slot: panel value when it opens, else the env copy, else null. */
-export async function mapKeyValue(slot: MapKeySlot): Promise<string | null> {
-  const row = rowFor(await readRows().catch(() => []), slot);
-  if (row) {
-    const opened = openSecret(PURPOSE, row.sealed);
-    if (opened) return opened;
-  }
-  return envMapKey(slot);
-}
-
 /** Both slots at once (settings resolution reads this once per tile request). */
 export async function mapKeyValues(): Promise<Record<MapKeySlot, string | null>> {
   const rows = await readRows().catch(() => []);
@@ -84,7 +74,7 @@ export async function mapKeyValues(): Promise<Record<MapKeySlot, string | null>>
   return { protomaps: pick("protomaps"), stadia: pick("stadia") };
 }
 
-export type MapKeySource = "db" | "env" | "broken" | "none";
+type MapKeySource = "db" | "env" | "broken" | "none";
 
 export interface MapKeyState {
   configured: boolean;
