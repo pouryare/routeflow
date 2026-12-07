@@ -11,7 +11,7 @@ import { IRAN_PROVINCES } from "@/lib/iranProvinces";
  *  architecture function-length limit. The status fetch is shared: this hook owns it and
  *  exposes load() for the settings save, while the container only renders. */
 
-export interface ProvinceInfo {
+interface ProvinceInfo {
   id: string;
   fa: string;
   name: string;
