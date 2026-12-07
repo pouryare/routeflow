@@ -113,3 +113,6 @@ graphify-out/
 
 # Running to-do report: kept on the owner's machine and in chat, not in git (2026-11-07)
 /TODO-REPORT.md
+
+# Source GeoJSON for the generated province shapes (lib/iranProvinces.ts, lib/iranProvinceShapes.ts via scripts/gen-iran-shapes.mjs); kept local, 9.1 MB is too big for the repo
+/data/iran-provinces.geojson
