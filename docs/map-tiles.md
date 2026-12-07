@@ -54,6 +54,12 @@ The tile route resolves each tile through a policy the platform owner sets on `/
 
 A genuine miss (open sea, outside the extract) is `204`; `503` only when neither source can serve the tile. The browser always calls this server — no map request goes to a foreign host directly.
 
+Deep zoom (z>15) is raster: no vector source above carries real detail there, so the tile route proxies raster PNGs tried in order (staggered, so a healthy first host costs one request) across tile.openstreetmap.org, tile.openstreetmap.de, and Stadia `osm_bright` when `ROUTEFLOW_STADIA_API_KEY` is set in the server secrets. Raster fetches identify the app with the `CONTACT_EMAIL` env value, per the OSMF tile policy. The deep source carries the extra Stadia/OpenMapTiles credit.
+
+## Map API keys
+
+The two keyed candidates (Protomaps vector ≤15, Stadia raster >15) can be managed from the basemap card's «کلیدهای سرویس نقشه» section: the owner pastes a key, tests it against one real tile, and saves it sealed in `platform_secrets` (AES-256-GCM under `SESSION_SECRET`, purpose `map-keys`) — live immediately, no restart. The page shows only masked state (configured? last 4? panel vs server env?); the full key is never returned. Writes require the authenticator step-up (`owner_settings`). Precedence: panel value, then the env copy (`ROUTEFLOW_PROTOMAPS_API_KEY` / `ROUTEFLOW_STADIA_API_KEY` via `routeflow secrets set`), then none. If `SESSION_SECRET` rotates, sealed keys stop opening: the resolver falls back to env and the card prompts to re-enter. `CONTACT_EMAIL` (tile User-Agent identity) stays env-only and is shown read-only in the same section.
+
 ## Managing it from the dashboard
 
 On `/admin/status` (platform owner only) the Basemap card shows the active mode, the archive path/size, and the refresh source, and offers:

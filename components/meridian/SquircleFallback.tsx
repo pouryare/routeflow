@@ -23,7 +23,17 @@ import {
  *  can be inspected in the browser you actually develop in. Without it the fallback is
  *  invisible on 71% of machines, which is the same as unmaintainable.
  */
+/** DISABLED (owner, 2026-12-07): squircle corners removed; cards use plain
+ *  Preline-default round radii. This component now renders null and writes
+ *  nothing, so no --sq-clip clip-path can cut a card corner again. Kept as a
+ *  no-op (instead of deleting the import site in AppShell) so re-enabling is
+ *  a one-line review, not a rewiring. lib/squircle.ts stays for its tests. */
 export default function SquircleFallback() {
+  return null;
+}
+
+/* Original implementation preserved below for reference; not executed. */
+function SquircleFallbackOriginal() {
   useEffect(() => {
     if (!shouldRunFallback()) return;
 

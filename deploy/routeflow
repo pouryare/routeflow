@@ -9,7 +9,7 @@
 #   sudo routeflow update                                     # the waiting or newest release: asks now or tonight
 #   sudo routeflow github-deploy                              # let GitHub copy each release here: guided, you only paste 4 secrets
 #   sudo routeflow upgrade routeflow-0.2.0-linux-x64.tar.gz   # upgrade now (otherwise: tonight, below)
-#   sudo routeflow rollback | status | backup [full|diff|incr] | restore-drill | restore | logs
+#   sudo routeflow rollback | status | restart | backup [full|diff|incr] | restore-drill | restore | logs
 #   sudo routeflow doctor | install-report | check-pi         # checks any time | the final check again | the Pi link
 #   sudo routeflow cdn-ips [--open|--only]                    # refresh Arvan's address list | open the web ports | Arvan only
 #   sudo routeflow arvan-probe [domain]                       # read-only: what the saved Arvan key can reach (paste the report)
@@ -237,6 +237,24 @@ switch_to() {
   ln -sfn "releases/$version" "$ROOT/current.new"
   mv -T "$ROOT/current.new" "$ROOT/current"
   systemctl restart "$SERVICE"
+}
+
+cmd_restart() {
+  need_root restart
+  say "Restarting $SERVICE ..."
+  systemctl restart "$SERVICE"
+  # The app holds the basemap archive open; a restart is also how a replaced
+  # archive (or a changed map setting) takes effect without an upgrade.
+  local i
+  for i in $(seq 1 15); do
+    if curl -fsS --max-time 3 "http://127.0.0.1:$(app_port)/api/health" >/dev/null 2>&1; then
+      say "Health check ok: http://127.0.0.1:$(app_port)/api/health"
+      return 0
+    fi
+    sleep 2
+  done
+  warn "service restarted but the health check did not answer within 30s; see: routeflow logs"
+  return 1
 }
 
 # ---- Secrets ---------------------------------------------------------------------------------------
@@ -2497,8 +2515,9 @@ APT
 menu() {
   command -v whiptail >/dev/null || die "whiptail is not installed; run a command instead (routeflow help)"
   local choice arg host port
-  choice=$(whiptail --title "RouteFlow $(current_version)" --menu "What do you want to do?" 22 76 14 \
+  choice=$(whiptail --title "RouteFlow $(current_version)" --menu "What do you want to do?" 22 76 15 \
     status "Check the app, database, disk and backups" \
+    restart "Restart the app service now (applies new settings / basemap file)" \
     update "Fetch the newest release from GitHub; upgrade now or tonight" \
     github-deploy "Let GitHub copy each new release here (guided)" \
     upgrade "Upgrade to a release tarball now" \
@@ -2546,6 +2565,7 @@ main() {
     github-deploy) cmd_github_deploy ;;
     rollback | switch) cmd_rollback "$@" ;;
     status) cmd_status ;;
+    restart) cmd_restart "$@" ;;
     status-short) status_short ;;
     doctor) cmd_doctor ;;
     cdn-ips) cmd_cdn_ips "$@" ;;

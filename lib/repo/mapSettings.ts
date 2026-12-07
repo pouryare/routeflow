@@ -12,6 +12,7 @@ import path from "node:path";
 import { getDb } from "@/lib/db";
 import { withDbScope } from "@/lib/database/scope";
 import { DEFAULT_PROVIDER, isProviderId, type ProviderId } from "@/lib/mapProviders";
+import { mapKeyValues } from "./mapKeys";
 
 type MapMode = "online-first" | "local-first";
 
@@ -25,6 +26,10 @@ export interface MapSettings {
   /** Local archive path read by readTile() (the combined/primary archive). */
   tilesPath: string;
   maxzoom: number;
+  /** Sealed panel key when set, else the env copy, else null (lib/repo/mapKeys.ts).
+   *  Not a platform_settings value: too secret and too long for that table. */
+  protomapsKey: string | null;
+  stadiaKey: string | null;
 }
 
 /** The documented local archive location, resolved against cwd the same way lib/mapTiles.ts and
@@ -41,6 +46,8 @@ const DEFAULTS: MapSettings = {
   onlineTiles: "",
   tilesPath: DEFAULT_TILES_PATH,
   maxzoom: 15,
+  protomapsKey: null,
+  stadiaKey: null,
 };
 
 const MAX = 200; // platform_settings.value is CHECK (length(value) <= 200)
@@ -69,6 +76,10 @@ function validate(s: MapSettings): MapSettings {
     onlineTiles: check("online tiles", s.onlineTiles),
     tilesPath: check("tiles path", s.tilesPath),
     maxzoom,
+    // Keys are not validated/persisted here; mapSettings() overlays the sealed
+    // values after validation so a settings save can never wipe a panel key.
+    protomapsKey: s.protomapsKey ?? null,
+    stadiaKey: s.stadiaKey ?? null,
   };
 }
 
@@ -80,10 +91,12 @@ function envDefaults(): MapSettings {
     onlineTiles: env("ROUTEFLOW_MAP_ONLINE_TILES") ?? DEFAULTS.onlineTiles,
     tilesPath: env("ROUTEFLOW_MAP_TILES") ?? DEFAULTS.tilesPath,
     maxzoom: Number(env("ROUTEFLOW_MAP_MAXZOOM") ?? DEFAULTS.maxzoom),
+    protomapsKey: null,
+    stadiaKey: null,
   });
 }
 
-const KEYS: Record<keyof MapSettings, string> = {
+const KEYS: Record<"mode" | "provider" | "onlineTiles" | "tilesPath" | "maxzoom", string> = {
   mode: "map_mode",
   provider: "map_provider",
   onlineTiles: "map_online_tiles",
@@ -93,6 +106,13 @@ const KEYS: Record<keyof MapSettings, string> = {
 
 /** Saved value if present, else the environment default. Never throws for a bad stored value:
  *  a corrupt row falls back to the default rather than taking the map down. */
+/** The sealed panel keys (env fallback inside), overlaid last so a corrupt
+ *  platform_settings row or a settings save can never drop a configured key. */
+async function withKeys(s: MapSettings): Promise<MapSettings> {
+  const keys = await mapKeyValues().catch(() => ({ protomaps: null, stadia: null }));
+  return { ...s, protomapsKey: keys.protomaps, stadiaKey: keys.stadia };
+}
+
 export async function mapSettings(): Promise<MapSettings> {
   const base = envDefaults();
   const rows = await withDbScope("system", () =>
@@ -100,23 +120,28 @@ export async function mapSettings(): Promise<MapSettings> {
   ) as { key: string; value: string }[];
   const saved = new Map(rows.map((r) => [r.key, r.value]));
   try {
-    return validate({
+    return await withKeys(validate({
       mode: (saved.get(KEYS.mode) as MapMode | undefined) ?? base.mode,
       provider: (saved.get(KEYS.provider) as ProviderId | undefined) ?? base.provider,
       onlineTiles: saved.get(KEYS.onlineTiles) ?? base.onlineTiles,
       tilesPath: saved.get(KEYS.tilesPath) ?? base.tilesPath,
       maxzoom: Number(saved.get(KEYS.maxzoom) ?? base.maxzoom),
-    });
+      protomapsKey: base.protomapsKey,
+      stadiaKey: base.stadiaKey,
+    }));
   } catch {
-    return base;
+    return withKeys(base);
   }
 }
 
 /** Persist a validated patch. Throws on an invalid value so the route can answer 400. */
 export async function saveMapSettings(patch: Partial<Record<keyof MapSettings, unknown>>): Promise<MapSettings> {
-  const next = validate({ ...(await mapSettings()), ...patch } as MapSettings);
+  // Panel keys are never writable through settings: strip them so a patch (or a
+  // hostile client) cannot plant or wipe a sealed key via this route.
+  const { protomapsKey: _p, stadiaKey: _s, ...safePatch } = patch;
+  const next = validate({ ...(await mapSettings()), ...safePatch } as MapSettings);
   await withDbScope("system", async () => {
-    for (const field of Object.keys(KEYS) as (keyof MapSettings)[]) {
+    for (const field of Object.keys(KEYS) as (keyof typeof KEYS)[]) {
       const value = String(next[field]);
       await getDb()
         .prepare("INSERT INTO platform_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value")

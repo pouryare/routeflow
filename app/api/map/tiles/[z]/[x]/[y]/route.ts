@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseTileCoord, resolveTile } from "@/lib/mapTiles";
+import { parseTileCoord, resolveMapTile } from "@/lib/mapTiles";
 import { mapSettings } from "@/lib/repo/mapSettings";
 
 // Public on purpose (see proxy.ts): the tiles are OpenStreetMap's open data, and a
@@ -9,7 +9,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/map/tiles/[
   const c = parseTileCoord(z, x, y);
   if (!c) return NextResponse.json({ ok: false, error: "کاشی نامعتبر" }, { status: 400 });
 
-  const result = await resolveTile(c.z, c.x, c.y, await mapSettings());
+  const result = await resolveMapTile(c.z, c.x, c.y, await mapSettings());
   // A week: the file is refreshed every few months, and a stale tile is harmless.
   const cache = "public, max-age=604800";
   // No tile here (open sea, outside the extract): MapLibre draws an empty 204 as blank ground.
@@ -22,7 +22,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/map/tiles/[
 
   return new NextResponse(new Uint8Array(result.bytes), {
     headers: {
-      "Content-Type": "application/x-protobuf",
+      "Content-Type": result.raster ? "image/png" : "application/x-protobuf",
       "Cache-Control": cache,
       Vary: "Accept-Encoding",
     },

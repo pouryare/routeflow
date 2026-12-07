@@ -20,26 +20,23 @@ export default function NearbyCustomersSection({ myPosition, nearbyCustomers, ne
           title="مشتریان نزدیک" icon="map-pin"
           count={nearbyCustomers.length}
           defaultOpen
-          right={
-            /* In the header rather than the body: changing the radius is how you
-               decide whether this section is worth opening at all. */
-            <ChipGroup
-              group={{
-                id: "nearby_radius",
-                label: "شعاع جستجوی مشتریان نزدیک",
-                mode: "single",
-                neutral: "__none",
-                value: String(nearbyRadiusKm),
-                onChange: (v) => { if (v && v !== "__none") setNearbyRadiusKm(Number(v)); },
-                options: [{ id: "1", label: "۱ کیلومتر" }, { id: "2", label: "۲ کیلومتر" }, { id: "5", label: "۵ کیلومتر" }],
-              }}
-            />
-          }
         >
+          <ChipGroup
+            wrap
+            group={{
+              id: "nearby_radius",
+              label: "شعاع جستجوی مشتریان نزدیک",
+              mode: "single",
+              neutral: "__none",
+              value: String(nearbyRadiusKm),
+              onChange: (v) => { if (v && v !== "__none") setNearbyRadiusKm(Number(v)); },
+              options: [{ id: "1", label: "۱ کیلومتر" }, { id: "2", label: "۲ کیلومتر" }, { id: "5", label: "۵ کیلومتر" }],
+            }}
+          />
           {nearbyCustomers.length === 0 ? (
             <p className="text-[length:var(--text-xs)] text-text-faint">مشتری‌ای در این شعاع پیدا نشد.</p>
           ) : (
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5 mt-2">
               {nearbyCustomers.map(({ customer, km }) => (
                 <button
                   key={customer.id}

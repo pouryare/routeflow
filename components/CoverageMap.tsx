@@ -599,9 +599,16 @@ export default function CoverageMap({
     const raf = requestAnimationFrame(() => requestAnimationFrame(fit));
     document.fonts?.ready.then(fit).catch(() => {});
     window.addEventListener("resize", fit);
+    /* The viewport only ever got a height from JS; its width came from layout.
+       If the shell/sidebar settled after the map mounted, MapLibre kept the
+       narrow canvas and left gray voids left/right. Observe the box itself
+       and resize the map whenever it actually changes size. */
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => mapRef.current?.resize()) : null;
+    ro?.observe(el);
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", fit);
+      ro?.disconnect();
     };
   }, []);
   const [accent] = useAccent();

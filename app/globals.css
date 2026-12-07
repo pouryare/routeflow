@@ -1081,6 +1081,16 @@ body {
 .maplibregl-map {
   background: var(--background);
   font-family: var(--font-vazirmatn), sans-serif;
+  /* The canvas box must track its wrapper exactly. If MapLibre measured the
+     container before the shell settled, a narrower canvas left gray voids
+     left/right of the tiles (coverage-map screenshot, 2026-12-07). */
+  width: 100%;
+  height: 100%;
+}
+.maplibregl-canvas-container,
+.maplibregl-canvas {
+  width: 100%;
+  height: 100%;
 }
 .maplibregl-map .maplibregl-popup-content {
   background: var(--surface-raised);
@@ -1141,6 +1151,20 @@ body {
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
   background: color-mix(in srgb, var(--surface) 85%, transparent);
   color: var(--text-faint);
+  font-size: 10px;
+  line-height: 1.4;
+}
+/* Compact pill: MapLibre sizes it at min-height 20px with a 24px icon and 10px margins;
+   shrink all three so the collapsed credit is a small badge, still tappable. */
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  min-height: 14px;
+  margin: 4px;
+  border-radius: 8px;
+}
+.maplibregl-map .maplibregl-ctrl-attrib-button {
+  width: 16px;
+  height: 16px;
+  background-size: 16px 16px;
 }
 :root:not([data-theme="light"]) .maplibregl-map .maplibregl-ctrl-attrib-button {
   filter: invert(1);
@@ -4848,21 +4872,13 @@ body {
    denting every corner inward, and because Firefox was drawing a plain arc anyway
    nobody could name the difference. 1.5 is the measured value the JS fallback in
    lib/squircle.ts is fitted to match, so both engines draw the same corner. */
-@supports (corner-shape: superellipse(1.5)) {
-  .meridian .kblock,
-.meridian .card:not(.face):not(.doc),
-.meridian .gcard,
-.meridian .face,
-.meridian .pocketed__face,
-.meridian .mwork,
-.meridian .mapside,
-.meridian .prow,
-.meridian .ptile,
-.meridian .pagehead,
-.meridian .seg-item > a {
-    corner-shape: superellipse(1.5);
-  }
-}
+/* Superellipse corners REMOVED (owner, 2026-12-07): the custom squircle clip cut
+   card corners off in the coverage map screenshot. Surfaces now use plain
+   Preline-default round corners via their existing border-radius tokens
+   (--radius-*/--r-*). The @supports block and the --sq-clip fallback rule that
+   lived here are intentionally deleted — do not re-add corner-shape or
+   clip-path squircle without owner approval. lib/squircle.ts and
+   SquircleFallback are now dead code kept only for their tests. */
 
 /* The fallback. `--sq-clip` is set per element by components/meridian/SquircleFallback.tsx,
    which runs only where `corner-shape` is missing -- so on Chromium this property is never
@@ -4876,9 +4892,9 @@ body {
    `clip-path` also clips descendants, so a popover rendered inside one of these would be
    cut off at the card's edge. Anything interactive inside a squircle surface is portalled
    to document.body instead. */
-.meridian [style*="--sq-clip"] {
-  clip-path: var(--sq-clip);
-}
+/* The --sq-clip fallback rule was removed with the squircle (see above):
+   no element may be clip-path'd into a squircle any more, so cards keep
+   their plain round radius and their box-shadow. */
 
 /* Tier 2b — scroll-driven entrances.
 

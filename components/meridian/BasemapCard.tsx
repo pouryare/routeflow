@@ -35,6 +35,18 @@ interface StatusInfo {
   offlineVersion?: string | null;
   provinces: ProvinceInfo[];
 }
+type MapKeySlot = "protomaps" | "stadia";
+interface MapKeyState {
+  configured: boolean;
+  source: "db" | "env" | "broken" | "none";
+  last4: string | null;
+  updatedBy: number | null;
+  updatedAt: string | null;
+}
+interface KeysInfo {
+  keys: Record<MapKeySlot, MapKeyState>;
+  contactEmail: string | null;
+}
 interface BuildLine {
   phase: string;
   percent?: number;
@@ -119,6 +131,12 @@ export default function BasemapCard() {
   const [percent, setPercent] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
   const [version, setVersion] = useState<string | null>(null);
+  const [keys, setKeys] = useState<KeysInfo | null>(null);
+  // Typed key material lives only here, only until a save succeeds; never prefilled.
+  const [keyDrafts, setKeyDrafts] = useState<Record<MapKeySlot, string>>({ protomaps: "", stadia: "" });
+  const [keyBusy, setKeyBusy] = useState<MapKeySlot | null>(null);
+  const [keyMsg, setKeyMsg] = useState<Partial<Record<MapKeySlot, string>>>({});
+  const [confirmClear, setConfirmClear] = useState<MapKeySlot | null>(null);
   const abort = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
@@ -128,7 +146,67 @@ export default function BasemapCard() {
       setStatus(j);
       setVersion(j.latestVersion);
     }
+    const kres = await fetch("/api/admin/map/keys").catch(() => null);
+    const kj = (await kres?.json().catch(() => ({}))) as KeysInfo | undefined;
+    if (kres?.ok && kj && kj.keys) setKeys(kj);
   }, []);
+
+  async function applyKeysResponse(res: Response | null, slot: MapKeySlot, okMsg: string) {
+    if (!res?.ok) {
+      const j = (await res?.json().catch(() => ({}))) as { error?: string };
+      setKeyMsg((m) => ({ ...m, [slot]: friendlyError(j?.error, "انجام نشد") }));
+      return;
+    }
+    const j = (await res.json().catch(() => ({}))) as KeysInfo;
+    if (j.keys) setKeys(j);
+    setKeyDrafts((d) => ({ ...d, [slot]: "" }));
+    setKeyMsg((m) => ({ ...m, [slot]: okMsg }));
+    toast(okMsg, "success");
+  }
+
+  async function saveKey(slot: MapKeySlot) {
+    const value = keyDrafts[slot].trim();
+    if (!value || keyBusy) return;
+    setKeyBusy(slot);
+    const res = await fetch("/api/admin/map/keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slot, value }),
+    }).catch(() => null);
+    setKeyBusy(null);
+    await applyKeysResponse(res, slot, "کلید ذخیره شد");
+  }
+
+  async function clearKey(slot: MapKeySlot) {
+    if (keyBusy) return;
+    setKeyBusy(slot);
+    setConfirmClear(null);
+    const res = await fetch("/api/admin/map/keys", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slot }),
+    }).catch(() => null);
+    setKeyBusy(null);
+    await applyKeysResponse(res, slot, "کلید حذف شد");
+  }
+
+  async function testKey(slot: MapKeySlot) {
+    if (keyBusy) return;
+    setKeyBusy(slot);
+    const typed = keyDrafts[slot].trim();
+    const res = await fetch("/api/admin/map/keys/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(typed ? { slot, value: typed } : { slot }),
+    }).catch(() => null);
+    setKeyBusy(null);
+    const j = (await res?.json().catch(() => ({}))) as { alive?: boolean; error?: string };
+    if (!res?.ok) return setKeyMsg((m) => ({ ...m, [slot]: friendlyError(j?.error, "آزمایش انجام نشد") }));
+    setKeyMsg((m) => ({
+      ...m,
+      [slot]: j.alive ? "اتصال برقرار است؛ کلید کار می‌کند" : "پاسخی از سرویس گرفته نشد؛ کلید را بررسی کنید",
+    }));
+  }
 
   useEffect(() => {
     // Deferred a tick so the async load's setState stays out of the effect body
@@ -248,6 +326,17 @@ export default function BasemapCard() {
       onClearAll={() => setSelected(new Set())}
       onBuild={() => void build()}
       onRefreshSweep={() => void refreshWithSweep()}
+      keys={keys}
+      keyDrafts={keyDrafts}
+      keyBusy={keyBusy}
+      keyMsg={keyMsg}
+      confirmClear={confirmClear}
+      onKeyDraft={(slot, v) => setKeyDrafts((d) => ({ ...d, [slot]: v }))}
+      onSaveKey={(slot) => void saveKey(slot)}
+      onClearKey={(slot) => void clearKey(slot)}
+      onTestKey={(slot) => void testKey(slot)}
+      onAskClear={(slot) => setConfirmClear(slot)}
+      onCancelClear={() => setConfirmClear(null)}
     />
   );
 }
@@ -271,6 +360,17 @@ interface ViewProps {
   onClearAll: () => void;
   onBuild: () => void;
   onRefreshSweep: () => void;
+  keys: KeysInfo | null;
+  keyDrafts: Record<MapKeySlot, string>;
+  keyBusy: MapKeySlot | null;
+  keyMsg: Partial<Record<MapKeySlot, string>>;
+  confirmClear: MapKeySlot | null;
+  onKeyDraft: (slot: MapKeySlot, v: string) => void;
+  onSaveKey: (slot: MapKeySlot) => void;
+  onClearKey: (slot: MapKeySlot) => void;
+  onTestKey: (slot: MapKeySlot) => void;
+  onAskClear: (slot: MapKeySlot) => void;
+  onCancelClear: () => void;
 }
 
 /** The presentational body of the basemap card, split out so the stateful container stays
@@ -313,6 +413,18 @@ function BasemapCardView(props: ViewProps) {
             منبع آفلاین (پشتیبان): {offlineProvider.label}{status?.offlineVersion ? ` · نسخهٔ ${status.offlineVersion}` : ""} — همیشه به‌روز نگه داشته می‌شود.
           </span>
         ) : null}
+      </div>
+
+
+      {/* Map API keys — masked status + set/clear/test. The full key is never shown
+          after saving; panel value wins over the server env copy (spec: docs/specs/map-api-keys-panel.md). */}
+      <div className="flex flex-col gap-[var(--space-2)] border-t border-[var(--border)] pt-[var(--space-3)]">
+        <span className="text-[length:var(--text-sm)] font-semibold text-text">کلیدهای سرویس نقشه</span>
+        <MapKeyRow label="Protomaps — وکتور تا زوم ۱۵" state={props.keys?.keys.protomaps ?? null} draft={props.keyDrafts.protomaps} busy={props.keyBusy === "protomaps"} msg={props.keyMsg.protomaps ?? null} confirming={props.confirmClear === "protomaps"} onDraft={(v) => props.onKeyDraft("protomaps", v)} onSave={() => props.onSaveKey("protomaps")} onClear={() => props.onClearKey("protomaps")} onTest={() => props.onTestKey("protomaps")} onAskClear={() => props.onAskClear("protomaps")} onCancelClear={props.onCancelClear} />
+        <MapKeyRow label="Stadia — رستر بالای زوم ۱۵" state={props.keys?.keys.stadia ?? null} draft={props.keyDrafts.stadia} busy={props.keyBusy === "stadia"} msg={props.keyMsg.stadia ?? null} confirming={props.confirmClear === "stadia"} onDraft={(v) => props.onKeyDraft("stadia", v)} onSave={() => props.onSaveKey("stadia")} onClear={() => props.onClearKey("stadia")} onTest={() => props.onTestKey("stadia")} onAskClear={() => props.onAskClear("stadia")} onCancelClear={props.onCancelClear} />
+        <span className="text-[length:var(--text-xs)] text-[var(--muted)]">
+          ایمیل تماس کاشی‌ها: {props.keys?.contactEmail ? <span dir="ltr">{props.keys.contactEmail}</span> : "تنظیم نشده"} — با routeflow secrets ست می‌شود.
+        </span>
       </div>
 
       {/* Version line */}
@@ -379,6 +491,69 @@ function BasemapCardView(props: ViewProps) {
         ) : null}
       </div>
     </section>
+  );
+}
+
+
+/** One masked key row: status chip, password draft, save/test/clear. Clear asks inline
+ *  (no modal) so the card stays one surface; the typed value survives a failed save. */
+function MapKeyRow({
+  label, state, draft, busy, msg, confirming, onDraft, onSave, onClear, onTest, onAskClear, onCancelClear,
+}: {
+  label: string;
+  state: MapKeyState | null;
+  draft: string;
+  busy: boolean;
+  msg: string | null;
+  confirming: boolean;
+  onDraft: (v: string) => void;
+  onSave: () => void;
+  onClear: () => void;
+  onTest: () => void;
+  onAskClear: () => void;
+  onCancelClear: () => void;
+}) {
+  const statusText = !state
+    ? "در حال بارگذاری…"
+    : state.source === "broken"
+      ? "کلید ذخیره‌شده خوانا نیست — دوباره وارد کنید"
+      : state.configured
+        ? `تنظیم شده ••••${state.last4 ?? ""}${state.source === "env" ? " · از سرور" : " · از پنل"}`
+        : "تنظیم نشده";
+  const clearable = state?.source === "db" || state?.source === "broken";
+  return (
+    <div className="flex flex-col gap-[var(--space-1)]">
+      <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+        <span className="text-[length:var(--text-sm)] text-[var(--muted)]">{label}</span>
+        <span className="text-[length:var(--text-xs)]" role="status">{statusText}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+        <input
+          type="password"
+          dir="ltr"
+          autoComplete="off"
+          value={draft}
+          disabled={busy}
+          onChange={(e) => onDraft(e.target.value)}
+          placeholder="کلید جدید…"
+          aria-label={`${label}: کلید جدید`}
+          className="min-h-[44px] min-w-[12rem] flex-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-surface px-[var(--space-3)] text-[length:var(--text-sm)]"
+        />
+        <button type="button" disabled={busy || !draft.trim()} onClick={onSave} className={`${BTN} bg-[var(--accent)] text-accent-ink`}>ثبت</button>
+        <button type="button" disabled={busy} onClick={onTest} className={BTN}>آزمایش اتصال</button>
+        {clearable && !confirming ? (
+          <button type="button" disabled={busy} onClick={onAskClear} className={BTN}>حذف</button>
+        ) : null}
+      </div>
+      {confirming ? (
+        <div className="flex flex-wrap items-center gap-[var(--space-2)] text-[length:var(--text-sm)]">
+          <span>کلید این سرویس حذف شود؟ (نسخهٔ سرور، اگر باشد، فعال می‌ماند)</span>
+          <button type="button" disabled={busy} onClick={onClear} className={`${BTN} border-[var(--danger)] text-[var(--danger)]`}>بله، حذف</button>
+          <button type="button" disabled={busy} onClick={onCancelClear} className={BTN}>انصراف</button>
+        </div>
+      ) : null}
+      {msg ? <p className="m-0 text-[length:var(--text-xs)] text-[var(--muted)]" role="status">{msg}</p> : null}
+    </div>
   );
 }
 
