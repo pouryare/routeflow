@@ -36,8 +36,9 @@ export function checkMapKey(value: unknown): { ok: true; key: string } | { ok: f
   return { ok: true, key };
 }
 
-/** The env value for a slot (the server-drawer copy), or null. */
-export function envMapKey(slot: MapKeySlot): string | null {
+/** The env value for a slot (the server-drawer copy), or null. Internal: callers outside
+ *  this module read the resolved value through mapKeyValues()/mapKeyState(). */
+function envMapKey(slot: MapKeySlot): string | null {
   const v = process.env[ENV_KEY[slot]]?.trim();
   return v ? v : null;
 }

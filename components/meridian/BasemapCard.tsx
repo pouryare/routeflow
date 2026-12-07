@@ -1,61 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/meridian/Icon";
-import { useToast } from "@/components/ToastProvider";
-import { friendlyError } from "@/lib/userMessage";
+
 import { IRAN_PROVINCES } from "@/lib/iranProvinces";
 import { IRAN_PROVINCE_SHAPES, IRAN_SHAPE_VIEWBOX } from "@/lib/iranProvinceShapes";
+import { useMapBuild, type ProviderInfo, type StatusInfo } from "@/components/meridian/useMapBuild";
+import { useMapKeys, type KeysInfo, type MapKeySlot, type MapKeyState } from "@/components/meridian/useMapKeys";
 
 const IRAN_PROVINCE_LIST = IRAN_PROVINCES.map((p) => ({ id: p.id, fa: p.fa }));
 
 const BTN =
   "inline-flex min-h-[44px] items-center justify-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--border)] px-[var(--space-4)] text-[length:var(--text-sm)]";
-
-interface ProvinceInfo {
-  id: string;
-  fa: string;
-  name: string;
-  version: string | null;
-  size: number | null;
-}
-interface ProviderInfo {
-  id: string;
-  label: string;
-  kind: "online" | "offline";
-  clustered: boolean;
-  tileTemplate: string;
-  available: boolean;
-}
-interface StatusInfo {
-  provider: string;
-  providers: ProviderInfo[];
-  latestVersion: string | null;
-  offlineVersion?: string | null;
-  provinces: ProvinceInfo[];
-}
-type MapKeySlot = "protomaps" | "stadia";
-interface MapKeyState {
-  configured: boolean;
-  source: "db" | "env" | "broken" | "none";
-  last4: string | null;
-  updatedBy: number | null;
-  updatedAt: string | null;
-}
-interface KeysInfo {
-  keys: Record<MapKeySlot, MapKeyState>;
-  contactEmail: string | null;
-}
-interface BuildLine {
-  phase: string;
-  percent?: number;
-  message?: string;
-  version?: string;
-  path?: string;
-  error?: string;
-  upToDate?: boolean;
-}
 
 const PHASE_LABEL: Record<string, string> = {
   resolve: "یافتن آخرین نسخه",
@@ -69,233 +25,18 @@ const PHASE_LABEL: Record<string, string> = {
   log: "گزارش",
 };
 
-/** The settings patch for picking a provider. Online sources (OpenFreeMap, VersaTiles) switch
- *  the resolver to online-first and set the live tile template; the offline source (Protomaps)
- *  switches to local-first so the retained archive serves tiles with no network. */
-function providerPatch(id: string, p: ProviderInfo | undefined): Record<string, unknown> {
-  const patch: Record<string, unknown> = { provider: id };
-  if (p && p.kind === "online" && p.tileTemplate) {
-    patch.mode = "online-first";
-    patch.onlineTiles = p.tileTemplate;
-  } else if (p && p.kind === "offline") {
-    patch.mode = "local-first";
-  }
-  return patch;
-}
-
-/** Run one streaming NDJSON build/refresh request, forwarding each line to `onLine` and
- *  returning whether it finished without an error line. Shared by build() and refreshWithSweep()
- *  so the component stays under the architecture function-length limit. */
-async function runBuildStream(
-  url: string,
-  body: unknown,
-  signal: AbortSignal,
-  onLine: (line: BuildLine & { swept?: number }) => void
-): Promise<boolean> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  }).catch(() => null);
-  if (!res?.ok || !res.body) return false;
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  let failed = false;
-  const handle = (line: BuildLine & { swept?: number }) => {
-    onLine(line);
-    if (line.phase === "error") failed = true;
-  };
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    const lines = buf.split("\n");
-    buf = lines.pop() ?? "";
-    for (const t of lines) if (t.trim()) { try { handle(JSON.parse(t) as BuildLine & { swept?: number }); } catch { /* ignore */ } }
-  }
-  return !failed;
-}
-
 /** The platform owner's basemap controls, on /admin/status: provider, provinces, build progress.
- *  A replaced archive is only read after `systemctl restart routeflow`, so the page says so. */
+ *  A replaced archive is only read after `systemctl restart routeflow`, so the page says so.
+ *  State and actions live in useMapBuild/useMapKeys; this container only composes them. */
 export default function BasemapCard() {
-  const router = useRouter();
-  const toast = useToast();
-  const [status, setStatus] = useState<StatusInfo | null>(null);
-  // Tehran is the common case (the existing basemap covers it), so it starts selected.
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(["tehran"]));
-  const [busy, setBusy] = useState(false);
-  const [phase, setPhase] = useState<string | null>(null);
-  const [percent, setPercent] = useState(0);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [version, setVersion] = useState<string | null>(null);
-  const [keys, setKeys] = useState<KeysInfo | null>(null);
-  // Typed key material lives only here, only until a save succeeds; never prefilled.
-  const [keyDrafts, setKeyDrafts] = useState<Record<MapKeySlot, string>>({ protomaps: "", stadia: "" });
-  const [keyBusy, setKeyBusy] = useState<MapKeySlot | null>(null);
-  const [keyMsg, setKeyMsg] = useState<Partial<Record<MapKeySlot, string>>>({});
-  const [confirmClear, setConfirmClear] = useState<MapKeySlot | null>(null);
-  const abort = useRef<AbortController | null>(null);
+  const build = useMapBuild();
+  const mapKeys = useMapKeys();
+  const { status, selected, busy, phase, percent, msg, version } = build;
 
-  const load = useCallback(async () => {
-    const res = await fetch("/api/admin/map/status").catch(() => null);
-    const j = (await res?.json().catch(() => ({}))) as StatusInfo | undefined;
-    if (res?.ok && j) {
-      setStatus(j);
-      setVersion(j.latestVersion);
-    }
-    const kres = await fetch("/api/admin/map/keys").catch(() => null);
-    const kj = (await kres?.json().catch(() => ({}))) as KeysInfo | undefined;
-    if (kres?.ok && kj && kj.keys) setKeys(kj);
-  }, []);
-
-  async function applyKeysResponse(res: Response | null, slot: MapKeySlot, okMsg: string) {
-    if (!res?.ok) {
-      const j = (await res?.json().catch(() => ({}))) as { error?: string };
-      setKeyMsg((m) => ({ ...m, [slot]: friendlyError(j?.error, "انجام نشد") }));
-      return;
-    }
-    const j = (await res.json().catch(() => ({}))) as KeysInfo;
-    if (j.keys) setKeys(j);
-    setKeyDrafts((d) => ({ ...d, [slot]: "" }));
-    setKeyMsg((m) => ({ ...m, [slot]: okMsg }));
-    toast(okMsg, "success");
-  }
-
-  async function saveKey(slot: MapKeySlot) {
-    const value = keyDrafts[slot].trim();
-    if (!value || keyBusy) return;
-    setKeyBusy(slot);
-    const res = await fetch("/api/admin/map/keys", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slot, value }),
-    }).catch(() => null);
-    setKeyBusy(null);
-    await applyKeysResponse(res, slot, "کلید ذخیره شد");
-  }
-
-  async function clearKey(slot: MapKeySlot) {
-    if (keyBusy) return;
-    setKeyBusy(slot);
-    setConfirmClear(null);
-    const res = await fetch("/api/admin/map/keys", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slot }),
-    }).catch(() => null);
-    setKeyBusy(null);
-    await applyKeysResponse(res, slot, "کلید حذف شد");
-  }
-
-  async function testKey(slot: MapKeySlot) {
-    if (keyBusy) return;
-    setKeyBusy(slot);
-    const typed = keyDrafts[slot].trim();
-    const res = await fetch("/api/admin/map/keys/test", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(typed ? { slot, value: typed } : { slot }),
-    }).catch(() => null);
-    setKeyBusy(null);
-    const j = (await res?.json().catch(() => ({}))) as { alive?: boolean; error?: string };
-    if (!res?.ok) return setKeyMsg((m) => ({ ...m, [slot]: friendlyError(j?.error, "آزمایش انجام نشد") }));
-    setKeyMsg((m) => ({
-      ...m,
-      [slot]: j.alive ? "اتصال برقرار است؛ کلید کار می‌کند" : "پاسخی از سرویس گرفته نشد؛ کلید را بررسی کنید",
-    }));
-  }
-
-  useEffect(() => {
-    // Deferred a tick so the async load's setState stays out of the effect body
-    // (react-hooks/set-state-in-effect), the same pattern as VerifyVisits.
-    const t = window.setTimeout(() => void load(), 0);
-    return () => { window.clearTimeout(t); abort.current?.abort(); };
-  }, [load]);
-
-  function toggle(id: string) {
-    setSelected((cur) => {
-      const next = new Set(cur);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  async function saveProvider(id: string) {
-    setBusy(true);
-    setMsg(null);
-    const p = status?.providers.find((x) => x.id === id);
-    const res = await fetch("/api/admin/map/settings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(providerPatch(id, p)),
-    }).catch(() => null);
-    setBusy(false);
-    if (!res?.ok) {
-      const j = (await res?.json().catch(() => ({}))) as { error?: string };
-      return setMsg(friendlyError(j?.error, "انجام نشد"));
-    }
-    await load();
-  }
-
-  async function build() {
-    if (selected.size === 0) return setMsg("اول یک یا چند استان را روی نقشه انتخاب کنید.");
-    setBusy(true);
-    setMsg(null);
-    setPhase("resolve");
-    setPercent(0);
-    abort.current = new AbortController();
-    const ok = await runBuildStream("/api/admin/map/build", { provinces: [...selected] }, abort.current.signal, (line) => {
-      if (line.phase) setPhase(line.phase);
-      if (typeof line.percent === "number") setPercent(line.percent);
-      if (line.version) setVersion(line.version);
-      if (line.phase === "done" && line.upToDate) setMsg(`این استان‌ها به‌روز هستند (نسخهٔ ${line.version}).`);
-      if (line.phase === "done" && !line.upToDate) setMsg("نقشه ساخته شد؛ برای استفاده، سرویس routeflow را ری‌استارت کنید.");
-      if (line.phase === "error") setMsg(friendlyError(line.error, "ساخت نقشه ناموفق بود"));
-    });
-    setBusy(false);
-    setPhase(null);
-    // Only a successful build refreshes the route; a failed one keeps the error message and
-    // the user's selection intact instead of firing a misleading success toast.
-    if (ok) {
-      toast("نقشه ساخته شد", "success");
-      await load();
-      router.refresh();
-    } else if (!msg) {
-      setMsg(friendlyError(null, "ساخت نقشه ناموفق بود"));
-    }
-  }
-
-  // Rebuild the offline archive for the selected provinces AND sweep the tiles of every
-  // deselected province, so the on-disk set matches the selection exactly.
-  async function refreshWithSweep() {
-    setBusy(true);
-    setMsg(null);
-    setPhase("resolve");
-    setPercent(0);
-    let swept = 0;
-    abort.current = new AbortController();
-    const ok = await runBuildStream("/api/admin/map/refresh", { keep: [...selected] }, abort.current.signal, (line) => {
-      if (line.phase) setPhase(line.phase);
-      if (typeof line.percent === "number") setPercent(line.percent);
-      if (line.version) setVersion(line.version);
-      if (typeof line.swept === "number") swept = line.swept;
-      if (line.phase === "done") setMsg(`منبع آفلاین به‌روز شد${swept ? ` · ${swept} استان پاک شد` : ""}؛ برای استفاده سرویس routeflow را ری‌استارت کنید.`);
-      if (line.phase === "error") setMsg(friendlyError(line.error, "به‌روزرسانی ناموفق بود"));
-    });
-    setBusy(false);
-    setPhase(null);
-    if (ok) {
-      toast("منبع آفلاین به‌روز شد", "success");
-      await load();
-      router.refresh();
-    } else if (!msg) {
-      setMsg(friendlyError(null, "به‌روزرسانی ناموفق بود"));
-    }
-  }
+  // Mount fetch: build status via the hook's effect; masked key state alongside it.
+  // (loadKeys is stable across renders, so this runs once.)
+  const { loadKeys } = mapKeys;
+  useEffect(() => { void loadKeys(); }, [loadKeys]);
 
   const downloaded = new Set(status?.provinces.filter((p) => p.version).map((p) => p.id) ?? []);
   const provider = status?.provider ?? "openfreemap";
@@ -320,23 +61,23 @@ export default function BasemapCard() {
       percent={percent}
       msg={msg}
       version={version}
-      onSaveProvider={(id) => void saveProvider(id)}
-      onToggle={toggle}
-      onSelectAll={() => setSelected(new Set(IRAN_PROVINCE_LIST.map((p) => p.id)))}
-      onClearAll={() => setSelected(new Set())}
-      onBuild={() => void build()}
-      onRefreshSweep={() => void refreshWithSweep()}
-      keys={keys}
-      keyDrafts={keyDrafts}
-      keyBusy={keyBusy}
-      keyMsg={keyMsg}
-      confirmClear={confirmClear}
-      onKeyDraft={(slot, v) => setKeyDrafts((d) => ({ ...d, [slot]: v }))}
-      onSaveKey={(slot) => void saveKey(slot)}
-      onClearKey={(slot) => void clearKey(slot)}
-      onTestKey={(slot) => void testKey(slot)}
-      onAskClear={(slot) => setConfirmClear(slot)}
-      onCancelClear={() => setConfirmClear(null)}
+      onSaveProvider={build.onSaveProvider}
+      onToggle={build.onToggle}
+      onSelectAll={build.onSelectAll}
+      onClearAll={build.onClearAll}
+      onBuild={build.onBuild}
+      onRefreshSweep={build.onRefreshSweep}
+      keys={mapKeys.keys}
+      keyDrafts={mapKeys.keyDrafts}
+      keyBusy={mapKeys.keyBusy}
+      keyMsg={mapKeys.keyMsg}
+      confirmClear={mapKeys.confirmClear}
+      onKeyDraft={mapKeys.onKeyDraft}
+      onSaveKey={mapKeys.onSaveKey}
+      onClearKey={mapKeys.onClearKey}
+      onTestKey={mapKeys.onTestKey}
+      onAskClear={mapKeys.onAskClear}
+      onCancelClear={mapKeys.onCancelClear}
     />
   );
 }
