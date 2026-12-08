@@ -2,6 +2,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { parseTileCoord, resolveTile, resolveMapTile, onlineCandidates, rasterHostUrls } from "@/lib/mapTiles";
 import type { MapSettings } from "@/lib/repo/mapSettings";
 import { BASEMAP_LABELS, protomapsStyle } from "@/lib/mapStyle";
+import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
 import { BASEMAPS } from "@/lib/mapLayers";
 import { markerImage } from "@/components/coverage/markerImages";
 
@@ -36,6 +37,15 @@ describe("the map style", () => {
     expect(JSON.stringify(style.layers)).toContain("name:fa");
     // Protomaps' Noto stacks would need a glyph server; only its Devanagari case remains.
     expect(JSON.stringify(style.layers)).not.toMatch(/Noto Sans (Regular|Medium|Italic)/);
+  });
+
+  it("produces a spec-valid style for every flavour (no nested zoom expressions)", () => {
+    // Regression: the deep-zoom fade once wrapped library paint values that
+    // already contained a zoom interpolate, which the style spec forbids
+    // ("Only one zoom-based subexpression") — MapLibre then refused the whole
+    // style and the production map rendered blank with zero tile requests.
+    const errors = BASEMAPS.flatMap((b) => validateStyleMin(protomapsStyle(b.flavor, origin, { labels: b.hasLabels })));
+    expect(errors.filter((e) => e.severity === "error")).toEqual([]);
   });
 
   it("keeps the label layer that app data is drawn under, even when names are off", () => {
