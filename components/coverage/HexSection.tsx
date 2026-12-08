@@ -149,7 +149,7 @@ function HexAreaList({
               </button>
               <button
                 type="button"
-                aria-label={`پیوند محدودهٔ ${a.name}`}
+                aria-label={`لینک محدودهٔ ${a.name}`}
                 onClick={() => void copyAreaLink(a)}
                 className={`${rowBtn} min-w-[44px] justify-center`}
               >
