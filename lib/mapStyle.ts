@@ -40,7 +40,12 @@ const FADE_KEY: Record<string, string> = {
 
 export function protomapsStyle(flavor: MapFlavor, origin: string, opts: { labels?: boolean } = {}): StyleSpecification {
   const colours = { ...namedFlavor(flavor), regular: REGULAR, bold: BOLD, italic: REGULAR };
-  const all = layers("protomaps", colours, { lang: "fa" });
+  // The library's opaque background layer must stop where the deep raster starts:
+  // drawn above deep-raster without an opacity to fade, it would paint over the
+  // raster at z>15 and the deep map would look like a flat colour.
+  const all = layers("protomaps", colours, { lang: "fa" }).map((l) =>
+    l.type === "background" ? { ...l, maxzoom: 15 } : l,
+  );
   const dark = flavor === "dark" || flavor === "black";
   const fade = (l: (typeof all)[number]) => {
     const key = FADE_KEY[l.type];
