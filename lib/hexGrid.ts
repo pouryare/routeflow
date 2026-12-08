@@ -73,7 +73,7 @@ export function isHexCellId(v: unknown): v is string {
 /** Dedupes and validates a client-supplied cell list; throws a Persian message
  *  the API can return verbatim. Caps the area size so one save can't write
  *  unbounded rows. */
-const HEX_AREA_MAX_CELLS = 2000;
+export const HEX_AREA_MAX_CELLS = 2000;
 
 export function parseHexCellList(v: unknown): string[] {
   if (!Array.isArray(v) || v.length === 0) throw new Error("حداقل یک خانه انتخاب کنید");
