@@ -39,6 +39,18 @@ export function hexCenter(h3: string): { lat: number; lng: number } {
   return { lat, lng };
 }
 
+/** The cell containing a point, or null for a point off the planet. Map clicks
+ *  and paint strokes feed raw pointer coordinates through this, so a stray
+ *  unproject must never throw inside a map handler. */
+export function latLngToCellSafe(lat: number, lng: number, res: number): string | null {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  try {
+    return latLngToCell(lat, lng, res);
+  } catch {
+    return null;
+  }
+}
+
 /** Five colour steps, light to dark by quantile of the cells' values: a map with one very busy cell
  *  would otherwise paint every other cell the palest step. Returns the step 0..4 for each value. */
 export function hexSteps(values: number[], steps = 5): number[] {

@@ -17,6 +17,7 @@ export const TENANT_TABLES = [
   "period_openings",
   "year_closes",
   "saved_views",
+  "hex_areas",
   "cash_refunds",
   "deposit_slips",
   "payment_promises",

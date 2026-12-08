@@ -93,8 +93,10 @@ import { MapWatcher, FitToCustomers } from "@/components/coverage/mapParts";
 import CheckField from "@/components/CheckField";
 import HexSection from "@/components/coverage/HexSection";
 import { useHexCells } from "@/components/coverage/useHexCells";
-import { HEX_RES_DEFAULT } from "@/lib/h3";
+import { HEX_RES_DEFAULT, latLngToCellSafe } from "@/lib/h3";
 import type { HexMetric } from "@/lib/repo/hexMap";
+import type { HexArea } from "@/lib/hexGrid";
+import { addHexCells, toggleHexCell } from "@/lib/hexGrid";
 import { onLive } from "@/lib/live/client";
 
 const HeatmapLayer = dynamic(() => import("./HeatmapLayer"), { ssr: false });
@@ -195,6 +197,53 @@ export default function CoverageMap({
   const [hexRes, setHexRes] = useState<number>(HEX_RES_DEFAULT);
   const [hexDays, setHexDays] = useState(90);
   const hex = useHexCells(hexOn, hexMetric, hexRes, hexDays);
+  // Painting, saved areas and the active-area filter. The working selection is
+  // one stroke at a time for undo; the active area, once loaded, filters the
+  // map exactly like the ?c= list filter does.
+  const [hexPaintMode, setHexPaintMode] = useState(false);
+  const [hexSelected, setHexSelected] = useState<ReadonlySet<string>>(new Set());
+  const hexUndoRef = useRef<Set<string>>(new Set());
+  const [hexAreas, setHexAreas] = useState<HexArea[]>([]);
+  const [hexAreasLoading, setHexAreasLoading] = useState(true);
+  const [hexAreasError, setHexAreasError] = useState<string | null>(null);
+  const [activeHexArea, setActiveHexArea] = useState<HexArea | null>(null);
+  const [hexTooZoomedOut, setHexTooZoomedOut] = useState(false);
+  const loadHexAreas = useCallback(async () => {
+    if (!canHex || !hexOn) return;
+    try {
+      const res = await fetch("/api/map/hex-areas");
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) throw new Error();
+      setHexAreas(data.areas ?? []);
+      setHexAreasError(null);
+    } catch {
+      setHexAreasError("محدوده‌های ذخیره‌شده خوانده نشدند؛ دوباره تلاش کنید");
+    } finally {
+      setHexAreasLoading(false);
+    }
+  }, [canHex, hexOn]);
+  useRunAfterMount(loadHexAreas);
+  const toggleHex = useCallback((h3: string) => {
+    setHexSelected((prev) => toggleHexCell(prev, h3));
+    hexUndoRef.current = new Set([h3]);
+  }, []);
+  const toggleHexMany = useCallback((cells: string[]) => {
+    hexUndoRef.current = new Set(cells);
+    setHexSelected((prev) => addHexCells(prev, cells));
+  }, []);
+  const undoHexStroke = useCallback(() => {
+    const last = hexUndoRef.current;
+    if (last.size === 0) return;
+    setHexSelected((prev) => {
+      const next = new Set(prev);
+      for (const h3 of last) {
+        if (next.has(h3)) next.delete(h3);
+        else next.add(h3);
+      }
+      return next;
+    });
+    hexUndoRef.current = new Set();
+  }, []);
   /* One basemap per skin (lib/mapLayers.ts, BasemapBySkin): the map follows the
      light/dark switch like every other surface. */
   const [skin] = useTheme();
@@ -278,6 +327,63 @@ export default function CoverageMap({
     customerList.current = data.customers ?? [];
     setCustomers(customerList.current);
   }, []);
+
+  const saveHexArea = useCallback(async (input: { name: string; visibility: "private" | "shared"; group_id: number | null }) => {
+    const cells = [...hexSelected];
+    if (cells.length === 0) return false;
+    try {
+      const res = await fetch("/api/map/hex-areas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: input.name, res: hexRes, visibility: input.visibility, group_id: input.group_id, cells }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        toast(data?.error ?? "محدوده ذخیره نشد؛ دوباره تلاش کنید", "error");
+        return false;
+      }
+      await loadHexAreas();
+      return true;
+    } catch {
+      toast("محدوده ذخیره نشد؛ اینترنت را بررسی کنید", "error");
+      return false;
+    }
+  }, [hexSelected, hexRes, loadHexAreas, toast]);
+  const deleteHexArea = useCallback(async (area: HexArea) => {
+    try {
+      const res = await fetch(`/api/map/hex-areas?id=${area.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        toast(data?.error ?? "محدوده حذف نشد؛ دوباره تلاش کنید", "error");
+        return false;
+      }
+      if (activeHexArea?.id === area.id) setActiveHexArea(null);
+      await loadHexAreas();
+      return true;
+    } catch {
+      toast("محدوده حذف نشد؛ دوباره تلاش کنید", "error");
+      return false;
+    }
+  }, [activeHexArea, loadHexAreas, toast]);
+  const assignHexArea = useCallback(async (area: HexArea) => {
+    try {
+      const res = await fetch("/api/map/hex-areas", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ area_id: area.id }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        toast(data?.error ?? "انتقال انجام نشد؛ دوباره تلاش کنید", "error");
+        return null;
+      }
+      await loadCustomers();
+      return { moved: Number(data.moved ?? 0) };
+    } catch {
+      toast("انتقال انجام نشد؛ دوباره تلاش کنید", "error");
+      return null;
+    }
+  }, [loadCustomers, toast]);
 
   useEffect(() => {
     // Static reference boundary, not a district row -- purely a visual anchor, never editable.
@@ -504,9 +610,13 @@ export default function CoverageMap({
     return customers.filter((c) => {
       if (listIds && !listIds.has(c.id)) return false;
       if (salespersonFilter.size > 0 && !salespersonFilter.has(c.salesperson ?? "")) return false;
+      if (activeHexArea && c.lat && c.lng) {
+        const cell = latLngToCellSafe(c.lat, c.lng, activeHexArea.res);
+        if (!cell || !activeHexArea.cells.includes(cell)) return false;
+      }
       return true;
     });
-  }, [customers, salespersonFilter, listIds]);
+  }, [customers, salespersonFilter, listIds, activeHexArea]);
 
   const nearbyCustomers = useMemo(() => {
     if (!myPosition) return [];
@@ -1073,6 +1183,43 @@ export default function CoverageMap({
             </button>
           </section>
         ) : null}
+        {activeHexArea ? (
+          <section className="card flex flex-col gap-[var(--space-2)] p-[var(--space-3)]" data-tour="hex:active-area">
+            <p className="m-0 text-[length:var(--text-sm)]">
+              محدودهٔ «{activeHexArea.name}» فعال است — فقط {faNum(filteredCustomers.length)} مشتریِ داخل آن روی نقشه است.
+            </p>
+            <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+              <button type="button" onClick={() => setActiveHexArea(null)} className="inline-flex min-h-[44px] items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--border)] px-[var(--space-3)] text-[length:var(--text-sm)]">
+                <Icon name="x" size="md" />
+                نمایش همهٔ مشتری‌ها
+              </button>
+              <button
+                type="button"
+                data-tour="hex:plan-area"
+                onClick={async () => {
+                  const ids = filteredCustomers.filter((c) => c.lat && c.lng).map((c) => c.id);
+                  if (ids.length === 0) { toast("مشتری‌ای در این محدوده نیست که برنامه‌ریزی شود.", "error"); return; }
+                  try {
+                    const res = await fetch("/api/visit-plans/bulk", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ customer_ids: ids, planned_date: tehranTodayIso() }),
+                    });
+                    const data = await res.json().catch(() => null);
+                    if (!res.ok || !data?.ok) throw new Error();
+                    toast(`${faNum(data.added)} مشتری به برنامهٔ امروز اضافه شد${data.skipped ? ` — ${faNum(data.skipped)} مشتری از قبل در برنامه بود` : ""}.`, "success");
+                  } catch {
+                    toast("به برنامه اضافه نشد؛ دوباره تلاش کنید", "error");
+                  }
+                }}
+                className="inline-flex min-h-[44px] items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-accent bg-accent px-[var(--space-3)] text-[length:var(--text-sm)] font-medium text-accent-ink"
+              >
+                <Icon name="calendar-plus" size="md" />
+                افزودن مشتری‌های محدوده به برنامهٔ امروز
+              </button>
+            </div>
+          </section>
+        ) : null}
         <CustomerFilters
           salespeople={salespeople}
           salespersonFilter={salespersonFilter}
@@ -1166,6 +1313,15 @@ export default function CoverageMap({
             on={hexOn} onOpenLayers={() => setLayersOpen(true)}
             metric={hexMetric} setMetric={setHexMetric} res={hexRes} setRes={setHexRes} days={hexDays} setDays={setHexDays}
             loading={hex.loading} error={hex.error} cellCount={hex.cells.length}
+            paintMode={hexPaintMode} setPaintMode={setHexPaintMode} selectedCount={hexSelected.size}
+            onUndoStroke={undoHexStroke}
+            onClearSelection={() => { setHexSelected(new Set()); hexUndoRef.current = new Set(); }}
+            onSaveArea={saveHexArea}
+            areas={hexAreas} areasLoading={hexAreasLoading} areasError={hexAreasError}
+            activeAreaId={activeHexArea?.id ?? null}
+            onLoadArea={(a) => setActiveHexArea((prev) => (prev?.id === a.id ? null : a))}
+            onDeleteArea={deleteHexArea} onAssignArea={assignHexArea}
+            tooZoomedOut={hexTooZoomedOut} groups={groups} isOwnerRole={isOwner(role)}
           />
         )}
 
@@ -1221,7 +1377,7 @@ export default function CoverageMap({
             beforeId={BASEMAP_LABELS}
           />
 
-          {layers.districts && (
+          {layers.districts && !hexOn && (
             <DistrictLayer
               mantaghe={mantagheFeatures}
               mahalle={mahalleFeatures}
@@ -1242,7 +1398,15 @@ export default function CoverageMap({
               read as a route rather than an arbitrary rectangle. */}
           <CorridorBandLayer corridorOn={corridorOn} corridorEnds={corridorEnds} corridorBand={corridorBand} corridorPath={corridorPath} lightGround={activeBasemap.ground === "light"} beforeId={BASEMAP_LABELS} />
 
-          {hexOn && <HexLayer cells={hex.cells} metric={hexMetric} beforeId={BASEMAP_LABELS} />}
+          {hexOn && (
+            <HexLayer
+              cells={hex.cells} metric={hexMetric} res={hexRes}
+              paintMode={hexPaintMode} selectedCells={hexSelected}
+              onToggleCell={toggleHex} onToggleMany={toggleHexMany}
+              savedAreaCells={activeHexArea?.cells ?? null} savedAreaRes={activeHexArea?.res ?? null}
+              beforeId={BASEMAP_LABELS} onTooZoomedOut={setHexTooZoomedOut}
+            />
+          )}
 
           {heatmapOn && <HeatmapLayer customers={filteredCustomers} weightByDebt={heatmapByDebt} beforeId={BASEMAP_LABELS} />}
 
@@ -1317,6 +1481,7 @@ export default function CoverageMap({
         <DistrictEditor
           district={selectedDistrict}
           money={moneyByDistrict.get(selectedDistrict.properties.id)}
+          customers={customers.filter((c) => c.district_id === selectedDistrict.properties.id && c.lat && c.lng)}
           onClose={() => setSelectedDistrict(null)}
           onReminderAdded={loadReminders}
           onSaved={() => {

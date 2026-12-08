@@ -904,6 +904,23 @@ export interface Groups {
   slug: string;
 }
 
+export interface HexAreaCells {
+  area_id: number;
+  h3: string;
+}
+
+export interface HexAreas {
+  created_at: Generated<Timestamp>;
+  created_by: number;
+  group_id: number | null;
+  id: Generated<number>;
+  name: string;
+  organization_id: number;
+  res: number;
+  updated_at: Generated<Timestamp>;
+  visibility: Generated<string>;
+}
+
 export interface Holidays {
   created_at: string;
   is_lunar: Generated<number>;
@@ -2558,6 +2575,8 @@ export interface DB {
   forecast_models: ForecastModels;
   forecasts: Forecasts;
   groups: Groups;
+  hex_area_cells: HexAreaCells;
+  hex_areas: HexAreas;
   holidays: Holidays;
   idempotency_keys: IdempotencyKeys;
   journals: Journals;

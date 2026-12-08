@@ -115,6 +115,19 @@ export async function addPlan(
   return Number(result.lastInsertRowid);
 }
 
+/** Customer ids among `customerIds` that already have a visit plan on `plannedDate`. */
+export async function plannedCustomerIds(customerIds: number[], plannedDate: string): Promise<Set<number>> {
+  if (customerIds.length === 0) return new Set();
+  const placeholders = customerIds.map(() => "?").join(",");
+  const rows = (await getDb()
+    .prepare(
+      `SELECT entity_id FROM visit_plans
+        WHERE entity_type = 'customer' AND planned_date = ? AND entity_id IN (${placeholders})`,
+    )
+    .all(plannedDate, ...customerIds)) as unknown as { entity_id: number }[];
+  return new Set(rows.map((r) => Number(r.entity_id)));
+}
+
 /** The entity a plan points at, for the caller's reach check; undefined when there is no such plan. */
 export async function planEntity(id: number): Promise<{ entity_type: string; entity_id: number } | undefined> {
   return await getDb().prepare("SELECT entity_type, entity_id FROM visit_plans WHERE id = ?").get(id) as
