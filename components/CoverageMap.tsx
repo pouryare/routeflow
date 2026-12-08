@@ -227,9 +227,17 @@ export default function CoverageMap({
     setHexSelected((prev) => toggleHexCell(prev, h3));
     hexUndoRef.current = new Set([h3]);
   }, []);
-  const toggleHexMany = useCallback((cells: string[]) => {
+  const commitHexStroke = useCallback((cells: string[], mode: "add" | "remove") => {
     hexUndoRef.current = new Set(cells);
-    setHexSelected((prev) => addHexCells(prev, cells));
+    if (mode === "add") {
+      setHexSelected((prev) => addHexCells(prev, cells));
+    } else {
+      setHexSelected((prev) => {
+        const next = new Set(prev);
+        for (const h3 of cells) next.delete(h3);
+        return next;
+      });
+    }
   }, []);
   const undoHexStroke = useCallback(() => {
     const last = hexUndoRef.current;
@@ -1401,8 +1409,8 @@ export default function CoverageMap({
           {hexOn && (
             <HexLayer
               cells={hex.cells} metric={hexMetric} res={hexRes}
-              paintMode={hexPaintMode} selectedCells={hexSelected}
-              onToggleCell={toggleHex} onToggleMany={toggleHexMany}
+              selectedCells={hexSelected}
+              onToggleCell={toggleHex} onCommitStroke={commitHexStroke}
               savedAreaCells={activeHexArea?.cells ?? null} savedAreaRes={activeHexArea?.res ?? null}
               beforeId={BASEMAP_LABELS} onTooZoomedOut={setHexTooZoomedOut}
             />
