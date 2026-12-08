@@ -39,6 +39,13 @@ describe("the map style", () => {
     expect(JSON.stringify(style.layers)).not.toMatch(/Noto Sans (Regular|Medium|Italic)/);
   });
 
+  it("ends the opaque background at zoom 15 so it cannot paint over the deep raster", () => {
+    const style = protomapsStyle("dark", origin);
+    const bg = style.layers.find((l) => l.type === "background");
+    expect(bg?.maxzoom).toBe(15);
+    expect(style.layers[0].id).toBe("deep-raster");
+  });
+
   it("produces a spec-valid style for every flavour (no nested zoom expressions)", () => {
     // Regression: the deep-zoom fade once wrapped library paint values that
     // already contained a zoom interpolate, which the style spec forbids

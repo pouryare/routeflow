@@ -68,6 +68,7 @@ export default function AppMap({
       dragRotate={false}
       pitchWithRotate={false}
       touchPitch={false}
+      maxZoom={19}
       attributionControl={{ compact: true }}
       onLoad={(e) => {
         e.target.touchZoomRotate.disableRotation();
