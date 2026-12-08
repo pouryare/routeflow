@@ -12,12 +12,14 @@ import AddReminder from "./AddReminder";
 import PhotoGallery from "./PhotoGallery";
 import { useToast } from "./ToastProvider";
 import { Icon } from "@/components/meridian/Icon";
+import { tehranTodayIso } from "@/lib/jalali";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
 
 export default function DistrictEditor({
   district,
   money,
+  customers,
   onClose,
   onSaved,
   onReminderAdded,
@@ -25,6 +27,8 @@ export default function DistrictEditor({
   district: DistrictFeature;
   /** U2: what is owed in this district; left out when nothing is. */
   money?: DistrictMoney;
+  /** This district's customers, for the plan-today handoff. Left out where the caller has none. */
+  customers?: { id: number }[];
   onClose: () => void;
   onSaved: () => void;
   onReminderAdded?: () => void;
@@ -60,6 +64,30 @@ export default function DistrictEditor({
       <p className="mb-3 mt-0 text-[length:var(--text-sm)] text-text-muted" data-tour="district-money">
         {money ? `${faNum(money.owed)} تومان بدهی، ${faNum(money.old)} تومان بیش از ۳۰ روز، ${faNum(money.shops)} مغازه` : "بدهی‌ای در این منطقه نیست"}
       </p>
+      {customers && customers.length > 0 && (
+        <button
+          type="button"
+          data-tour="district:plan-today"
+          onClick={async () => {
+            try {
+              const res = await fetch("/api/visit-plans/bulk", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ customer_ids: customers.map((c) => c.id), planned_date: tehranTodayIso() }),
+              });
+              const data = await res.json().catch(() => null);
+              if (!res.ok || !data?.ok) throw new Error();
+              toast(`${faNum(data.added)} مشتری به برنامهٔ امروز اضافه شد${data.skipped ? ` — ${faNum(data.skipped)} مشتری از قبل در برنامه بود` : ""}.`, "success");
+            } catch {
+              toast("به برنامه اضافه نشد؛ دوباره تلاش کنید", "error");
+            }
+          }}
+          className="mb-3 inline-flex min-h-[44px] items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-accent bg-accent px-[var(--space-3)] text-[length:var(--text-sm)] font-medium text-accent-ink"
+        >
+          <Icon name="calendar" size="sm" />
+          افزودن مشتری‌های این منطقه به برنامهٔ امروز
+        </button>
+      )}
       <label className="mb-1.5 block text-[length:var(--text-sm)] font-medium text-text">وضعیت پوشش</label>
       <ChipGroup
         wrap
