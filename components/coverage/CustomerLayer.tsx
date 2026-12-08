@@ -15,6 +15,73 @@ import { pinActions } from "@/lib/pinFan";
 import { usePinHold } from "./usePinHold";
 import type { NavAppId } from "@/lib/navApps";
 
+type HaloCustomer = { lat: number; lng: number; last_purchase_date?: string | null };
+
+/** One closed ring of 24 points, ~180 m wide at Tehran's latitude — the halo
+ *  geometry under a pin (circle layers have no dasharray in MapLibre). */
+function haloRing(p: LatLng): GeoJSON.Polygon {
+  const coords: GeoJSON.Position[] = [];
+  const r = 0.0016;
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    coords.push([p.lng + r * Math.cos(a), p.lat + r * Math.sin(a)]);
+  }
+  return { type: "Polygon", coordinates: [coords] };
+}
+
+/** The recency-halo feature collection: one ring per customer, tagged with
+ *  its recency bucket so the layer paint can differ per bucket. */
+function haloFeatures(customers: readonly HaloCustomer[]): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
+  const now = `${tehranTodayIso()}T12:00:00Z`;
+  return {
+    type: "FeatureCollection",
+    features: customers.map((c) => {
+      const bucket: RecencyBucket = recencyBucket(c.last_purchase_date ?? null, now);
+      return { type: "Feature", properties: { bucket }, geometry: haloRing(c) };
+    }),
+  };
+}
+
+/** The pin feature collection: one point per customer, coloured and (when
+ *  shaped markers are on) shaped by the same colour the legend explains. */
+function pinFeatures(
+  customers: readonly (HaloCustomer & { id: number; business_name: string })[],
+  colorOf: (c: MapCustomer) => string,
+  shaped: boolean,
+): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  return {
+    type: "FeatureCollection",
+    features: customers.map((c) => {
+      const color = colorOf(c as MapCustomer);
+      return {
+        type: "Feature",
+        id: c.id,
+        properties: { id: c.id, color, shape: shaped ? shapeForColor(color) : "diamond", name: c.business_name },
+        geometry: { type: "Point", coordinates: [c.lng, c.lat] },
+      };
+    }),
+  };
+}
+
+/** Registers the SDF marker-shape images on the map style, and again after
+ *  every basemap switch (images belong to the style, so a switch loses them). */
+function useMarkerImages(map: ReturnType<typeof useMap>["current"]) {
+  useEffect(() => {
+    if (!map) return;
+    const add = () => {
+      for (const shape of MARKER_SHAPES) {
+        const id = `marker-${shape}`;
+        if (!map.hasImage(id)) map.addImage(id, markerImage(shape), { sdf: true, pixelRatio: 2 });
+      }
+    };
+    add();
+    map.on("styledata", add);
+    return () => {
+      map.off("styledata", add);
+    };
+  }, [map]);
+}
+
 export const CUSTOMER_LAYER = "customers";
 export const CLUSTER_LAYER = "customer-clusters";
 
@@ -46,21 +113,7 @@ export default function CustomerLayer({
   const { current: map } = useMap();
   const [stack, setStack] = useState<{ lat: number; lng: number; members: (MapCustomer & { lat: number; lng: number })[] } | null>(null);
 
-  // The shape images belong to the style, so they are added again after a basemap switch.
-  useEffect(() => {
-    if (!map) return;
-    const add = () => {
-      for (const shape of MARKER_SHAPES) {
-        const id = `marker-${shape}`;
-        if (!map.hasImage(id)) map.addImage(id, markerImage(shape), { sdf: true, pixelRatio: 2 });
-      }
-    };
-    add();
-    map.on("styledata", add);
-    return () => {
-      map.off("styledata", add);
-    };
-  }, [map]);
+  useMarkerImages(map);
 
   const [fan, setFan] = useState<(MapCustomer & { lat: number; lng: number }) | null>(null);
 
@@ -68,39 +121,9 @@ export default function CustomerLayer({
   const justHeld = usePinHold(map, byId, setFan);
   // Recency halo: a small ring under each pin. Dash/width differ per bucket
   // so freshness never rides on colour alone. Purchase recency comes from
-  // the already-loaded customer rows. (Circle layers have no dasharray in
-  // MapLibre, hence line rings over generated circle polygons.)
-  const haloData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Polygon>>(() => {
-    const now = `${tehranTodayIso()}T12:00:00Z`;
-    const ring = (p: LatLng): GeoJSON.Polygon => {
-      const coords: GeoJSON.Position[] = [];
-      const r = 0.0016;
-      for (let i = 0; i <= 24; i++) {
-        const a = (i / 24) * Math.PI * 2;
-        coords.push([p.lng + r * Math.cos(a), p.lat + r * Math.sin(a)]);
-      }
-      return { type: "Polygon", coordinates: [coords] };
-    };
-    return {
-      type: "FeatureCollection",
-      features: customers.map((c) => {
-        const bucket: RecencyBucket = recencyBucket(c.last_purchase_date ?? null, now);
-        return { type: "Feature", properties: { bucket }, geometry: ring(c) };
-      }),
-    };
-  }, [customers]);
-  const data = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => ({
-    type: "FeatureCollection",
-    features: customers.map((c) => {
-      const color = colorOf(c);
-      return {
-        type: "Feature",
-        id: c.id,
-        properties: { id: c.id, color, shape: shaped ? shapeForColor(color) : "diamond", name: c.business_name },
-        geometry: { type: "Point", coordinates: [c.lng, c.lat] },
-      };
-    }),
-  }), [customers, colorOf, shaped]);
+  // the already-loaded customer rows.
+  const haloData = useMemo(() => haloFeatures(customers), [customers]);
+  const data = useMemo(() => pinFeatures(customers, colorOf, shaped), [customers, colorOf, shaped]);
 
   useEffect(() => {
     if (!map) return;

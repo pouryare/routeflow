@@ -24,6 +24,285 @@ const METRICS: { id: HexMetric; label: string }[] = [
 ];
 const DAYS = [30, 90, 180];
 
+const ROW_BTN =
+  "inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-[var(--radius-md)] border border-border px-2.5 text-[length:var(--text-sm)] text-text";
+
+/** One saved-area row: load/unload for everyone who can see it, copy-link and
+ *  the coverage count for everyone; rename/clone/merge/delete only when the
+ *  signed-in user created the area. */
+function HexAreaRow({
+  area,
+  active,
+  mine,
+  coverage,
+  groupName,
+  isOwnerRole,
+  onLoadArea,
+  onDeleteArea,
+  onAssignArea,
+  onCloneArea,
+  onOpenRename,
+  onOpenMerge,
+}: {
+  area: HexArea;
+  active: boolean;
+  mine: boolean;
+  coverage: number | undefined;
+  groupName: string | undefined;
+  isOwnerRole: boolean;
+  onLoadArea: (area: HexArea) => void;
+  onDeleteArea: (area: HexArea) => Promise<boolean>;
+  onAssignArea: (area: HexArea) => Promise<{ moved: number } | null>;
+  onCloneArea: (area: HexArea) => Promise<number | null>;
+  onOpenRename: (area: HexArea) => void;
+  onOpenMerge: (area: HexArea) => void;
+}) {
+  const toast = useToast();
+  const a = area;
+
+  async function copyAreaLink() {
+    const url = absoluteMapLink({ hexAreaId: a.id }, "/crm/coverage-map");
+    const ok = await copyText(url);
+    toast(ok ? "لینک محدوده کپی شد." : "کپی لینک ممکن نبود.", ok ? "success" : "error");
+  }
+
+  return (
+    <li className="flex flex-col gap-[var(--space-2)] rounded-[var(--radius-md)] border border-border px-2 py-1.5">
+      <span className="min-w-0">
+        <span className="block truncate text-[length:var(--text-sm)] text-text">{a.name}</span>
+        <span className="block text-[length:var(--text-xs)] text-text-faint">
+          {faNum(a.cells.length)} خانه
+          {a.visibility === "shared" ? " · همگانی" : " · فقط شما"}
+          {a.group_id !== null ? ` · ${groupName ?? "گروه"}` : ""}
+          {coverage !== undefined ? ` · ${faNum(coverage)} مشتری` : ""}
+          {active ? " · فعال" : ""}
+        </span>
+      </span>
+      <span className="flex flex-wrap items-center gap-[var(--space-2)]">
+        <button
+          type="button"
+          data-tour="hex:load-area"
+          aria-pressed={active}
+          onClick={() => onLoadArea(a)}
+          className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-[var(--radius-md)] border px-2.5 text-[length:var(--text-sm)] ${active ? "border-accent bg-accent font-medium text-accent-ink" : "border-border text-text"}`}
+        >
+          <Icon name="eye" size="sm" />
+          {active ? "خاموش‌کردن" : "نمایش"}
+        </button>
+        <button type="button" aria-label={`لینک محدودهٔ ${a.name}`} onClick={() => void copyAreaLink()} className={`${ROW_BTN} min-w-[44px] justify-center`}>
+          <Icon name="link" size="sm" />
+        </button>
+        {mine && (
+          <>
+            <button type="button" aria-label={`ویرایش نام محدودهٔ ${a.name}`} onClick={() => onOpenRename(a)} className={`${ROW_BTN} min-w-[44px] justify-center`}>
+              <Icon name="edit" size="sm" />
+            </button>
+            <button
+              type="button"
+              aria-label={`کپی از محدودهٔ ${a.name}`}
+              onClick={async () => {
+                const id = await onCloneArea(a);
+                if (id !== null) toast(`کپی «${a.name}» ساخته شد.`, "success");
+              }}
+              className={`${ROW_BTN} min-w-[44px] justify-center`}
+            >
+              <Icon name="copy" size="sm" />
+            </button>
+            <button type="button" aria-label={`ادغام محدوده با ${a.name}`} onClick={() => onOpenMerge(a)} className={`${ROW_BTN} min-w-[44px] justify-center`}>
+              <Icon name="grid" size="sm" />
+            </button>
+          </>
+        )}
+        {a.group_id !== null && isOwnerRole && (
+          <button
+            type="button"
+            onClick={async () => {
+              const r = await onAssignArea(a);
+              if (r) toast(`مشتری‌های «${a.name}» به گروه منتقل شدند — ${faNum(r.moved)} مشتری جابه‌جا شد.`, "success");
+            }}
+            className={ROW_BTN}
+          >
+            <Icon name="refresh" size="sm" />
+            انتقال مشتری‌ها
+          </button>
+        )}
+        {mine && (
+          <button
+            type="button"
+            aria-label={`حذف محدودهٔ ${a.name}`}
+            onClick={async () => {
+              if (await onDeleteArea(a)) toast(`محدودهٔ «${a.name}» حذف شد.`, "success");
+            }}
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-border text-crit"
+          >
+            <Icon name="trash" size="sm" />
+          </button>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** Rename sheet for one saved area. Opens with the current name; the sheet
+ *  itself owns the draft, the validation error and the saving flag. */
+function RenameHexAreaSheet({
+  area,
+  onClose,
+  onRename,
+}: {
+  area: HexArea | null;
+  onClose: () => void;
+  onRename: (area: HexArea, name: string) => Promise<boolean>;
+}) {
+  const toast = useToast();
+  const open = area !== null;
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [seededFor, setSeededFor] = useState<number | null>(null);
+
+  // Seed the draft when a different area opens the sheet.
+  if (open && seededFor !== area.id) {
+    setSeededFor(area.id);
+    setName(area.name);
+    setError(null);
+  }
+
+  async function save() {
+    const a = area;
+    const trimmed = name.trim();
+    if (!a) return;
+    if (trimmed.length < 1 || trimmed.length > 80) {
+      setError("نام محدوده را بنویسید (تا ۸۰ حرف).");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const ok = await onRename(a, trimmed);
+    setSaving(false);
+    if (ok) {
+      onClose();
+      toast(`نام محدوده به «${trimmed}» تغییر کرد.`, "success");
+    } else {
+      setError("نام ذخیره نشد؛ دوباره تلاش کنید.");
+    }
+  }
+
+  return (
+    <BottomSheet
+      open={open}
+      title="تغییر نام محدوده"
+      closeLabel="بستن تغییر نام محدوده"
+      onClose={onClose}
+      dirty={open && name.trim() !== area.name}
+    >
+      <div className="flex flex-col gap-[var(--space-3)]">
+        <div>
+          <label htmlFor="hex-area-rename" className="mb-1.5 block text-[length:var(--text-sm)] font-medium text-text">نام جدید</label>
+          <FieldInput
+            id="hex-area-rename"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="مثلاً: شمال شهر — هفتهٔ آینده"
+            className="w-full text-[length:var(--text-base)] text-text"
+          />
+        </div>
+        {error && <p className="m-0 text-[length:var(--text-sm)] text-crit" role="alert">{error}</p>}
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={saving}
+          className="sheet-save inline-flex min-h-[52px] w-full items-center justify-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-accent bg-accent font-medium text-accent-ink disabled:opacity-40"
+        >
+          <Icon name="save" size="md" />
+          {saving ? "در حال ذخیره…" : "ذخیرهٔ نام"}
+        </button>
+      </div>
+    </BottomSheet>
+  );
+}
+
+/** Merge sheet: pick another of your own areas at the same cell size to fold
+ *  into the target. Other rows stay visible but disabled, with the reason. */
+function MergeHexAreaSheet({
+  into,
+  areas,
+  currentUserId,
+  onClose,
+  onMerge,
+}: {
+  into: HexArea | null;
+  areas: HexArea[];
+  currentUserId: number;
+  onClose: () => void;
+  onMerge: (intoId: number, fromId: number) => Promise<boolean>;
+}) {
+  const toast = useToast();
+  const [mergingId, setMergingId] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function doMerge(from: HexArea) {
+    const target = into;
+    if (!target) return;
+    setMergingId(from.id);
+    setError(null);
+    const ok = await onMerge(target.id, from.id);
+    setMergingId(null);
+    if (ok) {
+      onClose();
+      toast(`«${from.name}» به «${target.name}» اضافه شد.`, "success");
+    } else {
+      setError("ادغام انجام نشد؛ دوباره تلاش کنید.");
+    }
+  }
+
+  return (
+    <BottomSheet
+      open={into !== null}
+      title={into ? `ادغام در «${into.name}»` : "ادغام محدوده"}
+      closeLabel="بستن ادغام محدوده"
+      onClose={onClose}
+    >
+      <div className="flex flex-col gap-[var(--space-3)]">
+        <p className="m-0 text-[length:var(--text-xs)] leading-5 text-text-faint">
+          محدوده‌ای را انتخاب کنید تا خانه‌هایش به این محدوده اضافه شود. فقط محدوده‌های خودتان با اندازهٔ خانهٔ یکسان قابل ادغام‌اند؛ محدودهٔ مبدأ حذف نمی‌شود.
+        </p>
+        {error && <p className="m-0 text-[length:var(--text-sm)] text-crit" role="alert">{error}</p>}
+        <ul className="m-0 flex list-none flex-col gap-[var(--space-1)] p-0">
+          {areas
+            .filter((a) => into === null || a.id !== into.id)
+            .map((a) => {
+              const mine = a.created_by === currentUserId;
+              const sameRes = into !== null && a.res === into.res;
+              const eligible = mine && sameRes;
+              return (
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    disabled={!eligible || mergingId !== null}
+                    aria-label={eligible ? `ادغام «${a.name}» در محدودهٔ هدف` : undefined}
+                    onClick={() => void doMerge(a)}
+                    className="inline-flex min-h-[44px] w-full items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-border px-3 py-1.5 text-start text-[length:var(--text-sm)] text-text disabled:opacity-40"
+                  >
+                    <Icon name={eligible ? "grid" : "ban"} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{a.name}</span>
+                      <span className="block text-[length:var(--text-xs)] text-text-faint">
+                        {faNum(a.cells.length)} خانه
+                        {!mine ? " · ساختهٔ همکار — قابل ادغام نیست" : !sameRes ? " · اندازهٔ خانه فرق دارد" : ""}
+                      </span>
+                    </span>
+                    {mergingId === a.id && <span className="text-[length:var(--text-xs)] text-text-faint">در حال ادغام…</span>}
+                  </button>
+                </li>
+              );
+            })}
+        </ul>
+      </div>
+    </BottomSheet>
+  );
+}
+
 /** The saved-area list: load/unload for everyone who can see the area;
  *  rename/clone/merge/delete only for the area's creator; copy-link and the
  *  customer-coverage line for every row. */
@@ -54,233 +333,33 @@ function HexAreaList({
   onCloneArea: (area: HexArea) => Promise<number | null>;
   onMergeArea: (intoId: number, fromId: number) => Promise<boolean>;
 }) {
-  const toast = useToast();
   const [renameArea, setRenameArea] = useState<HexArea | null>(null);
   const [mergeInto, setMergeInto] = useState<HexArea | null>(null);
-  const [renameName, setRenameName] = useState("");
-  const [renameError, setRenameError] = useState<string | null>(null);
-  const [savingRename, setSavingRename] = useState(false);
-  const [mergingId, setMergingId] = useState<number | null>(null);
-  const [mergeError, setMergeError] = useState<string | null>(null);
-  async function saveRename() {
-    const area = renameArea;
-    const trimmed = renameName.trim();
-    if (!area) return;
-    if (trimmed.length < 1 || trimmed.length > 80) {
-      setRenameError("نام محدوده را بنویسید (تا ۸۰ حرف).");
-      return;
-    }
-    setSavingRename(true);
-    setRenameError(null);
-    const ok = await onRenameArea(area, trimmed);
-    setSavingRename(false);
-    if (ok) {
-      setRenameArea(null);
-      toast(`نام محدوده به «${trimmed}» تغییر کرد.`, "success");
-    } else {
-      setRenameError("نام ذخیره نشد؛ دوباره تلاش کنید.");
-    }
-  }
-
-  function openRename(area: HexArea) {
-    setRenameArea(area);
-    setRenameName(area.name);
-    setRenameError(null);
-  }
-
-  function openMerge(area: HexArea) {
-    setMergeInto(area);
-    setMergeError(null);
-    setMergingId(null);
-  }
-
-  async function doMerge(from: HexArea) {
-    const into = mergeInto;
-    if (!into) return;
-    setMergingId(from.id);
-    setMergeError(null);
-    const ok = await onMergeArea(into.id, from.id);
-    setMergingId(null);
-    if (ok) {
-      setMergeInto(null);
-      toast(`«${from.name}» به «${into.name}» اضافه شد.`, "success");
-    } else {
-      setMergeError("ادغام انجام نشد؛ دوباره تلاش کنید.");
-    }
-  }
-
-  async function copyAreaLink(area: HexArea) {
-    const url = absoluteMapLink({ hexAreaId: area.id }, "/crm/coverage-map");
-    const ok = await copyText(url);
-    toast(ok ? "لینک محدوده کپی شد." : "کپی لینک ممکن نبود.", ok ? "success" : "error");
-  }
-
-  const rowBtn =
-    "inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-[var(--radius-md)] border border-border px-2.5 text-[length:var(--text-sm)] text-text";
 
   return (
     <>
     <ul className="m-0 flex list-none flex-col gap-[var(--space-1)] p-0">
-      {areas.map((a) => {
-        const mine = a.created_by === currentUserId;
-        const coverage = coverageCounts.get(a.id);
-        return (
-          <li key={a.id} className="flex flex-col gap-[var(--space-2)] rounded-[var(--radius-md)] border border-border px-2 py-1.5">
-            <span className="min-w-0">
-              <span className="block truncate text-[length:var(--text-sm)] text-text">{a.name}</span>
-              <span className="block text-[length:var(--text-xs)] text-text-faint">
-                {faNum(a.cells.length)} خانه
-                {a.visibility === "shared" ? " · همگانی" : " · فقط شما"}
-                {a.group_id !== null ? ` · ${groups.find((g) => g.id === a.group_id)?.name ?? "گروه"}` : ""}
-                {coverage !== undefined ? ` · ${faNum(coverage)} مشتری` : ""}
-                {activeAreaId === a.id ? " · فعال" : ""}
-              </span>
-            </span>
-            <span className="flex flex-wrap items-center gap-[var(--space-2)]">
-              <button
-                type="button"
-                data-tour="hex:load-area"
-                aria-pressed={activeAreaId === a.id}
-                onClick={() => onLoadArea(a)}
-                className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-[var(--radius-md)] border px-2.5 text-[length:var(--text-sm)] ${activeAreaId === a.id ? "border-accent bg-accent font-medium text-accent-ink" : "border-border text-text"}`}
-              >
-                <Icon name="eye" size="sm" />
-                {activeAreaId === a.id ? "خاموش‌کردن" : "نمایش"}
-              </button>
-              <button
-                type="button"
-                aria-label={`لینک محدودهٔ ${a.name}`}
-                onClick={() => void copyAreaLink(a)}
-                className={`${rowBtn} min-w-[44px] justify-center`}
-              >
-                <Icon name="link" size="sm" />
-              </button>
-              {mine && (
-                <>
-                  <button type="button" aria-label={`ویرایش نام محدودهٔ ${a.name}`} onClick={() => openRename(a)} className={`${rowBtn} min-w-[44px] justify-center`}>
-                    <Icon name="edit" size="sm" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`کپی از محدودهٔ ${a.name}`}
-                    onClick={async () => {
-                      const id = await onCloneArea(a);
-                      if (id !== null) toast(`کپی «${a.name}» ساخته شد.`, "success");
-                    }}
-                    className={`${rowBtn} min-w-[44px] justify-center`}
-                  >
-                    <Icon name="copy" size="sm" />
-                  </button>
-                  <button type="button" aria-label={`ادغام محدوده با ${a.name}`} onClick={() => openMerge(a)} className={`${rowBtn} min-w-[44px] justify-center`}>
-                    <Icon name="grid" size="sm" />
-                  </button>
-                </>
-              )}
-              {a.group_id !== null && isOwnerRole && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const r = await onAssignArea(a);
-                    if (r) toast(`مشتری‌های «${a.name}» به گروه منتقل شدند — ${faNum(r.moved)} مشتری جابه‌جا شد.`, "success");
-                  }}
-                  className={rowBtn}
-                >
-                  <Icon name="refresh" size="sm" />
-                  انتقال مشتری‌ها
-                </button>
-              )}
-              {mine && (
-                <button
-                  type="button"
-                  aria-label={`حذف محدودهٔ ${a.name}`}
-                  onClick={async () => {
-                    if (await onDeleteArea(a)) toast(`محدودهٔ «${a.name}» حذف شد.`, "success");
-                  }}
-                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-border text-crit"
-                >
-                  <Icon name="trash" size="sm" />
-                </button>
-              )}
-            </span>
-          </li>
-        );
-      })}
+      {areas.map((a) => (
+        <HexAreaRow
+          key={a.id}
+          area={a}
+          active={activeAreaId === a.id}
+          mine={a.created_by === currentUserId}
+          coverage={coverageCounts.get(a.id)}
+          groupName={groups.find((g) => g.id === a.group_id)?.name}
+          isOwnerRole={isOwnerRole}
+          onLoadArea={onLoadArea}
+          onDeleteArea={onDeleteArea}
+          onAssignArea={onAssignArea}
+          onCloneArea={onCloneArea}
+          onOpenRename={(area) => setRenameArea(area)}
+          onOpenMerge={(area) => setMergeInto(area)}
+        />
+      ))}
     </ul>
 
-    <BottomSheet
-      open={renameArea !== null}
-      title="تغییر نام محدوده"
-      closeLabel="بستن تغییر نام محدوده"
-      onClose={() => setRenameArea(null)}
-      dirty={renameArea !== null && renameName.trim() !== renameArea.name}
-    >
-      <div className="flex flex-col gap-[var(--space-3)]">
-        <div>
-          <label htmlFor="hex-area-rename" className="mb-1.5 block text-[length:var(--text-sm)] font-medium text-text">نام جدید</label>
-          <FieldInput
-            id="hex-area-rename"
-            value={renameName}
-            onChange={(e) => setRenameName(e.target.value)}
-            placeholder="مثلاً: شمال شهر — هفتهٔ آینده"
-            className="w-full text-[length:var(--text-base)] text-text"
-          />
-        </div>
-        {renameError && <p className="m-0 text-[length:var(--text-sm)] text-crit" role="alert">{renameError}</p>}
-        <button
-          type="button"
-          onClick={() => void saveRename()}
-          disabled={savingRename}
-          className="sheet-save inline-flex min-h-[52px] w-full items-center justify-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-accent bg-accent font-medium text-accent-ink disabled:opacity-40"
-        >
-          <Icon name="save" size="md" />
-          {savingRename ? "در حال ذخیره…" : "ذخیرهٔ نام"}
-        </button>
-      </div>
-    </BottomSheet>
-
-    <BottomSheet
-      open={mergeInto !== null}
-      title={mergeInto ? `ادغام در «${mergeInto.name}»` : "ادغام محدوده"}
-      closeLabel="بستن ادغام محدوده"
-      onClose={() => setMergeInto(null)}
-    >
-      <div className="flex flex-col gap-[var(--space-3)]">
-        <p className="m-0 text-[length:var(--text-xs)] leading-5 text-text-faint">
-          محدوده‌ای را انتخاب کنید تا خانه‌هایش به این محدوده اضافه شود. فقط محدوده‌های خودتان با اندازهٔ خانهٔ یکسان قابل ادغام‌اند؛ محدودهٔ مبدأ حذف نمی‌شود.
-        </p>
-        {mergeError && <p className="m-0 text-[length:var(--text-sm)] text-crit" role="alert">{mergeError}</p>}
-        <ul className="m-0 flex list-none flex-col gap-[var(--space-1)] p-0">
-          {areas
-            .filter((a) => mergeInto === null || a.id !== mergeInto.id)
-            .map((a) => {
-              const mine = a.created_by === currentUserId;
-              const sameRes = mergeInto !== null && a.res === mergeInto.res;
-              const eligible = mine && sameRes;
-              return (
-                <li key={a.id}>
-                  <button
-                    type="button"
-                    disabled={!eligible || mergingId !== null}
-                    aria-label={eligible ? `ادغام «${a.name}» در محدودهٔ هدف` : undefined}
-                    onClick={() => void doMerge(a)}
-                    className="inline-flex min-h-[44px] w-full items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-border px-3 py-1.5 text-start text-[length:var(--text-sm)] text-text disabled:opacity-40"
-                  >
-                    <Icon name={eligible ? "grid" : "ban"} size="sm" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{a.name}</span>
-                      <span className="block text-[length:var(--text-xs)] text-text-faint">
-                        {faNum(a.cells.length)} خانه
-                        {!mine ? " · ساختهٔ همکار — قابل ادغام نیست" : !sameRes ? " · اندازهٔ خانه فرق دارد" : ""}
-                      </span>
-                    </span>
-                    {mergingId === a.id && <span className="text-[length:var(--text-xs)] text-text-faint">در حال ادغام…</span>}
-                  </button>
-                </li>
-              );
-            })}
-        </ul>
-      </div>
-    </BottomSheet>
+    <RenameHexAreaSheet area={renameArea} onClose={() => setRenameArea(null)} onRename={onRenameArea} />
+    <MergeHexAreaSheet into={mergeInto} areas={areas} currentUserId={currentUserId} onClose={() => setMergeInto(null)} onMerge={onMergeArea} />
     </>
   );
 }
