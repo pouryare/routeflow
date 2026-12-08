@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Layer, Popup, Source, useMap } from "@vis.gl/react-maplibre";
 import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
 import { shapeForColor, type MapCustomer } from "@/lib/types";
+import { recencyBucket, type LatLng, type RecencyBucket } from "@/lib/geo";
+import { tehranTodayIso } from "@/lib/jalali";
 import type { MapInk } from "./mapInk";
 import { MARKER_SHAPES, markerImage } from "./markerImages";
 import { Icon } from "@/components/meridian/Icon";
@@ -64,6 +66,29 @@ export default function CustomerLayer({
 
   const byId = useMemo(() => new Map(customers.map((c) => [c.id, c])), [customers]);
   const justHeld = usePinHold(map, byId, setFan);
+  // Recency halo: a small ring under each pin. Dash/width differ per bucket
+  // so freshness never rides on colour alone. Purchase recency comes from
+  // the already-loaded customer rows. (Circle layers have no dasharray in
+  // MapLibre, hence line rings over generated circle polygons.)
+  const haloData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Polygon>>(() => {
+    const now = `${tehranTodayIso()}T12:00:00Z`;
+    const ring = (p: LatLng): GeoJSON.Polygon => {
+      const coords: GeoJSON.Position[] = [];
+      const r = 0.0016;
+      for (let i = 0; i <= 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        coords.push([p.lng + r * Math.cos(a), p.lat + r * Math.sin(a)]);
+      }
+      return { type: "Polygon", coordinates: [coords] };
+    };
+    return {
+      type: "FeatureCollection",
+      features: customers.map((c) => {
+        const bucket: RecencyBucket = recencyBucket(c.last_purchase_date ?? null, now);
+        return { type: "Feature", properties: { bucket }, geometry: ring(c) };
+      }),
+    };
+  }, [customers]);
   const data = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => ({
     type: "FeatureCollection",
     features: customers.map((c) => {
@@ -114,6 +139,26 @@ export default function CustomerLayer({
   return (
     <>
       {fan && <CustomerActions fan={fan} canOrder={canOrder} navAppId={navAppId} close={() => setFan(null)} />}
+      <Source id="customer-halo" type="geojson" data={haloData}>
+        <Layer
+          id="customer-halo-dormant"
+          type="line"
+          filter={["==", ["get", "bucket"], "dormant"]}
+          paint={{ "line-color": "#D97706", "line-width": 2, "line-dasharray": [2, 2] }}
+        />
+        <Layer
+          id="customer-halo-never"
+          type="line"
+          filter={["==", ["get", "bucket"], "never"]}
+          paint={{ "line-color": "#9CA3AF", "line-width": 1.5, "line-dasharray": [1, 2] }}
+        />
+        <Layer
+          id="customer-halo-aging"
+          type="line"
+          filter={["==", ["get", "bucket"], "aging"]}
+          paint={{ "line-color": "#EAB308", "line-width": 2 }}
+        />
+      </Source>
       <Source id="customers" type="geojson" data={data} cluster clusterRadius={50} clusterMaxZoom={17}>
         <Layer
           id={CLUSTER_LAYER}

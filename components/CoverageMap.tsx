@@ -99,6 +99,8 @@ import type { HexArea } from "@/lib/hexGrid";
 import HexSelectionBar, { HexGestureHint } from "@/components/coverage/HexSelectionBar";
 import WeatherLayer from "@/components/coverage/WeatherLayer";
 import MapWeatherChrome, { isoPlusDays } from "@/components/coverage/MapWeatherChrome";
+import MeasureControl from "@/components/coverage/MeasureControl";
+import RoutePreviewLayer from "@/components/coverage/RoutePreviewLayer";
 import { addHexCells, customersInCells, growHexSelection, toggleHexCell } from "@/lib/hexGrid";
 import { onLive } from "@/lib/live/client";
 
@@ -208,6 +210,10 @@ export default function CoverageMap({
   const [hexPlanning, setHexPlanning] = useState(false);
   const [weatherDateIso, setWeatherDateIso] = useState<string>(() => isoPlusDays(0));
   const [weatherRefreshTick, setWeatherRefreshTick] = useState(0);
+  const [measureCenter, setMeasureCenter] = useState<{ lat: number; lng: number } | null>(null);
+  const [measurePicking, setMeasurePicking] = useState(false);
+  const [mapViews, setMapViews] = useState<Array<{ id: number; name: string; query: string }>>([]);
+  const [mapViewName, setMapViewName] = useState("");
   const [hexSelected, setHexSelected] = useState<ReadonlySet<string>>(new Set());
   const hexUndoRef = useRef<Set<string>>(new Set());
   const [hexAreas, setHexAreas] = useState<HexArea[]>([]);
@@ -230,6 +236,27 @@ export default function CoverageMap({
     }
   }, [canHex, hexOn]);
   useRunAfterMount(loadHexAreas);
+  const loadMapViews = useCallback(async () => {
+    try {
+      const res = await fetch("/api/saved-views?scope=map");
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok) setMapViews(data.views ?? []);
+    } catch {
+      /* views are a convenience; a failed load just shows none */
+    }
+  }, []);
+  useRunAfterMount(loadMapViews);
+  const startMeasurePick = useCallback(() => {
+    setMeasurePicking(true);
+    const map = mapRef.current?.getMap();
+    if (!map) return;
+    const onClick = (e: { lngLat: { lat: number; lng: number } }) => {
+      setMeasureCenter({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+      setMeasurePicking(false);
+      map.off("click", onClick);
+    };
+    map.once("click", onClick);
+  }, []);
   const toggleHex = useCallback((h3: string) => {
     setHexSelected((prev) => toggleHexCell(prev, h3));
     hexUndoRef.current = new Set([h3]);
@@ -1393,6 +1420,65 @@ export default function CoverageMap({
 
       <div className="absolute inset-0" data-map-control-shell>
         <div className="pointer-events-none absolute inset-x-3 bottom-[calc(var(--bottomnav-h,56px)+var(--space-3))] z-20 flex flex-col items-start gap-[var(--space-2)]">
+          <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-[var(--space-2)]">
+            <MeasureControl
+              center={measureCenter}
+              customers={customers}
+              onPickCenter={startMeasurePick}
+              onClear={() => setMeasureCenter(null)}
+            />
+            {measurePicking && <span className="text-[length:var(--text-sm)] text-text-muted" role="status">روی نقشه بزنید تا مرکز شعاع انتخاب شود.</span>}
+            <div className="flex flex-wrap items-center gap-[var(--space-1)] rounded-[var(--radius-md)] border border-border bg-surface px-[var(--space-2)] py-[var(--space-1)] shadow-lg" role="toolbar" aria-label="نماهای ذخیره‌شدهٔ نقشه">
+              <input
+                value={mapViewName}
+                onChange={(e) => setMapViewName(e.target.value)}
+                placeholder="نام نمای نقشه"
+                aria-label="نام نمای نقشه"
+                className="min-h-[44px] w-32 rounded-[var(--radius-md)] border border-border bg-transparent px-[var(--space-2)] text-[length:var(--text-sm)]"
+              />
+              <button
+                type="button"
+                className="inline-flex min-h-[44px] items-center gap-[var(--space-1)] rounded-[var(--radius-md)] border border-border px-[var(--space-2)] text-[length:var(--text-sm)]"
+                onClick={async () => {
+                  const map = mapRef.current?.getMap();
+                  const name = mapViewName.trim();
+                  if (!map || !name) return;
+                  const c = map.getCenter();
+                  const payload = JSON.stringify({ lat: c.lat, lng: c.lng, zoom: map.getZoom() });
+                  const res = await fetch("/api/saved-views", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ name, query: payload, scope: "map" }),
+                  });
+                  const data = await res.json().catch(() => null);
+                  if (!res.ok || !data?.ok) { toast(data?.error ?? "نما ذخیره نشد", "error"); return; }
+                  setMapViewName("");
+                  await loadMapViews();
+                }}
+              >
+                <Icon name="save" size="sm" />
+                ذخیرهٔ نما
+              </button>
+              {mapViews.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  className="inline-flex min-h-[44px] items-center gap-[var(--space-1)] rounded-[var(--radius-md)] border border-border px-[var(--space-2)] text-[length:var(--text-sm)]"
+                  onClick={() => {
+                    try {
+                      const p = JSON.parse(v.query) as { lat: number; lng: number; zoom: number };
+                      mapRef.current?.flyTo({ center: [p.lng, p.lat], zoom: p.zoom, duration: 800 });
+                    } catch {
+                      toast("این نما خوانا نیست", "error");
+                    }
+                  }}
+                >
+                  <Icon name="eye" size="sm" />
+                  {v.name}
+                </button>
+              ))}
+            </div>
+          </div>
           {layers.weather && (
             <MapWeatherChrome
               key={weatherRefreshTick}
@@ -1496,6 +1582,7 @@ export default function CoverageMap({
           <CorridorBandLayer corridorOn={corridorOn} corridorEnds={corridorEnds} corridorBand={corridorBand} corridorPath={corridorPath} lightGround={activeBasemap.ground === "light"} beforeId={BASEMAP_LABELS} />
 
           {layers.weather && <WeatherLayer dateIso={weatherDateIso} res={hexRes} beforeId={BASEMAP_LABELS} />}
+          <RoutePreviewLayer beforeId={BASEMAP_LABELS} />
 
           {hexOn && (
             <HexLayer
