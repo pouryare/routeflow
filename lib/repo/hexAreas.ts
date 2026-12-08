@@ -28,7 +28,7 @@ const AREA_COLS = "id, name, res, visibility, group_id, created_by";
 export async function listHexAreas(organizationId: number | null, userId: number): Promise<HexArea[]> {
   const db = getDb();
   const own = organizationId === null
-    ? await db.prepare(`SELECT ${AREA_COLS} FROM hex_areas WHERE created_by = ? ORDER BY created_at, id`).all(userId)
+    ? await db.prepare(`SELECT ${AREA_COLS} FROM hex_areas WHERE organization_id IS NOT NULL AND created_by = ? ORDER BY created_at, id`).all(userId)
     : await db.prepare(
         `SELECT ${AREA_COLS} FROM hex_areas
           WHERE organization_id = ? AND (created_by = ? OR visibility = 'shared')
