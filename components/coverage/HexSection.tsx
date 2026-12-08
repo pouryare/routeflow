@@ -97,7 +97,7 @@ function HexAreaList({
  *  (for sales) how far back — plus painting a selection and saving it as an area. */
 export default function HexSection({
   on, onOpenLayers, metric, setMetric, res, setRes, days, setDays, loading, error, cellCount,
-  paintMode, setPaintMode, selectedCount, onUndoStroke, onClearSelection, onSaveArea, saveOpen, setSaveOpen,
+  selectedCount, onUndoStroke, onClearSelection, onSaveArea, saveOpen, setSaveOpen,
   areas, areasLoading, areasError, activeAreaId, onLoadArea, onDeleteArea, onAssignArea,
   tooZoomedOut, groups, isOwnerRole,
 }: {
@@ -106,7 +106,6 @@ export default function HexSection({
   res: number; setRes: (r: number) => void;
   days: number; setDays: (d: number) => void;
   loading: boolean; error: string | null; cellCount: number;
-  paintMode: boolean; setPaintMode: (on: boolean) => void;
   selectedCount: number;
   onUndoStroke: () => void;
   onClearSelection: () => void;
@@ -144,26 +143,10 @@ export default function HexSection({
           </p>
 
           <div className="flex flex-col gap-[var(--space-2)] border-t border-border pt-[var(--space-2)]">
-            <div className="flex items-center gap-[var(--space-2)]">
-              <button
-                type="button"
-                data-tour="hex:paint"
-                aria-pressed={paintMode}
-                onClick={() => setPaintMode(!paintMode)}
-                className={`inline-flex min-h-[44px] items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border px-3 text-[length:var(--text-sm)] ${paintMode ? "border-accent bg-accent font-medium text-accent-ink" : "border-border bg-surface text-text"}`}
-              >
-                <Icon name="grid" size="sm" />
-                {paintMode ? "رنگ‌کردن فعال است" : "انتخاب خانه‌ها"}
-              </button>
-              <span className="text-[length:var(--text-xs)] text-text-muted" role="status">
-                {paintMode
-                  ? selectedCount > 0
-                    ? `${faNum(selectedCount)} خانه انتخاب شده`
-                    : "روی نقشه بکشید تا خانه‌ها انتخاب شوند"
-                  : "حالت انتخاب خاموش است"}
-              </span>
-            </div>
-            {paintMode && selectedCount > 0 && (
+            <p className="m-0 text-[length:var(--text-xs)] text-text-muted" role="status">
+              {selectedCount > 0 ? `${faNum(selectedCount)} خانه انتخاب شده` : "روی خانه‌ای لمس کنید تا انتخاب شود؛ نگه دارید و بکشید تا چند خانه رنگ شود."}
+            </p>
+            {selectedCount > 0 && (
               <div className="flex flex-wrap items-center gap-[var(--space-2)]">
                 <button type="button" data-tour="hex:save" onClick={() => setSaveOpen(true)} className="inline-flex min-h-[44px] items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-accent bg-accent px-3 py-1.5 text-[length:var(--text-sm)] font-medium text-accent-ink">
                   <Icon name="save" size="sm" />
@@ -180,7 +163,7 @@ export default function HexSection({
               </div>
             )}
             <p className="m-0 text-[length:var(--text-xs)] leading-5 text-text-faint">
-              انتخاب با کشیدن روی نقشه انجام می‌شود؛ برای جابه‌جایی نقشه، حالت انتخاب را خاموش کنید.
+              روی گوشی: لمس = انتخاب یک خانه، لمس نگه‌داشته و کشیدن = رنگ‌کردن چند خانه؛ کشیدن ساده نقشه را جابه‌جا می‌کند. در رایانه: Ctrl + کشیدن.
             </p>
           </div>
 

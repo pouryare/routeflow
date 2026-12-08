@@ -1,5 +1,5 @@
 import { getResolution, gridRing, isValidCell, polygonToCells } from "h3-js";
-import { isHexRes } from "@/lib/h3";
+import { isHexRes, latLngToCellSafe } from "@/lib/h3";
 
 /** Pure H3 helpers for the honeycomb grid layer: which cells fill the viewport,
  *  which cells a saved area holds, and whether a stored cell id is trustworthy. */
@@ -97,6 +97,22 @@ export function addHexCells(selected: ReadonlySet<string>, cells: Iterable<strin
   const next = new Set(selected);
   for (const c of cells) next.add(c);
   return next;
+}
+
+/** The customers whose stored location falls in one of `cells` at `res`.
+ *  The one membership rule behind the working-selection filter, the toolbar
+ *  count, and saved-area coverage — everywhere must agree. */
+export function customersInCells<T extends { lat: number | null; lng: number | null }>(
+  customers: readonly T[],
+  cells: ReadonlySet<string>,
+  res: number,
+): T[] {
+  if (cells.size === 0) return [];
+  return customers.filter((c) => {
+    if (!c.lat || !c.lng) return false;
+    const cell = latLngToCellSafe(c.lat, c.lng, res);
+    return cell !== null && cells.has(cell);
+  });
 }
 
 /** The selection plus the one-cell ring around every selected cell — padding a

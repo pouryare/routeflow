@@ -97,7 +97,7 @@ import { HEX_RES_DEFAULT, hexCenter, latLngToCellSafe } from "@/lib/h3";
 import type { HexMetric } from "@/lib/repo/hexMap";
 import type { HexArea } from "@/lib/hexGrid";
 import HexSelectionBar, { HexGestureHint } from "@/components/coverage/HexSelectionBar";
-import { addHexCells, growHexSelection, toggleHexCell } from "@/lib/hexGrid";
+import { addHexCells, customersInCells, growHexSelection, toggleHexCell } from "@/lib/hexGrid";
 import { onLive } from "@/lib/live/client";
 
 const HeatmapLayer = dynamic(() => import("./HeatmapLayer"), { ssr: false });
@@ -201,7 +201,6 @@ export default function CoverageMap({
   // Painting, saved areas and the active-area filter. The working selection is
   // one stroke at a time for undo; the active area, once loaded, filters the
   // map exactly like the ?c= list filter does.
-  const [hexPaintMode, setHexPaintMode] = useState(false);
   const [hexSaveOpen, setHexSaveOpen] = useState(false);
   const [hexFilterOn, setHexFilterOn] = useState(false);
   const [hexPlanning, setHexPlanning] = useState(false);
@@ -641,9 +640,8 @@ export default function CoverageMap({
         if (!cell || !activeHexArea.cells.includes(cell)) return false;
       }
       if (hexFilterOn && hexSelected.size > 0) {
-        if (!c.lat || !c.lng) return false;
-        const cell = latLngToCellSafe(c.lat, c.lng, hexRes);
-        if (!cell || !hexSelected.has(cell)) return false;
+        const inside = new Set(customersInCells(customers, hexSelected, hexRes).map((c) => c.id));
+        if (!inside.has(c.id)) return false;
       }
       return true;
     });
@@ -1344,7 +1342,7 @@ export default function CoverageMap({
             on={hexOn} onOpenLayers={() => setLayersOpen(true)}
             metric={hexMetric} setMetric={setHexMetric} res={hexRes} setRes={setHexRes} days={hexDays} setDays={setHexDays}
             loading={hex.loading} error={hex.error} cellCount={hex.cells.length}
-            paintMode={hexPaintMode} setPaintMode={setHexPaintMode} selectedCount={hexSelected.size}
+            selectedCount={hexSelected.size}
             saveOpen={hexSaveOpen} setSaveOpen={setHexSaveOpen}
             onUndoStroke={undoHexStroke}
             onClearSelection={() => { setHexSelected(new Set()); hexUndoRef.current = new Set(); }}
@@ -1394,14 +1392,14 @@ export default function CoverageMap({
           {hexOn && hexSelected.size > 0 && (
             <HexSelectionBar
               count={hexSelected.size}
-              customerCount={customers.filter((c) => c.lat && c.lng && hexSelected.has(latLngToCellSafe(c.lat, c.lng, hexRes) ?? "")).length}
+              customerCount={customersInCells(customers, hexSelected, hexRes).length}
               revenue90d={hexMetric === "revenue" ? hex.cells.filter((c) => hexSelected.has(c.h3)).reduce((sum, c) => sum + c.value, 0) : null}
               planning={hexPlanning}
               filterOn={hexFilterOn}
               onSave={() => setHexSaveOpen(true)}
               onFilter={() => setHexFilterOn((v) => !v)}
               onPlanToday={async () => {
-                const ids = customers.filter((c) => c.lat && c.lng && hexSelected.has(latLngToCellSafe(c.lat, c.lng, hexRes) ?? "")).map((c) => c.id);
+                const ids = customersInCells(customers, hexSelected, hexRes).map((c) => c.id);
                 if (ids.length === 0) { toast("مشتری‌ای در خانه‌های انتخاب‌شده نیست که برنامه‌ریزی شود.", "error"); return; }
                 setHexPlanning(true);
                 try {

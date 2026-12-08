@@ -6,7 +6,7 @@ import {
   HEX_HOLD_SLOP_PX,
   type HexGestureEvent,
 } from "@/lib/hexGestures";
-import { growHexSelection } from "@/lib/hexGrid";
+import { customersInCells, growHexSelection } from "@/lib/hexGrid";
 
 /** Real H3 cells around Tehran, so the machine and grow-ring run on live ids. */
 const A = String(latLngToCell(35.6892, 51.389, 8));
@@ -98,6 +98,27 @@ describe("hex gesture machine", () => {
     const m = createHexGestureMachine(new Set());
     expect(m.handle(down(0, null))).toEqual({ kind: "none" });
     expect(m.handle(up(100, A, 2))).toEqual({ kind: "none" });
+  });
+});
+
+describe("customersInCells", () => {
+  const inside = { id: 1, lat: 35.6892, lng: 51.389 };
+  const outside = { id: 2, lat: 36.2, lng: 52.0 };
+  const noCoords = { id: 3, lat: null, lng: null };
+
+  it("includes customers inside the cells and excludes the rest", () => {
+    const cells = new Set([String(latLngToCell(inside.lat, inside.lng, 8))]);
+    expect(customersInCells([inside, outside, noCoords], cells, 8).map((c) => c.id)).toEqual([1]);
+  });
+
+  it("respects the requested resolution", () => {
+    const cells7 = new Set([String(latLngToCell(inside.lat, inside.lng, 7))]);
+    expect(customersInCells([inside], cells7, 7).map((c) => c.id)).toEqual([1]);
+    expect(customersInCells([inside], cells7, 8).map((c) => c.id)).toEqual([]);
+  });
+
+  it("an empty cell set matches nobody", () => {
+    expect(customersInCells([inside, outside], new Set(), 8)).toEqual([]);
   });
 });
 
