@@ -33,4 +33,19 @@ describe("FB6 saved views (stored)", () => {
     await deleteView(1, a, id);
     expect(await listViews(1, a)).toHaveLength(0);
   });
+
+  it("stores a map camera under the map scope, apart from the orders scope", async () => {
+    const db = getDb();
+    const now = new Date().toISOString();
+    const a = Number((await db.prepare("INSERT INTO users (username,password_hash,display_name,role,created_at,organization_id) VALUES (?,'x',?,'owner',?,1)").run("svmap", "svmap", now)).lastInsertRowid);
+    const view = JSON.stringify({ lat: 35.71, lng: 51.33, zoom: 12.5 });
+    const id = await saveView(1, a, { name: "نمای تهران", query: view }, "map");
+    expect((await listViews(1, a, "map")).map((v) => v.id)).toEqual([id]);
+    expect(await listViews(1, a, "orders")).toEqual([]);
+    // Same name in the other scope is a different view, not a clash.
+    await saveView(1, a, { name: "نمای تهران", query: "day=today" }, "orders");
+    await deleteView(1, a, id, "map");
+    expect(await listViews(1, a, "map")).toEqual([]);
+    expect(await listViews(1, a, "orders")).toHaveLength(1);
+  });
 });
