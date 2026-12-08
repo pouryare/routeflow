@@ -93,10 +93,11 @@ import { MapWatcher, FitToCustomers } from "@/components/coverage/mapParts";
 import CheckField from "@/components/CheckField";
 import HexSection from "@/components/coverage/HexSection";
 import { useHexCells } from "@/components/coverage/useHexCells";
-import { HEX_RES_DEFAULT, latLngToCellSafe } from "@/lib/h3";
+import { HEX_RES_DEFAULT, hexCenter, latLngToCellSafe } from "@/lib/h3";
 import type { HexMetric } from "@/lib/repo/hexMap";
 import type { HexArea } from "@/lib/hexGrid";
-import { addHexCells, toggleHexCell } from "@/lib/hexGrid";
+import HexSelectionBar, { HexGestureHint } from "@/components/coverage/HexSelectionBar";
+import { addHexCells, growHexSelection, toggleHexCell } from "@/lib/hexGrid";
 import { onLive } from "@/lib/live/client";
 
 const HeatmapLayer = dynamic(() => import("./HeatmapLayer"), { ssr: false });
@@ -201,6 +202,9 @@ export default function CoverageMap({
   // one stroke at a time for undo; the active area, once loaded, filters the
   // map exactly like the ?c= list filter does.
   const [hexPaintMode, setHexPaintMode] = useState(false);
+  const [hexSaveOpen, setHexSaveOpen] = useState(false);
+  const [hexFilterOn, setHexFilterOn] = useState(false);
+  const [hexPlanning, setHexPlanning] = useState(false);
   const [hexSelected, setHexSelected] = useState<ReadonlySet<string>>(new Set());
   const hexUndoRef = useRef<Set<string>>(new Set());
   const [hexAreas, setHexAreas] = useState<HexArea[]>([]);
@@ -251,6 +255,20 @@ export default function CoverageMap({
       return next;
     });
     hexUndoRef.current = new Set();
+  }, []);
+  const clearHexSelection = useCallback(() => {
+    setHexSelected((prev) => {
+      hexUndoRef.current = new Set(prev);
+      return new Set();
+    });
+  }, []);
+  const growHexSelected = useCallback(() => {
+    setHexSelected((prev) => {
+      const grown = growHexSelection(prev);
+      if (grown.size === prev.size) return prev;
+      hexUndoRef.current = new Set([...grown].filter((h3) => !prev.has(h3)));
+      return grown;
+    });
   }, []);
   /* One basemap per skin (lib/mapLayers.ts, BasemapBySkin): the map follows the
      light/dark switch like every other surface. */
@@ -622,9 +640,14 @@ export default function CoverageMap({
         const cell = latLngToCellSafe(c.lat, c.lng, activeHexArea.res);
         if (!cell || !activeHexArea.cells.includes(cell)) return false;
       }
+      if (hexFilterOn && hexSelected.size > 0) {
+        if (!c.lat || !c.lng) return false;
+        const cell = latLngToCellSafe(c.lat, c.lng, hexRes);
+        if (!cell || !hexSelected.has(cell)) return false;
+      }
       return true;
     });
-  }, [customers, salespersonFilter, listIds, activeHexArea]);
+  }, [customers, salespersonFilter, listIds, activeHexArea, hexFilterOn, hexSelected, hexRes]);
 
   const nearbyCustomers = useMemo(() => {
     if (!myPosition) return [];
@@ -1322,6 +1345,7 @@ export default function CoverageMap({
             metric={hexMetric} setMetric={setHexMetric} res={hexRes} setRes={setHexRes} days={hexDays} setDays={setHexDays}
             loading={hex.loading} error={hex.error} cellCount={hex.cells.length}
             paintMode={hexPaintMode} setPaintMode={setHexPaintMode} selectedCount={hexSelected.size}
+            saveOpen={hexSaveOpen} setSaveOpen={setHexSaveOpen}
             onUndoStroke={undoHexStroke}
             onClearSelection={() => { setHexSelected(new Set()); hexUndoRef.current = new Set(); }}
             onSaveArea={saveHexArea}
@@ -1365,6 +1389,49 @@ export default function CoverageMap({
       </aside>
 
       <div className="absolute inset-0" data-map-control-shell>
+        <div className="pointer-events-none absolute inset-x-3 bottom-[calc(var(--bottomnav-h,56px)+var(--space-3))] z-20 flex flex-col items-start gap-[var(--space-2)]">
+          <HexGestureHint visible={hexOn && hexSelected.size === 0} />
+          {hexOn && hexSelected.size > 0 && (
+            <HexSelectionBar
+              count={hexSelected.size}
+              customerCount={customers.filter((c) => c.lat && c.lng && hexSelected.has(latLngToCellSafe(c.lat, c.lng, hexRes) ?? "")).length}
+              revenue90d={hexMetric === "revenue" ? hex.cells.filter((c) => hexSelected.has(c.h3)).reduce((sum, c) => sum + c.value, 0) : null}
+              planning={hexPlanning}
+              filterOn={hexFilterOn}
+              onSave={() => setHexSaveOpen(true)}
+              onFilter={() => setHexFilterOn((v) => !v)}
+              onPlanToday={async () => {
+                const ids = customers.filter((c) => c.lat && c.lng && hexSelected.has(latLngToCellSafe(c.lat, c.lng, hexRes) ?? "")).map((c) => c.id);
+                if (ids.length === 0) { toast("مشتری‌ای در خانه‌های انتخاب‌شده نیست که برنامه‌ریزی شود.", "error"); return; }
+                setHexPlanning(true);
+                try {
+                  const res = await fetch("/api/visit-plans/bulk", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ customer_ids: ids, planned_date: tehranTodayIso() }),
+                  });
+                  const data = await res.json().catch(() => null);
+                  if (!res.ok || !data?.ok) throw new Error();
+                  toast(`${faNum(data.added)} مشتری به برنامهٔ امروز اضافه شد${data.skipped ? ` — ${faNum(data.skipped)} مشتری از قبل در برنامه بود` : ""}.`, "success");
+                } catch {
+                  toast("به برنامه اضافه نشد؛ دوباره تلاش کنید", "error");
+                } finally {
+                  setHexPlanning(false);
+                }
+              }}
+              onGrow={growHexSelected}
+              onFit={() => {
+                const centers = [...hexSelected].map((h3) => hexCenter(h3));
+                if (centers.length === 0 || !mapRef.current) return;
+                const lngs = centers.map((p) => p.lng);
+                const lats = centers.map((p) => p.lat);
+                mapRef.current.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 60, duration: 800 });
+              }}
+              onUndo={undoHexStroke}
+              onClear={clearHexSelection}
+            />
+          )}
+        </div>
         <AppMap
           ref={mapRef}
           basemap={basemap}

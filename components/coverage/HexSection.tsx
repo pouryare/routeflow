@@ -97,7 +97,7 @@ function HexAreaList({
  *  (for sales) how far back — plus painting a selection and saving it as an area. */
 export default function HexSection({
   on, onOpenLayers, metric, setMetric, res, setRes, days, setDays, loading, error, cellCount,
-  paintMode, setPaintMode, selectedCount, onUndoStroke, onClearSelection, onSaveArea,
+  paintMode, setPaintMode, selectedCount, onUndoStroke, onClearSelection, onSaveArea, saveOpen, setSaveOpen,
   areas, areasLoading, areasError, activeAreaId, onLoadArea, onDeleteArea, onAssignArea,
   tooZoomedOut, groups, isOwnerRole,
 }: {
@@ -111,6 +111,7 @@ export default function HexSection({
   onUndoStroke: () => void;
   onClearSelection: () => void;
   onSaveArea: (input: { name: string; visibility: "private" | "shared"; group_id: number | null }) => Promise<boolean>;
+  saveOpen: boolean; setSaveOpen: (open: boolean) => void;
   areas: HexArea[];
   areasLoading: boolean;
   areasError: string | null;
@@ -122,8 +123,6 @@ export default function HexSection({
   groups: { id: number; name: string }[];
   isOwnerRole: boolean;
 }) {
-  const [saveOpen, setSaveOpen] = useState(false);
-
   return (
     <CollapsibleSection title="شبکهٔ شش‌ضلعی" icon="grid" storageKey="hex" keywords="شش‌ضلعی هگز فروش منطقه h3 تراکم محدوده">
       {!on ? (
