@@ -280,17 +280,17 @@ function MapKeyRow({
           aria-label={`${label}: کلید جدید`}
           className="min-h-[44px] min-w-[12rem] flex-1 rounded-[var(--radius-md)] border border-[var(--border)] bg-surface px-[var(--space-3)] text-[length:var(--text-sm)]"
         />
-        <button type="button" disabled={busy || !draft.trim()} onClick={onSave} className={`${BTN} bg-[var(--accent)] text-accent-ink`}><Icon name="save" size="md" /> ثبت</button>
+        <button type="button" disabled={busy || !draft.trim()} onClick={onSave} className={`${BTN} bg-[var(--accent)] text-accent-ink`}><Icon name="save" size="md" /> ثبت کلید</button>
         <button type="button" disabled={busy} onClick={onTest} className={BTN}><Icon name="key" size="md" /> آزمایش اتصال</button>
         {clearable && !confirming ? (
-          <button type="button" disabled={busy} onClick={onAskClear} className={BTN}><Icon name="trash" size="md" /> حذف</button>
+          <button type="button" disabled={busy} onClick={onAskClear} className={BTN}><Icon name="trash" size="md" /> حذف کلید</button>
         ) : null}
       </div>
       {confirming ? (
         <div className="flex flex-wrap items-center gap-[var(--space-2)] text-[length:var(--text-sm)]">
           <span>کلید این سرویس حذف شود؟ (نسخهٔ سرور، اگر باشد، فعال می‌ماند)</span>
           <button type="button" disabled={busy} onClick={onClear} className={`${BTN} border-[var(--danger)] text-[var(--danger)]`}><Icon name="check" size="md" /> بله، حذف</button>
-          <button type="button" disabled={busy} onClick={onCancelClear} className={BTN}><Icon name="x" size="md" /> انصراف</button>
+          <button type="button" disabled={busy} onClick={onCancelClear} className={BTN}><Icon name="x" size="md" /> انصراف از حذف</button>
         </div>
       ) : null}
       {msg ? <p className="m-0 text-[length:var(--text-xs)] text-[var(--muted)]" role="status">{msg}</p> : null}
