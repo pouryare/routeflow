@@ -57,6 +57,14 @@ describe("changedFromDefault", () => {
 });
 
 describe("the catalogue", () => {
+  it("ships the weather overlay off by default, in the data group", () => {
+    const w = OVERLAYS.find((o) => o.id === "weather");
+    expect(w).toBeDefined();
+    expect(w?.group).toBe("data");
+    expect(DEFAULT_LAYERS.weather).toBe(false);
+    expect(parseLayerPrefs(JSON.stringify({ weather: true })).weather).toBe(true);
+  });
+
   it("gives every overlay a group that the panel renders", () => {
     const groups = new Set(OVERLAY_GROUPS.map((g) => g.id));
     for (const o of OVERLAYS) expect(groups.has(o.group)).toBe(true);

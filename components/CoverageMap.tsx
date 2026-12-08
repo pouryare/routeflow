@@ -97,6 +97,8 @@ import { HEX_RES_DEFAULT, hexCenter, latLngToCellSafe } from "@/lib/h3";
 import type { HexMetric } from "@/lib/repo/hexMap";
 import type { HexArea } from "@/lib/hexGrid";
 import HexSelectionBar, { HexGestureHint } from "@/components/coverage/HexSelectionBar";
+import WeatherLayer from "@/components/coverage/WeatherLayer";
+import MapWeatherChrome, { isoPlusDays } from "@/components/coverage/MapWeatherChrome";
 import { addHexCells, customersInCells, growHexSelection, toggleHexCell } from "@/lib/hexGrid";
 import { onLive } from "@/lib/live/client";
 
@@ -204,6 +206,8 @@ export default function CoverageMap({
   const [hexSaveOpen, setHexSaveOpen] = useState(false);
   const [hexFilterOn, setHexFilterOn] = useState(false);
   const [hexPlanning, setHexPlanning] = useState(false);
+  const [weatherDateIso, setWeatherDateIso] = useState<string>(() => isoPlusDays(0));
+  const [weatherRefreshTick, setWeatherRefreshTick] = useState(0);
   const [hexSelected, setHexSelected] = useState<ReadonlySet<string>>(new Set());
   const hexUndoRef = useRef<Set<string>>(new Set());
   const [hexAreas, setHexAreas] = useState<HexArea[]>([]);
@@ -1389,6 +1393,25 @@ export default function CoverageMap({
 
       <div className="absolute inset-0" data-map-control-shell>
         <div className="pointer-events-none absolute inset-x-3 bottom-[calc(var(--bottomnav-h,56px)+var(--space-3))] z-20 flex flex-col items-start gap-[var(--space-2)]">
+          {layers.weather && (
+            <MapWeatherChrome
+              key={weatherRefreshTick}
+              dateIso={weatherDateIso}
+              setDateIso={setWeatherDateIso}
+              canRefresh={canHex}
+              onRefresh={async () => {
+                const dates = [0, 1, 2, 3, 4, 5, 6].map((d) => isoPlusDays(d));
+                const res = await fetch("/api/sales/weather/refresh", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ dates }),
+                });
+                const data = await res.json().catch(() => null);
+                if (!res.ok || !data?.ok) throw new Error("weather refresh failed");
+                setWeatherRefreshTick((t) => t + 1);
+              }}
+            />
+          )}
           <HexGestureHint visible={hexOn && hexSelected.size === 0} />
           {hexOn && hexSelected.size > 0 && (
             <HexSelectionBar
@@ -1471,6 +1494,8 @@ export default function CoverageMap({
           {/* Feature 3 + 14b: the band, and the dashed line down its middle that makes it
               read as a route rather than an arbitrary rectangle. */}
           <CorridorBandLayer corridorOn={corridorOn} corridorEnds={corridorEnds} corridorBand={corridorBand} corridorPath={corridorPath} lightGround={activeBasemap.ground === "light"} beforeId={BASEMAP_LABELS} />
+
+          {layers.weather && <WeatherLayer dateIso={weatherDateIso} res={hexRes} beforeId={BASEMAP_LABELS} />}
 
           {hexOn && (
             <HexLayer
