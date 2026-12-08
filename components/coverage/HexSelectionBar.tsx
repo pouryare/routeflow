@@ -86,7 +86,7 @@ export default function HexSelectionBar({
       </span>
       <button type="button" data-tour="hex:save" onClick={onSave} className={barBtn}>
         <Icon name="save" size="sm" />
-        ذخیره
+        ذخیرهٔ محدوده
       </button>
       <button type="button" onClick={onFilter} aria-pressed={filterOn} className={filterOn ? `${barBtn} border-accent bg-accent font-medium text-accent-ink` : barBtn}>
         <Icon name="filter" size="sm" />
