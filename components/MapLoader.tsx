@@ -33,6 +33,7 @@ export default function MapLoader(props: {
   initialLeads: Array<{ id: number; name: string; lat: number; lng: number }>;
   groups: MapGroup[];
   role: Role;
+  selfId: number;
   geometryVersion: string;
   limits?: { quietDays: number; ageingDays: number; staleDays: number; leftoverLimit?: number; refundLimit?: number };
 }) {

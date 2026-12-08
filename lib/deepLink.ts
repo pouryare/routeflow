@@ -23,6 +23,8 @@ export const MAP_PARAM = {
   districtColor: "dcolor",
   /** S14: show only these customers (a selection or a filtered list), comma separated ids. */
   ids: "ids",
+  /** A saved hexagonal area, loaded as the active filter on open. */
+  hexArea: "hexArea",
 } as const;
 
 export interface MapView {
@@ -42,6 +44,8 @@ export interface MapLinkState {
   colorMode?: string;
   /** What the district fill means -- same arrangement, validated by the caller. */
   districtColorMode?: string;
+  /** The saved hexagonal area to activate on open, if any. */
+  hexAreaId?: number;
 }
 
 // ~1.1 metres at this latitude. Enough to land on the right building, short enough that
@@ -101,6 +105,9 @@ export function parseMapLink(search: string): MapLinkState {
   const districtColor = p.get(MAP_PARAM.districtColor);
   if (districtColor) state.districtColorMode = districtColor;
 
+  const hexAreaId = parseIntParam(p.get(MAP_PARAM.hexArea));
+  if (hexAreaId !== undefined) state.hexAreaId = hexAreaId;
+
   return state;
 }
 
@@ -115,6 +122,7 @@ export function buildMapLink(state: MapLinkState): string {
   if (state.view) p.set(MAP_PARAM.view, formatView(state.view));
   if (state.colorMode) p.set(MAP_PARAM.color, state.colorMode);
   if (state.districtColorMode) p.set(MAP_PARAM.districtColor, state.districtColorMode);
+  if (state.hexAreaId !== undefined) p.set(MAP_PARAM.hexArea, String(state.hexAreaId));
   const s = p.toString();
   return s ? `?${s}` : "";
 }
