@@ -289,7 +289,15 @@ export async function airForDate(
     .prepare("SELECT lat_r, lng_r, forecast_date, pm2_5, pm10, aqi, band, fetched_at FROM air_snapshots WHERE forecast_date = ? ORDER BY lat_r, lng_r")
     .all(dateIso)) as unknown as Array<AirRow & { fetched_at: string }>;
   return {
-    rows: rows.map(({ fetched_at: _fetched_at, ...r }) => r),
+    rows: rows.map((r) => ({
+      lat_r: r.lat_r,
+      lng_r: r.lng_r,
+      forecast_date: r.forecast_date,
+      pm2_5: r.pm2_5,
+      pm10: r.pm10,
+      aqi: r.aqi,
+      band: r.band,
+    })),
     fetchedAt: rows.length ? rows.reduce((min, r) => (r.fetched_at < min ? r.fetched_at : min), rows[0].fetched_at) : null,
     model: "cams-estimate",
   };
