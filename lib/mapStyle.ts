@@ -47,11 +47,38 @@ export function protomapsStyle(flavor: MapFlavor, origin: string, opts: { labels
     if (!key) return l; // background and friends have no opacity to fade
     const paint = (l.paint ?? {}) as Record<string, unknown>;
     const current = paint[key];
+    // The style spec allows exactly ONE top-level zoom interpolate per paint
+    // value, and several library layers already carry one in this opacity.
+    // Nesting or multiplying therefore invalidates the whole style (MapLibre
+    // then renders nothing). So: constants get wrapped once; an existing
+    // zoom interpolate gets its stops extended — value at z15 held to z15,
+    // then faded to 0 at z16. Opacity expressions are only ever numbers or
+    // zoom interpolates, so splicing the stops is the whole merge.
+    let faded: unknown;
+    if (Array.isArray(current) && current[0] === "interpolate" && JSON.stringify(current[2]) === '["zoom"]') {
+      const stops = current.slice(3) as unknown[];
+      const numeric = (idx: number) => stops.filter((_: unknown, i: number) => i % 2 === idx);
+      const zooms = numeric(0) as number[];
+      const values = numeric(1) as number[];
+      if (zooms.length === values.length && zooms.length) {
+        // Library stops are ascending; clamp the value at 15 by extending the
+        // last segment flat, then fade to 0 at 16. (All stops are <= 15 in
+        // practice for opacity; drop any beyond so zooms stay ascending.)
+        const keep = zooms.filter((z) => z <= 15);
+        const at15 = zooms[zooms.length - 1] >= 15 ? values[zooms.indexOf(zooms.find((z) => z >= 15) ?? 15)] : values[values.length - 1];
+        const keptStops = stops.slice(0, keep.length * 2);
+        faded = [current[0], current[1], current[2], ...keptStops, 15, at15 ?? 1, 16, 0];
+      } else {
+        faded = ["interpolate", ["linear"], ["zoom"], 15, 1, 16, 0];
+      }
+    } else {
+      faded = ["interpolate", ["linear"], ["zoom"], 15, current ?? 1, 16, 0];
+    }
     return {
       ...l,
       paint: {
         ...paint,
-        [key]: ["interpolate", ["linear"], ["zoom"], 15, current ?? 1, 16, 0],
+        [key]: faded,
       },
     } as typeof l;
   };
