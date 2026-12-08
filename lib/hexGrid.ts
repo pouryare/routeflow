@@ -30,7 +30,7 @@ export interface HexArea {
 /** Hard ceiling on grid cells drawn at once. At res 8 a whole city at zoom 11 is
  *  ~1-2k cells; past this the grid would melt into mush and the paint would stall
  *  the phone, so the layer draws nothing and the panel says to zoom in. */
-export const HEX_VIEWPORT_MAX_CELLS = 4000;
+const HEX_VIEWPORT_MAX_CELLS = 4000;
 
 /** Every cell intersecting the viewport, at one fixed resolution — the full
  *  honeycomb plate, including cells with no data in them. Returns null when the
@@ -73,7 +73,7 @@ export function isHexCellId(v: unknown): v is string {
 /** Dedupes and validates a client-supplied cell list; throws a Persian message
  *  the API can return verbatim. Caps the area size so one save can't write
  *  unbounded rows. */
-export const HEX_AREA_MAX_CELLS = 2000;
+const HEX_AREA_MAX_CELLS = 2000;
 
 export function parseHexCellList(v: unknown): string[] {
   if (!Array.isArray(v) || v.length === 0) throw new Error("حداقل یک خانه انتخاب کنید");
