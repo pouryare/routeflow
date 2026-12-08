@@ -11,6 +11,8 @@ export interface WeatherChipData {
   worst: ConditionCode | null;
   airBand: AirBand | null;
   fetchedAt: string | null;
+  /** When this chip's data arrived, for the staleness check (render stays pure). */
+  loadedAt: number;
   hasData: boolean;
 }
 
@@ -40,7 +42,7 @@ export default function MapWeatherChrome({
   canRefresh: boolean;
   onRefresh: () => Promise<void>;
 }) {
-  const [chip, setChip] = useState<WeatherChipData>({ worst: null, airBand: null, fetchedAt: null, hasData: false });
+  const [chip, setChip] = useState<WeatherChipData>({ worst: null, airBand: null, fetchedAt: null, loadedAt: 0, hasData: false });
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
@@ -62,6 +64,7 @@ export default function MapWeatherChrome({
         worst,
         airBand,
         fetchedAt: (w?.fetchedAt as string | null) ?? null,
+        loadedAt: Date.now(),
         hasData: rows.length > 0 || (Array.isArray(a?.rows) && a.rows.length > 0),
       });
     })();
@@ -70,7 +73,7 @@ export default function MapWeatherChrome({
     };
   }, [dateIso]);
 
-  const stale = chip.fetchedAt ? Date.now() - Date.parse(chip.fetchedAt) > 6 * 3600_000 : false;
+  const stale = chip.fetchedAt ? chip.loadedAt - Date.parse(chip.fetchedAt) > 6 * 3600_000 : false;
 
   return (
     <div className="pointer-events-auto flex flex-col items-start gap-[var(--space-2)]">

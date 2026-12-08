@@ -15,11 +15,14 @@ export function HexGestureHint({ visible }: { visible: boolean }) {
   const [dismissed, setDismissed] = useState(false);
   const [seen, setSeen] = useState(true);
   useEffect(() => {
-    try {
-      setSeen(window.localStorage.getItem(HINT_KEY) !== null);
-    } catch {
-      setSeen(false);
-    }
+    // Deferred like useRunAfterMount: nothing is set during the effect itself.
+    void Promise.resolve().then(() => {
+      try {
+        setSeen(window.localStorage.getItem(HINT_KEY) !== null);
+      } catch {
+        setSeen(false);
+      }
+    });
   }, []);
   if (!visible || dismissed || seen) return null;
   const dismiss = () => {
