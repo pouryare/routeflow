@@ -1,7 +1,6 @@
 import { getDb } from "@/lib/db";
 import { districtIdForPoint, recomputeCustomerGroups } from "@/lib/groups";
 import { hexCenter } from "@/lib/h3";
-import { latLngToCell } from "h3-js";
 
 /** Saved hexagonal areas: a manager paints H3 cells on the coverage map, names the
  *  set, and reuses it. An area is personal by default (only its saver sees it);
@@ -107,11 +106,6 @@ export async function deleteHexArea(id: number): Promise<void> {
     await db.prepare("DELETE FROM hex_area_cells WHERE area_id = ?").run(id);
     await db.prepare("DELETE FROM hex_areas WHERE id = ?").run(id);
   });
-}
-
-/** The cell at a customer's stored location, for the area-membership test. */
-export function customerHexCell(lat: number, lng: number, res: number): string {
-  return String(latLngToCell(lat, lng, res));
 }
 
 /** Moves territory to `groupId` for every district intersecting the area's cells,

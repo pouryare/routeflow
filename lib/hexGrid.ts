@@ -4,7 +4,7 @@ import { isHexRes } from "@/lib/h3";
 /** Pure H3 helpers for the honeycomb grid layer: which cells fill the viewport,
  *  which cells a saved area holds, and whether a stored cell id is trustworthy. */
 
-export interface ViewportBounds {
+interface ViewportBounds {
   west: number;
   south: number;
   east: number;

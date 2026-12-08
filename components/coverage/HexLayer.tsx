@@ -132,6 +132,22 @@ function useHexStatsTap(
   }, [map, live, setPicked]);
 }
 
+/** Cell polygons as a FeatureCollection; the fill map adds its ramp colour per feature. */
+function hexFeatureCollection(
+  ids: Iterable<string>,
+  fillOf?: (h3: string, i: number) => string,
+): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
+  let i = 0;
+  return {
+    type: "FeatureCollection",
+    features: [...ids].map((h3) => ({
+      type: "Feature",
+      properties: fillOf ? { h3, fill: fillOf(h3, i++) } : { h3 },
+      geometry: hexPolygon(h3),
+    })),
+  };
+}
+
 /** The city's honeycomb: every cell on screen gets a border (even empty ones),
  *  cells holding data also get the metric fill, a tap names the cell's number,
  *  and in paint mode a press-drag toggles cells into the working selection.
@@ -178,51 +194,23 @@ export default function HexLayer({
 
   const fillData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Polygon>>(() => {
     const steps = hexSteps(cells.map((c) => c.value), HEX_RAMP.length);
-    return {
-      type: "FeatureCollection",
-      features: cells.map((c, i) => ({
-        type: "Feature",
-        properties: { h3: c.h3, fill: HEX_RAMP[steps[i]] },
-        geometry: hexPolygon(c.h3),
-      })),
-    };
+    return hexFeatureCollection(cells.map((c) => c.h3), (_h3, i) => HEX_RAMP[steps[i]]);
   }, [cells]);
 
-  const gridData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Polygon>>(
-    () => ({
-      type: "FeatureCollection",
-      features: viewportCells.map((h3) => ({
-        type: "Feature",
-        properties: { h3 },
-        geometry: hexPolygon(h3),
-      })),
-    }),
+  const gridData = useMemo(
+    () => hexFeatureCollection(viewportCells),
     [viewportCells],
   );
 
-  const selectedData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Polygon>>(
-    () => ({
-      type: "FeatureCollection",
-      features: [...selectedCells].map((h3) => ({
-        type: "Feature",
-        properties: { h3 },
-        geometry: hexPolygon(h3),
-      })),
-    }),
+  const selectedData = useMemo(
+    () => hexFeatureCollection(selectedCells),
     [selectedCells],
   );
 
-  const savedData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Polygon> | null>(() => {
-    if (!savedAreaCells || savedAreaRes === null) return null;
-    return {
-      type: "FeatureCollection",
-      features: savedAreaCells.map((h3) => ({
-        type: "Feature",
-        properties: { h3 },
-        geometry: hexPolygon(h3),
-      })),
-    };
-  }, [savedAreaCells, savedAreaRes]);
+  const savedData = useMemo<GeoJSON.FeatureCollection<GeoJSON.Polygon> | null>(
+    () => (savedAreaCells && savedAreaRes !== null ? hexFeatureCollection(savedAreaCells) : null),
+    [savedAreaCells, savedAreaRes],
+  );
 
   useHexStatsTap(map, live, setPicked);
 
