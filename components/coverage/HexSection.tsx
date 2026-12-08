@@ -61,6 +61,7 @@ function HexAreaList({
             onClick={() => onLoadArea(a)}
             className={`inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-[var(--radius-md)] border px-2.5 text-[length:var(--text-sm)] ${activeAreaId === a.id ? "border-accent bg-accent font-medium text-accent-ink" : "border-border text-text"}`}
           >
+            <Icon name="eye" size="sm" />
             {activeAreaId === a.id ? "خاموش‌کردن" : "نمایش"}
           </button>
           {a.group_id !== null && isOwnerRole && (
@@ -72,6 +73,7 @@ function HexAreaList({
               }}
               className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-[var(--radius-md)] border border-border px-2.5 text-[length:var(--text-sm)] text-text"
             >
+              <Icon name="refresh" size="sm" />
               انتقال مشتری‌ها
             </button>
           )}
@@ -83,7 +85,7 @@ function HexAreaList({
             }}
             className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-border text-crit"
           >
-            <Icon name="x" size="sm" />
+            <Icon name="trash" size="sm" />
           </button>
         </li>
       ))}

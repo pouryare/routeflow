@@ -35,6 +35,16 @@ CREATE INDEX hex_area_cells_h3_idx ON hex_area_cells (h3);
 GRANT SELECT, INSERT, UPDATE, DELETE ON hex_areas TO routeflow_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON hex_area_cells TO routeflow_app;
 
+-- Row-level security, same net as every other organization_id table
+-- (1761500000000_row-level-security.sql): the app role sees only its
+-- company's areas; hex_area_cells has no organization_id of its own and
+-- is covered through hex_areas by the app's own WHERE clause.
+ALTER TABLE hex_areas ENABLE ROW LEVEL SECURITY;
+CREATE POLICY rf_company ON hex_areas USING (rf_scope_allows(organization_id)) WITH CHECK (rf_scope_allows(organization_id));
+CREATE POLICY rf_shared ON hex_areas FOR SELECT USING (organization_id IS NULL);
+
 -- Down Migration
+DROP POLICY IF EXISTS rf_shared ON hex_areas;
+DROP POLICY IF EXISTS rf_company ON hex_areas;
 DROP TABLE IF EXISTS hex_area_cells;
 DROP TABLE IF EXISTS hex_areas;

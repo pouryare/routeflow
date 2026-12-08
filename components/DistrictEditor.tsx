@@ -84,7 +84,7 @@ export default function DistrictEditor({
           }}
           className="mb-3 inline-flex min-h-[44px] items-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-accent bg-accent px-[var(--space-3)] text-[length:var(--text-sm)] font-medium text-accent-ink"
         >
-          <Icon name="calendar" size="sm" />
+          <Icon name="calendar-plus" size="sm" />
           افزودن مشتری‌های این منطقه به برنامهٔ امروز
         </button>
       )}
