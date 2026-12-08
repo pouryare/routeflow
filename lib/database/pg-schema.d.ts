@@ -1586,6 +1586,14 @@ export interface PlatformAccessLog {
   platform_user_id: number;
 }
 
+export interface PlatformSecrets {
+  key: string;
+  last4: string;
+  sealed: string;
+  updated_at: Generated<Timestamp>;
+  updated_by: number | null;
+}
+
 export interface PlatformSettings {
   key: string;
   value: string;
@@ -2599,6 +2607,7 @@ export interface DB {
   photo_comments: PhotoComments;
   photos: Photos;
   platform_access_log: PlatformAccessLog;
+  platform_secrets: PlatformSecrets;
   platform_settings: PlatformSettings;
   price_base_links: PriceBaseLinks;
   price_bases: PriceBases;
