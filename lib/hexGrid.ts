@@ -1,4 +1,4 @@
-import { getResolution, isValidCell, polygonToCells } from "h3-js";
+import { getResolution, gridRing, isValidCell, polygonToCells } from "h3-js";
 import { isHexRes } from "@/lib/h3";
 
 /** Pure H3 helpers for the honeycomb grid layer: which cells fill the viewport,
@@ -96,5 +96,21 @@ export function toggleHexCell(selected: ReadonlySet<string>, h3: string): Set<st
 export function addHexCells(selected: ReadonlySet<string>, cells: Iterable<string>): Set<string> {
   const next = new Set(selected);
   for (const c of cells) next.add(c);
+  return next;
+}
+
+/** The selection plus the one-cell ring around every selected cell — padding a
+ *  painted territory by a street. Capped so a viewport-wide selection cannot
+ *  grow without bound; the caller toasts when the cap bites. */
+export function growHexSelection(cells: ReadonlySet<string> | Iterable<string>, cap: number = HEX_AREA_MAX_CELLS): Set<string> {
+  const next = new Set(cells);
+  if (next.size === 0) return next;
+  for (const h3 of [...next]) {
+    for (const n of gridRing(h3, 1)) {
+      const id = String(n);
+      if (next.size >= cap) return next;
+      next.add(id);
+    }
+  }
   return next;
 }
