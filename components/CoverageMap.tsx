@@ -355,7 +355,7 @@ export default function CoverageMap({
 
   const saveHexArea = useCallback(async (input: { name: string; visibility: "private" | "shared"; group_id: number | null }) => {
     const cells = [...hexSelected];
-    if (cells.length === 0) return false;
+    if (cells.length === 0) return null;
     try {
       const res = await fetch("/api/map/hex-areas", {
         method: "POST",
@@ -365,13 +365,13 @@ export default function CoverageMap({
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
         toast(data?.error ?? "محدوده ذخیره نشد؛ دوباره تلاش کنید", "error");
-        return false;
+        return null;
       }
       await loadHexAreas();
-      return true;
+      return typeof data.id === "number" ? data.id : null;
     } catch {
       toast("محدوده ذخیره نشد؛ اینترنت را بررسی کنید", "error");
-      return false;
+      return null;
     }
   }, [hexSelected, hexRes, loadHexAreas, toast]);
   const deleteHexArea = useCallback(async (area: HexArea) => {
@@ -390,12 +390,12 @@ export default function CoverageMap({
       return false;
     }
   }, [activeHexArea, loadHexAreas, toast]);
-  const assignHexArea = useCallback(async (area: HexArea) => {
+  const assignHexAreaById = useCallback(async (areaId: number) => {
     try {
       const res = await fetch("/api/map/hex-areas", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ area_id: area.id }),
+        body: JSON.stringify({ area_id: areaId }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
@@ -409,6 +409,7 @@ export default function CoverageMap({
       return null;
     }
   }, [loadCustomers, toast]);
+  const assignHexArea = useCallback(async (area: HexArea) => assignHexAreaById(area.id), [assignHexAreaById]);
 
   useEffect(() => {
     // Static reference boundary, not a district row -- purely a visual anchor, never editable.
@@ -1350,7 +1351,7 @@ export default function CoverageMap({
             areas={hexAreas} areasLoading={hexAreasLoading} areasError={hexAreasError}
             activeAreaId={activeHexArea?.id ?? null}
             onLoadArea={(a) => setActiveHexArea((prev) => (prev?.id === a.id ? null : a))}
-            onDeleteArea={deleteHexArea} onAssignArea={assignHexArea}
+            onDeleteArea={deleteHexArea} onAssignArea={assignHexArea} onAssignAreaById={assignHexAreaById}
             tooZoomedOut={hexTooZoomedOut} groups={groups} isOwnerRole={isOwner(role)}
           />
         )}

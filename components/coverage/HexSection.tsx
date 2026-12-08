@@ -97,7 +97,7 @@ function HexAreaList({
  *  (for sales) how far back — plus painting a selection and saving it as an area. */
 export default function HexSection({
   on, onOpenLayers, metric, setMetric, res, setRes, days, setDays, loading, error, cellCount,
-  selectedCount, onUndoStroke, onClearSelection, onSaveArea, saveOpen, setSaveOpen,
+  selectedCount, onUndoStroke, onClearSelection, onSaveArea, onAssignAreaById, saveOpen, setSaveOpen,
   areas, areasLoading, areasError, activeAreaId, onLoadArea, onDeleteArea, onAssignArea,
   tooZoomedOut, groups, isOwnerRole,
 }: {
@@ -109,7 +109,8 @@ export default function HexSection({
   selectedCount: number;
   onUndoStroke: () => void;
   onClearSelection: () => void;
-  onSaveArea: (input: { name: string; visibility: "private" | "shared"; group_id: number | null }) => Promise<boolean>;
+  onSaveArea: (input: { name: string; visibility: "private" | "shared"; group_id: number | null }) => Promise<number | null>;
+  onAssignAreaById: (id: number) => Promise<{ moved: number } | null>;
   saveOpen: boolean; setSaveOpen: (open: boolean) => void;
   areas: HexArea[];
   areasLoading: boolean;
@@ -193,10 +194,11 @@ export default function HexSection({
         groups={groups}
         isOwnerRole={isOwnerRole}
         onSave={async (input) => {
-          const ok = await onSaveArea(input);
-          if (ok) setSaveOpen(false);
-          return ok;
+          const id = await onSaveArea(input);
+          if (id !== null) setSaveOpen(false);
+          return id;
         }}
+        onAssignById={onAssignAreaById}
       />
     </CollapsibleSection>
   );
@@ -208,12 +210,14 @@ function SaveHexAreaSheet({
   groups,
   isOwnerRole,
   onSave,
+  onAssignById,
 }: {
   open: boolean;
   onClose: () => void;
   groups: { id: number; name: string }[];
   isOwnerRole: boolean;
-  onSave: (input: { name: string; visibility: "private" | "shared"; group_id: number | null }) => Promise<boolean>;
+  onSave: (input: { name: string; visibility: "private" | "shared"; group_id: number | null }) => Promise<number | null>;
+  onAssignById: (id: number) => Promise<{ moved: number } | null>;
 }) {
   const [name, setName] = useState("");
   const [visibility, setVisibility] = useState<"private" | "shared">("private");
@@ -231,17 +235,24 @@ function SaveHexAreaSheet({
     }
     setSaving(true);
     setError(null);
-    const ok = await onSave({
+    const id = await onSave({
       name: trimmed,
       visibility,
       group_id: groupId === "" ? null : Number(groupId),
     });
-    setSaving(false);
-    if (!ok) return;
-    toast("محدوده ذخیره شد.", "success");
-    if (moveCustomers && groupId !== "") {
-      toast("برای انتقال مشتری‌ها دکمهٔ «انتقال مشتری‌ها» کنار محدوده را بزنید — owner-only است.", "info");
+    if (id === null) {
+      setSaving(false);
+      return;
     }
+    if (moveCustomers && groupId !== "") {
+      const assigned = await onAssignById(id);
+      setSaving(false);
+      if (assigned) toast(`محدوده ذخیره و مشتری‌ها منتقل شدند — ${faNum(assigned.moved)} مشتری جابه‌جا شد.`, "success");
+      else toast("محدوده ذخیره شد ولی انتقال انجام نشد؛ از کنار محدوده دوباره تلاش کنید", "error");
+      return;
+    }
+    setSaving(false);
+    toast("محدوده ذخیره شد.", "success");
   }
 
   return (
