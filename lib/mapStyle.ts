@@ -9,7 +9,7 @@ export const OSM_ATTRIBUTION =
 
 /** Credit for the z>15 raster source: OSM data plus Stadia/OpenMapTiles, whose
  *  osm_bright tiles may answer there when ROUTEFLOW_STADIA_API_KEY is configured. */
-export const DEEP_ATTRIBUTION =
+const DEEP_ATTRIBUTION =
   `${OSM_ATTRIBUTION} &copy; <a href="https://stadiamaps.com">Stadia Maps</a> &copy; <a href="https://openmaptiles.org">OpenMapTiles</a>`;
 
 /* Labels draw with the app's own Peyda (Persian digits), from the files the app already

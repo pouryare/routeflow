@@ -36,8 +36,9 @@ export function checkMapKey(value: unknown): { ok: true; key: string } | { ok: f
   return { ok: true, key };
 }
 
-/** The env value for a slot (the server-drawer copy), or null. */
-export function envMapKey(slot: MapKeySlot): string | null {
+/** The env value for a slot (the server-drawer copy), or null. Internal: callers outside
+ *  this module read the resolved value through mapKeyValues()/mapKeyState(). */
+function envMapKey(slot: MapKeySlot): string | null {
   const v = process.env[ENV_KEY[slot]]?.trim();
   return v ? v : null;
 }
@@ -59,16 +60,6 @@ const readRows = (): Promise<KeyRow[]> =>
 
 const rowFor = (rows: KeyRow[], slot: MapKeySlot) => rows.find((r) => r.key === ROW_KEY[slot]);
 
-/** The active key for a slot: panel value when it opens, else the env copy, else null. */
-export async function mapKeyValue(slot: MapKeySlot): Promise<string | null> {
-  const row = rowFor(await readRows().catch(() => []), slot);
-  if (row) {
-    const opened = openSecret(PURPOSE, row.sealed);
-    if (opened) return opened;
-  }
-  return envMapKey(slot);
-}
-
 /** Both slots at once (settings resolution reads this once per tile request). */
 export async function mapKeyValues(): Promise<Record<MapKeySlot, string | null>> {
   const rows = await readRows().catch(() => []);
@@ -83,7 +74,7 @@ export async function mapKeyValues(): Promise<Record<MapKeySlot, string | null>>
   return { protomaps: pick("protomaps"), stadia: pick("stadia") };
 }
 
-export type MapKeySource = "db" | "env" | "broken" | "none";
+type MapKeySource = "db" | "env" | "broken" | "none";
 
 export interface MapKeyState {
   configured: boolean;

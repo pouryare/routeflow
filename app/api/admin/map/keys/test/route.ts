@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
-import { checkMapKey, isMapKeySlot, mapKeyValue } from "@/lib/repo/mapKeys";
+import { checkMapKey, isMapKeySlot, mapKeyValues } from "@/lib/repo/mapKeys";
 
 /** «آزمایش اتصال»: fetches one real tile with the candidate key (the typed one when
  *  given, otherwise the stored/env one) and answers only whether it worked. The
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     if (!checked.ok) return bad(checked.error);
     key = checked.key;
   } else {
-    key = await mapKeyValue(slot);
+    key = (await mapKeyValues())[slot];
   }
   if (!key) return NextResponse.json({ ok: true, alive: false });
 

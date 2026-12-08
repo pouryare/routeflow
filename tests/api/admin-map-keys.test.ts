@@ -108,20 +108,20 @@ describe("POST /api/admin/map/keys", () => {
     expect(row.updated_by).toBe(ownerId);
     expect(row.sealed).not.toContain(plain);
 
-    const { mapKeyValue } = await import("@/lib/repo/mapKeys");
-    expect(await mapKeyValue("stadia")).toBe(plain);
+    const { mapKeyValues } = await import("@/lib/repo/mapKeys");
+    expect(await mapKeyValues().then((v) => v.stadia)).toBe(plain);
   });
 
   it("panel value wins over env, and clearing falls back to env", async () => {
     process.env.ROUTEFLOW_STADIA_API_KEY = "env-key-7777";
-    const { mapKeyValue } = await import("@/lib/repo/mapKeys");
-    expect(await mapKeyValue("stadia")).toBe("fc88-secret-stadia-key-90d0"); // panel first
+    const { mapKeyValues } = await import("@/lib/repo/mapKeys");
+    expect(await mapKeyValues().then((v) => v.stadia)).toBe("fc88-secret-stadia-key-90d0"); // panel first
 
     const res = await DELETE(as("platform_owner", KEYS_URL, json("DELETE", { slot: "stadia" })));
     expect(res.status).toBe(200);
     const j = await body(res);
     expect(j.keys?.stadia).toMatchObject({ configured: true, source: "env", last4: "7777" });
-    expect(await mapKeyValue("stadia")).toBe("env-key-7777");
+    expect(await mapKeyValues().then((v) => v.stadia)).toBe("env-key-7777");
     delete process.env.ROUTEFLOW_STADIA_API_KEY;
   });
 
@@ -140,8 +140,8 @@ describe("broken seal (master secret changed)", () => {
     process.env.ROUTEFLOW_STADIA_API_KEY = "env-fallback-5555";
     const j = await body(await GET(as("platform_owner", KEYS_URL)));
     expect(j.keys?.stadia).toMatchObject({ configured: true, source: "env", last4: "5555" });
-    const { mapKeyValue } = await import("@/lib/repo/mapKeys");
-    expect(await mapKeyValue("stadia")).toBe("env-fallback-5555");
+    const { mapKeyValues } = await import("@/lib/repo/mapKeys");
+    expect(await mapKeyValues().then((v) => v.stadia)).toBe("env-fallback-5555");
     delete process.env.ROUTEFLOW_STADIA_API_KEY;
     const j2 = await body(await GET(as("platform_owner", KEYS_URL)));
     expect(j2.keys?.stadia).toMatchObject({ configured: false, source: "broken" });

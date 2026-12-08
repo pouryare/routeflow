@@ -18,7 +18,7 @@ export const MAP_TILES_FILE =
 const MAP_TILES_MAX_ZOOM = 15;
 
 /** Deepest zoom the raster deep-zoom source serves; past it the client over-zooms. */
-export const MAP_RASTER_MAX_ZOOM = 19;
+const MAP_RASTER_MAX_ZOOM = 19;
 
 /** OSMF tile policy: identify the app and a contact. CONTACT_EMAIL comes from the
  *  server env/secrets (same var lib/resolveMapsLink.ts uses); unset stays honest. */
@@ -225,7 +225,7 @@ async function raceTile<T>(attempts: (() => Promise<T | null>)[], staggerMs = 0)
  *    out above 15, so the two never double-draw.
  * The `raster` flag tells the route which Content-Type to answer with.
  */
-export type MapTileResult =
+type MapTileResult =
   | { kind: "tile"; bytes: Buffer; raster?: boolean }
   | { kind: "miss" }
   | { kind: "unavailable"; reason: string };
