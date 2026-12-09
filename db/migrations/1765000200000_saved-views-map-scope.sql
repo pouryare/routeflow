@@ -1,5 +1,5 @@
 -- Up Migration
--- rf: expand-only
+-- rf: contract
 -- squawk-ignore-file ban-drop-constraint, constraint-missing-not-valid, prefer-robust-stmts
 -- Task 9 (hex-selection-map-weather): saved map camera views ride the same saved_views
 -- table under scope 'map'. The original check allowed only 'orders'; widen it. Existing
