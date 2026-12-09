@@ -20,7 +20,7 @@ interface AirFeedRow {
 
 /** Worst-condition tint per code. Colour is never the only signal: the chip
  *  and legend name the condition in words next to the colour. */
-export const WEATHER_TINT: Record<ConditionCode, string> = {
+const WEATHER_TINT: Record<ConditionCode, string> = {
   heavy_rain: "#3B82F6",
   dust_storm: "#D97706",
   fog: "#6B7280",
@@ -29,7 +29,7 @@ export const WEATHER_TINT: Record<ConditionCode, string> = {
   high_wind: "#0F766E",
 };
 
-export const AIR_TINT: Record<string, string> = {
+const AIR_TINT: Record<string, string> = {
   good: "#22C55E",
   moderate: "#EAB308",
   poor: "#F97316",

@@ -185,7 +185,7 @@ export async function refreshForecast(points: LatLng[], dates: string[]): Promis
  *
  *  The data is CAMS reanalysis — a model, not a sensor. Whatever consumes it must say so.
  *  See lib/weather/openMeteoAir.ts. */
-export async function fetchAirQuality(
+async function fetchAirQuality(
   point: LatLng,
   fromIso: string,
   toIso: string,
@@ -306,7 +306,7 @@ export async function airForDate(
 /** Best-effort air refresh for the given cells/dates, folded into the org
  *  forecast sweep. Per the fetchAirQuality contract, an air failure is
  *  silent and never fails the weather refresh that routing depends on. */
-export async function refreshAirForCells(points: LatLng[], dates: string[]): Promise<number> {
+async function refreshAirForCells(points: LatLng[], dates: string[]): Promise<number> {
   let written = 0;
   for (const p of points) {
     const from = dates.reduce((m, d) => (d < m ? d : m), dates[0] ?? "");
