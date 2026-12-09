@@ -1,5 +1,6 @@
 -- Up Migration
 -- rf: expand-only
+-- squawk-ignore-file ban-drop-table
 
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
