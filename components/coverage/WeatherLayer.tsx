@@ -6,13 +6,13 @@ import { hexPolygon, latLngToCellSafe } from "@/lib/h3";
 import { worstCondition, CONDITION_LABEL } from "@/lib/weather/calendarForecast";
 import type { ConditionCode } from "@/lib/weather/conditions";
 
-export interface WeatherFeedRow {
+interface WeatherFeedRow {
   lat_r: number;
   lng_r: number;
   conditions: ConditionCode[];
 }
 
-export interface AirFeedRow {
+interface AirFeedRow {
   lat_r: number;
   lng_r: number;
   band: string;

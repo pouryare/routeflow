@@ -7,7 +7,7 @@ import { AIR_BAND_LABEL_FA, type AirBand } from "@/lib/weather/openMeteoAir";
 import type { ConditionCode } from "@/lib/weather/conditions";
 import { faNum } from "@/lib/format";
 
-export interface WeatherChipData {
+interface WeatherChipData {
   worst: ConditionCode | null;
   airBand: AirBand | null;
   fetchedAt: string | null;

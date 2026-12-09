@@ -235,7 +235,7 @@ export async function runWeatherAdjustment(
 /** One stored air-quality cell. `band` is computed at write time by
  *  dayAirBand (lib/weather/openMeteoAir.ts) so every reader bands alike.
  *  CAMS is a model, not a sensor — consumers must label it an estimate. */
-export interface AirRow {
+interface AirRow {
   lat_r: number;
   lng_r: number;
   forecast_date: string;
