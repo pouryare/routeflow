@@ -10,7 +10,7 @@ const testDbPath = path.join(
 process.env.ROUTEFLOW_DB_PATH = testDbPath;
 process.env.SESSION_SECRET = "test-secret";
 const { getDb } = await import("@/lib/db");
-const { snapshotFor, upsertSnapshot, runWeatherAdjustment, capacityFactorsFor } = await import(
+const { snapshotFor, upsertSnapshot, runWeatherAdjustment, capacityFactorsFor, upsertAirRow, airForDate, weatherForDate } = await import(
   "@/lib/repo/weather"
 );
 
@@ -20,7 +20,7 @@ afterAll(() => {
 
 beforeEach(async () => {
   const db = getDb();
-  await db.exec("DELETE FROM weather_snapshots; DELETE FROM capacity_factors WHERE organization_id IS NOT NULL;");
+  await db.exec("DELETE FROM weather_snapshots; DELETE FROM air_snapshots; DELETE FROM capacity_factors WHERE organization_id IS NOT NULL;");
   await db.prepare("INSERT INTO organizations (id,name,slug,created_at) VALUES (2,'B','b',?) ON CONFLICT DO NOTHING").run(
     new Date().toISOString()
   );
@@ -79,5 +79,40 @@ describe("weather repo", () => {
   it("returns a neutral adjustment when there is no snapshot", async () => {
     const adj = await runWeatherAdjustment(1, CELL);
     expect(adj).toMatchObject({ conditions: [], factors: [], cold_chain_capped: false });
+  });
+
+  it("upserts air idempotently per cell+date and bands via dayAirBand", async () => {
+    const row = { lat_r: 35.7, lng_r: 51.42, forecast_date: "2026-03-01", pm2_5: 30, pm10: 60, aqi: 85 };
+    await upsertAirRow(row);
+    await upsertAirRow({ ...row, pm2_5: 40 });
+    const feed = await airForDate("2026-03-01");
+    expect(feed.model).toBe("cams-estimate");
+    expect(feed.rows).toHaveLength(1);
+    expect(feed.rows[0].pm2_5).toBe(40);
+    expect(feed.rows[0].band).toBe("very_poor"); // european_aqi 85 > 80
+    expect(feed.fetchedAt).not.toBeNull();
+  });
+
+  it("weatherForDate classifies conditions; a calm day is present with []", async () => {
+    await seedRain();
+    await upsertSnapshot({
+      lat_r: 35.71, lng_r: 51.43, forecast_date: "2026-03-01",
+      temp_min: 5, temp_max: 14, precip_prob: 5, precip_mm: 0, snow_mm: 0,
+      wind_kmh: 8, gust_kmh: 12, visibility_m: 20000, weather_code: 0, raw_json: "{}",
+    });
+    const feed = await weatherForDate("2026-03-01");
+    expect(feed.rows).toHaveLength(2);
+    const rain = feed.rows.find((r) => r.lat_r === 35.7);
+    const calm = feed.rows.find((r) => r.lat_r === 35.71);
+    expect(rain?.conditions).toContain("heavy_rain");
+    expect(calm?.conditions).toEqual([]);
+    expect(feed.fetchedAt).not.toBeNull();
+  });
+
+  it("empty dates return empty rows and null fetchedAt, never an error", async () => {
+    expect(await weatherForDate("2027-01-01")).toEqual({ rows: [], fetchedAt: null });
+    const air = await airForDate("2027-01-01");
+    expect(air.rows).toEqual([]);
+    expect(air.fetchedAt).toBeNull();
   });
 });

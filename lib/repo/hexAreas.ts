@@ -1,6 +1,7 @@
 import { getDb } from "@/lib/db";
 import { districtIdForPoint, recomputeCustomerGroups } from "@/lib/groups";
 import { hexCenter } from "@/lib/h3";
+import { HEX_AREA_MAX_CELLS } from "@/lib/hexGrid";
 
 /** Saved hexagonal areas: a manager paints H3 cells on the coverage map, names the
  *  set, and reuses it. An area is personal by default (only its saver sees it);
@@ -106,6 +107,83 @@ export async function deleteHexArea(id: number): Promise<void> {
     await db.prepare("DELETE FROM hex_area_cells WHERE area_id = ?").run(id);
     await db.prepare("DELETE FROM hex_areas WHERE id = ?").run(id);
   });
+}
+
+/** Renames the caller's own area. The creator check lives in the UPDATE itself,
+ *  so a non-owner (or a missing row) simply matches nothing — false, no leak. */
+export async function renameHexArea(id: number, creatorId: number, name: string): Promise<boolean> {
+  const db = getDb();
+  const res = await db
+    .prepare("UPDATE hex_areas SET name = ?, updated_at = now() WHERE id = ? AND created_by = ?")
+    .run(name, id, creatorId);
+  return Number(res.changes ?? 0) > 0;
+}
+
+/** Copies a visible area to the caller: same cells, visibility and group tag,
+ *  creator becomes the caller, name gains « (کپی)». One transaction, so a
+ *  copy can never exist half-written. Null when the source is not visible. */
+export async function cloneHexArea(
+  id: number,
+  caller: { id: number; name: string },
+  organizationId: number | null,
+): Promise<number | null> {
+  const source = await findVisibleHexArea(organizationId, caller.id, id);
+  if (!source) return null;
+  const db = getDb();
+  let copyId = 0;
+  await db.tx(async () => {
+    // The copy lives in the caller's organization: a platform owner acting on
+    // no organization copies into the source's own org (their areas, read back).
+    const homeOrg = organizationId ?? (await db.prepare("SELECT organization_id FROM hex_areas WHERE id = ?").get(source.id) as { organization_id: number }).organization_id;
+    const res = await db
+      .prepare(
+        `INSERT INTO hex_areas (organization_id, created_by, name, res, visibility, group_id)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(homeOrg, caller.id, `${source.name} (کپی)`.slice(0, 80), source.res, source.visibility, source.group_id);
+    copyId = Number(res.lastInsertRowid);
+    await insertCells(db, copyId, source.cells);
+  });
+  return copyId;
+}
+
+/** Unions `fromId`'s cells into `intoId`. The caller must have created both
+ *  areas; resolutions must match; the 2,000-cell cap rolls the whole merge
+ *  back. The source area is kept — delete stays an explicit act. */
+export async function mergeHexAreas(
+  intoId: number,
+  fromId: number,
+  creatorId: number,
+): Promise<{ added: number; total: number } | { error: "res-mismatch" | "cap" | "not-found" }> {
+  const db = getDb();
+  let outcome: { added: number; total: number } | { error: "res-mismatch" | "cap" | "not-found" } = { error: "not-found" };
+  await db.tx(async () => {
+    const rows = (await db
+      .prepare("SELECT id, res, created_by FROM hex_areas WHERE id IN (?, ?) AND created_by = ?")
+      .all(intoId, fromId, creatorId)) as unknown as { id: number; res: number; created_by: number }[];
+    const into = rows.find((r) => Number(r.id) === intoId);
+    const from = rows.find((r) => Number(r.id) === fromId);
+    if (!into || !from) {
+      outcome = { error: "not-found" };
+      return;
+    }
+    if (Number(into.res) !== Number(from.res)) {
+      outcome = { error: "res-mismatch" };
+      return;
+    }
+    const intoCells = (await db.prepare("SELECT h3 FROM hex_area_cells WHERE area_id = ?").all(intoId)) as { h3: string }[];
+    const fromCells = (await db.prepare("SELECT h3 FROM hex_area_cells WHERE area_id = ?").all(fromId)) as { h3: string }[];
+    const have = new Set(intoCells.map((c) => c.h3));
+    const fresh = fromCells.map((c) => c.h3).filter((h3) => !have.has(h3));
+    if (have.size + fresh.length > HEX_AREA_MAX_CELLS) {
+      outcome = { error: "cap" };
+      return;
+    }
+    await insertCells(db, intoId, fresh);
+    await db.prepare("UPDATE hex_areas SET updated_at = now() WHERE id = ?").run(intoId);
+    outcome = { added: fresh.length, total: have.size + fresh.length };
+  });
+  return outcome;
 }
 
 /** Moves territory to `groupId` for every district intersecting the area's cells,

@@ -3,10 +3,13 @@ import { latLngToCell } from "h3-js";
 import { getDb } from "@/lib/db";
 import {
   assignAreaCustomers,
+  cloneHexArea,
   createHexArea,
   deleteHexArea,
   findVisibleHexArea,
   listHexAreas,
+  mergeHexAreas,
+  renameHexArea,
 } from "@/lib/repo/hexAreas";
 
 const cell = (lat: number, lng: number, res = 8) => String(latLngToCell(lat, lng, res));
@@ -56,6 +59,64 @@ describe("hex areas repo", () => {
     expect(await findVisibleHexArea(1, owner, sharedId)).toBeUndefined();
     const remaining = await db.prepare("SELECT COUNT(*) AS c FROM hex_area_cells WHERE area_id = ?").get(sharedId) as { c: number };
     expect(Number(remaining.c)).toBe(0);
+  });
+
+  it("renames only the creator's own area", async () => {
+    const owner = await seedUser("hx-ren-owner", "owner");
+    const other = await seedUser("hx-ren-other", "group_manager");
+    const id = await createHexArea(1, { name: "hx-ren-owner", id: owner }, { name: "Old", res: 8, visibility: "shared", group_id: null, cells: [cell(35.7, 51.4)] });
+    expect(await renameHexArea(id, other, "Hijacked")).toBe(false);
+    expect((await findVisibleHexArea(1, owner, id))?.name).toBe("Old");
+    expect(await renameHexArea(id, owner, "New name")).toBe(true);
+    expect((await findVisibleHexArea(1, owner, id))?.name).toBe("New name");
+    expect(await renameHexArea(999999, owner, "Ghost")).toBe(false);
+  });
+
+  it("clones cells, visibility and group to the caller; invisible areas clone to null", async () => {
+    const db = getDb();
+    const owner = await seedUser("hx-clone-owner", "owner");
+    const other = await seedUser("hx-clone-other", "group_manager");
+    const g = Number((await db.prepare("INSERT INTO groups (name, slug, created_at, organization_id) VALUES ('clg','hx-clg', now(), 1)").run()).lastInsertRowid);
+    const cells = [cell(35.7, 51.4)];
+    const sharedId = await createHexArea(1, { name: "hx-clone-owner", id: owner }, { name: "Base", res: 8, visibility: "shared", group_id: g, cells });
+    const privId = await createHexArea(1, { name: "hx-clone-owner", id: owner }, { name: "Priv", res: 8, visibility: "private", group_id: null, cells });
+
+    const cloneId = await cloneHexArea(sharedId, { id: other, name: "hx-clone-other" }, 1);
+    expect(cloneId).not.toBeNull();
+    const copy = await findVisibleHexArea(1, other, cloneId as number);
+    expect(copy?.name).toContain("Base");
+    expect(copy?.visibility).toBe("shared");
+    expect(copy?.group_id).toBe(g);
+    expect(copy?.created_by).toBe(other);
+    expect(copy?.cells).toEqual(cells);
+    expect(await cloneHexArea(privId, { id: other, name: "hx-clone-other" }, 1)).toBeNull();
+  });
+
+  it("merges cells into the target (creator of both), rejecting res mismatch and cap overflow", async () => {
+    const db = getDb();
+    const owner = await seedUser("hx-merge-owner", "owner");
+    const other = await seedUser("hx-merge-other", "group_manager");
+    const c1 = cell(35.7, 51.4);
+    const c2 = cell(35.72, 51.42);
+    const intoId = await createHexArea(1, { name: "hx-merge-owner", id: owner }, { name: "Into", res: 8, visibility: "private", group_id: null, cells: [c1] });
+    const fromId = await createHexArea(1, { name: "hx-merge-owner", id: owner }, { name: "From", res: 8, visibility: "private", group_id: null, cells: [c2] });
+    const res7Id = await createHexArea(1, { name: "hx-merge-owner", id: owner }, { name: "Coarse", res: 7, visibility: "private", group_id: null, cells: [cell(35.7, 51.4, 7)] });
+    const foreignId = await createHexArea(1, { name: "hx-merge-other", id: other }, { name: "Foreign", res: 8, visibility: "private", group_id: null, cells: [c2] });
+
+    expect(await mergeHexAreas(intoId, fromId, other)).toEqual({ error: "not-found" });
+    expect(await mergeHexAreas(intoId, res7Id, owner)).toEqual({ error: "res-mismatch" });
+    expect(await mergeHexAreas(intoId, foreignId, owner)).toEqual({ error: "not-found" });
+    expect(await mergeHexAreas(intoId, fromId, owner)).toEqual({ added: 1, total: 2 });
+    expect((await findVisibleHexArea(1, owner, intoId))?.cells.sort()).toEqual([c1, c2].sort());
+
+    // Cap: a 2,000-cell target plus one new cell must roll back untouched.
+    const { gridDisk } = await import("h3-js");
+    const uniqueMany = gridDisk(cell(35.7, 51.4), 26).map(String).slice(0, 2000);
+    const bigId = await createHexArea(1, { name: "hx-merge-owner", id: owner }, { name: "Big", res: 8, visibility: "private", group_id: null, cells: uniqueMany });
+    const extraId = await createHexArea(1, { name: "hx-merge-owner", id: owner }, { name: "Extra", res: 8, visibility: "private", group_id: null, cells: [cell(30.0, 48.0)] });
+    expect(await mergeHexAreas(bigId, extraId, owner)).toEqual({ error: "cap" });
+    const bigCount = await db.prepare("SELECT COUNT(*) AS c FROM hex_area_cells WHERE area_id = ?").get(bigId) as { c: number };
+    expect(Number(bigCount.c)).toBe(uniqueMany.length);
   });
 
   it("moves the districts under the area's cells, and their customers with them", async () => {

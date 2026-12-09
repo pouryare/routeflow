@@ -53,6 +53,32 @@ export function nearestNeighborOrder<T extends LatLng>(stops: T[], start: LatLng
   return ordered;
 }
 
+/** The customers with coordinates inside `radiusKm` of `center` (haversine).
+ *  Rows without coordinates never match; a non-positive radius matches nobody. */
+export function customersInRadius<T extends { lat: number | null; lng: number | null }>(
+  customers: readonly T[],
+  center: LatLng,
+  radiusKm: number,
+): T[] {
+  if (!(radiusKm > 0)) return [];
+  return customers.filter((c) => c.lat != null && c.lng != null && distanceKm(center, { lat: c.lat, lng: c.lng }) <= radiusKm);
+}
+
+export type RecencyBucket = "recent" | "aging" | "dormant" | "never";
+
+/** How fresh a customer's last visit/order is: recent ≤30d, aging ≤90d,
+ *  dormant beyond that, never when there is no usable timestamp. */
+export function recencyBucket(lastIso: string | null | undefined, nowIso: string): RecencyBucket {
+  if (!lastIso) return "never";
+  const last = Date.parse(lastIso);
+  const now = Date.parse(nowIso);
+  if (Number.isNaN(last) || Number.isNaN(now)) return "never";
+  const days = (now - last) / 86_400_000;
+  if (days <= 30) return "recent";
+  if (days <= 90) return "aging";
+  return "dormant";
+}
+
 /** Human-readable straight-line distance in Persian. Switches to metres below a
  *  kilometre, where "0.4 کیلومتر" reads as false precision for a walk across a yard.
  *

@@ -87,6 +87,7 @@ export type OverlayId =
   | "facilities"
   | "heatmap"
   | "hex"
+  | "weather"
   | "corridor";
 
 export type OverlayGroup = "restrictions" | "data";
@@ -155,6 +156,13 @@ export const OVERLAYS: OverlayDef[] = [
     group: "data",
   },
   {
+    id: "weather",
+    label: "هواشناسی و هوا",
+    icon: "weather",
+    hint: "رنگ هر ناحیه بر پایهٔ پیش‌بینی وضع هوا و کیفیت هوا (تخمین مدل)؛ روز را از بالای نقشه عوض کنید.",
+    group: "data",
+  },
+  {
     id: "corridor",
     label: "کریدور بین انبارها",
     icon: "route",
@@ -176,6 +184,7 @@ export const DEFAULT_LAYERS: LayerPrefs = {
   facilities: true,
   heatmap: false,
   hex: false,
+  weather: false,
   corridor: false,
 };
 

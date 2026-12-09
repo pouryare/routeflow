@@ -6,12 +6,81 @@ import { useEffect, useMemo, useState } from "react";
 import { Layer, Popup, Source, useMap } from "@vis.gl/react-maplibre";
 import type { GeoJSONSource, MapLayerMouseEvent } from "maplibre-gl";
 import { shapeForColor, type MapCustomer } from "@/lib/types";
+import { recencyBucket, type LatLng, type RecencyBucket } from "@/lib/geo";
+import { tehranTodayIso } from "@/lib/jalali";
 import type { MapInk } from "./mapInk";
 import { MARKER_SHAPES, markerImage } from "./markerImages";
 import { Icon } from "@/components/meridian/Icon";
 import { pinActions } from "@/lib/pinFan";
 import { usePinHold } from "./usePinHold";
 import type { NavAppId } from "@/lib/navApps";
+
+type HaloCustomer = { lat: number; lng: number; last_purchase_date?: string | null };
+
+/** One closed ring of 24 points, ~180 m wide at Tehran's latitude — the halo
+ *  geometry under a pin (circle layers have no dasharray in MapLibre). */
+function haloRing(p: LatLng): GeoJSON.Polygon {
+  const coords: GeoJSON.Position[] = [];
+  const r = 0.0016;
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    coords.push([p.lng + r * Math.cos(a), p.lat + r * Math.sin(a)]);
+  }
+  return { type: "Polygon", coordinates: [coords] };
+}
+
+/** The recency-halo feature collection: one ring per customer, tagged with
+ *  its recency bucket so the layer paint can differ per bucket. */
+function haloFeatures(customers: readonly HaloCustomer[]): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
+  const now = `${tehranTodayIso()}T12:00:00Z`;
+  return {
+    type: "FeatureCollection",
+    features: customers.map((c) => {
+      const bucket: RecencyBucket = recencyBucket(c.last_purchase_date ?? null, now);
+      return { type: "Feature", properties: { bucket }, geometry: haloRing(c) };
+    }),
+  };
+}
+
+/** The pin feature collection: one point per customer, coloured and (when
+ *  shaped markers are on) shaped by the same colour the legend explains. */
+function pinFeatures(
+  customers: readonly (HaloCustomer & { id: number; business_name: string })[],
+  colorOf: (c: MapCustomer) => string,
+  shaped: boolean,
+): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  return {
+    type: "FeatureCollection",
+    features: customers.map((c) => {
+      const color = colorOf(c as MapCustomer);
+      return {
+        type: "Feature",
+        id: c.id,
+        properties: { id: c.id, color, shape: shaped ? shapeForColor(color) : "diamond", name: c.business_name },
+        geometry: { type: "Point", coordinates: [c.lng, c.lat] },
+      };
+    }),
+  };
+}
+
+/** Registers the SDF marker-shape images on the map style, and again after
+ *  every basemap switch (images belong to the style, so a switch loses them). */
+function useMarkerImages(map: ReturnType<typeof useMap>["current"]) {
+  useEffect(() => {
+    if (!map) return;
+    const add = () => {
+      for (const shape of MARKER_SHAPES) {
+        const id = `marker-${shape}`;
+        if (!map.hasImage(id)) map.addImage(id, markerImage(shape), { sdf: true, pixelRatio: 2 });
+      }
+    };
+    add();
+    map.on("styledata", add);
+    return () => {
+      map.off("styledata", add);
+    };
+  }, [map]);
+}
 
 export const CUSTOMER_LAYER = "customers";
 export const CLUSTER_LAYER = "customer-clusters";
@@ -44,38 +113,17 @@ export default function CustomerLayer({
   const { current: map } = useMap();
   const [stack, setStack] = useState<{ lat: number; lng: number; members: (MapCustomer & { lat: number; lng: number })[] } | null>(null);
 
-  // The shape images belong to the style, so they are added again after a basemap switch.
-  useEffect(() => {
-    if (!map) return;
-    const add = () => {
-      for (const shape of MARKER_SHAPES) {
-        const id = `marker-${shape}`;
-        if (!map.hasImage(id)) map.addImage(id, markerImage(shape), { sdf: true, pixelRatio: 2 });
-      }
-    };
-    add();
-    map.on("styledata", add);
-    return () => {
-      map.off("styledata", add);
-    };
-  }, [map]);
+  useMarkerImages(map);
 
   const [fan, setFan] = useState<(MapCustomer & { lat: number; lng: number }) | null>(null);
 
   const byId = useMemo(() => new Map(customers.map((c) => [c.id, c])), [customers]);
   const justHeld = usePinHold(map, byId, setFan);
-  const data = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => ({
-    type: "FeatureCollection",
-    features: customers.map((c) => {
-      const color = colorOf(c);
-      return {
-        type: "Feature",
-        id: c.id,
-        properties: { id: c.id, color, shape: shaped ? shapeForColor(color) : "diamond", name: c.business_name },
-        geometry: { type: "Point", coordinates: [c.lng, c.lat] },
-      };
-    }),
-  }), [customers, colorOf, shaped]);
+  // Recency halo: a small ring under each pin. Dash/width differ per bucket
+  // so freshness never rides on colour alone. Purchase recency comes from
+  // the already-loaded customer rows.
+  const haloData = useMemo(() => haloFeatures(customers), [customers]);
+  const data = useMemo(() => pinFeatures(customers, colorOf, shaped), [customers, colorOf, shaped]);
 
   useEffect(() => {
     if (!map) return;
@@ -114,6 +162,26 @@ export default function CustomerLayer({
   return (
     <>
       {fan && <CustomerActions fan={fan} canOrder={canOrder} navAppId={navAppId} close={() => setFan(null)} />}
+      <Source id="customer-halo" type="geojson" data={haloData}>
+        <Layer
+          id="customer-halo-dormant"
+          type="line"
+          filter={["==", ["get", "bucket"], "dormant"]}
+          paint={{ "line-color": "#D97706", "line-width": 2, "line-dasharray": [2, 2] }}
+        />
+        <Layer
+          id="customer-halo-never"
+          type="line"
+          filter={["==", ["get", "bucket"], "never"]}
+          paint={{ "line-color": "#9CA3AF", "line-width": 1.5, "line-dasharray": [1, 2] }}
+        />
+        <Layer
+          id="customer-halo-aging"
+          type="line"
+          filter={["==", ["get", "bucket"], "aging"]}
+          paint={{ "line-color": "#EAB308", "line-width": 2 }}
+        />
+      </Source>
       <Source id="customers" type="geojson" data={data} cluster clusterRadius={50} clusterMaxZoom={17}>
         <Layer
           id={CLUSTER_LAYER}

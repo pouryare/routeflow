@@ -9,9 +9,9 @@ import {
   type FactorRow,
   type WeatherAdjustment,
 } from "@/lib/weather/capacityAdjust";
-import type { WeatherReading } from "@/lib/weather/conditions";
+import { conditionsFor, type ConditionCode, type WeatherReading } from "@/lib/weather/conditions";
 import type { ForecastRow } from "@/lib/weather/calendarForecast";
-import { parseAirQuality, type AirDay } from "@/lib/weather/openMeteoAir";
+import { dayAirBand, parseAirQuality, type AirBand, type AirDay } from "@/lib/weather/openMeteoAir";
 import { resolvedCapacityFactorsFor } from "@/lib/repo/capacityLearning";
 import { round } from "@/lib/database/dialect";
 
@@ -152,7 +152,9 @@ export async function customerCellsFor(session: Session, limit = 60): Promise<La
     .all(...gf.params) as unknown as LatLng[];
 }
 
-/** Refresh the org's customer cells over the next few days. No-op offline. */
+/** Refresh the org's customer cells over the next few days. No-op offline.
+ *  Air quality rides along best-effort (same cells/days); its failure never
+ *  fails the weather write routing depends on. */
 export async function refreshOrgForecast(session: Session, dates?: string[]): Promise<{ written: number; cells: number }> {
   const cells = await customerCellsFor(session);
   const days =
@@ -160,6 +162,7 @@ export async function refreshOrgForecast(session: Session, dates?: string[]): Pr
       ? dates.map((d) => d.slice(0, 10))
       : [0, 1, 2].map((i) => new Date(Date.now() + i * 86_400_000).toISOString().slice(0, 10));
   const written = await refreshForecast(cells, days);
+  await refreshAirForCells(cells, days).catch(() => 0);
   return { written, cells: cells.length };
 }
 
@@ -182,7 +185,7 @@ export async function refreshForecast(points: LatLng[], dates: string[]): Promis
  *
  *  The data is CAMS reanalysis — a model, not a sensor. Whatever consumes it must say so.
  *  See lib/weather/openMeteoAir.ts. */
-export async function fetchAirQuality(
+async function fetchAirQuality(
   point: LatLng,
   fromIso: string,
   toIso: string,
@@ -227,4 +230,96 @@ export async function runWeatherAdjustment(
   return weatherAdjustment(reading, await resolvedCapacityFactorsFor(organizationId), {
     vehicle_has_refrigeration: opts.vehicle_has_refrigeration,
   });
+}
+
+/** One stored air-quality cell. `band` is computed at write time by
+ *  dayAirBand (lib/weather/openMeteoAir.ts) so every reader bands alike.
+ *  CAMS is a model, not a sensor — consumers must label it an estimate. */
+interface AirRow {
+  lat_r: number;
+  lng_r: number;
+  forecast_date: string;
+  pm2_5: number | null;
+  pm10: number | null;
+  aqi: number | null;
+  band: AirBand;
+}
+
+export async function upsertAirRow(row: {
+  lat_r: number;
+  lng_r: number;
+  forecast_date: string;
+  pm2_5: number | null;
+  pm10: number | null;
+  aqi: number | null;
+}): Promise<void> {
+  const band = dayAirBand({ pm2_5: row.pm2_5, pm10: row.pm10, peak_pm2_5: null, aqi: row.aqi });
+  await getDb()
+    .prepare(
+      `INSERT INTO air_snapshots (lat_r, lng_r, forecast_date, pm2_5, pm10, aqi, band, fetched_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (lat_r, lng_r, forecast_date) DO UPDATE SET
+         pm2_5 = excluded.pm2_5, pm10 = excluded.pm10, aqi = excluded.aqi,
+         band = excluded.band, fetched_at = excluded.fetched_at`,
+    )
+    .run(row.lat_r, row.lng_r, row.forecast_date, row.pm2_5, row.pm10, row.aqi, band, new Date().toISOString());
+}
+
+/** Stored weather for one date, classified per cell. Unknown cells are
+ *  simply absent — never fabricated. `fetchedAt` is the oldest write among
+ *  the rows so the UI can mark the whole feed stale honestly. */
+export async function weatherForDate(
+  dateIso: string,
+): Promise<{ rows: Array<SnapshotRow & { conditions: ConditionCode[] }>; fetchedAt: string | null }> {
+  const rows = (await getDb()
+    .prepare("SELECT * FROM weather_snapshots WHERE forecast_date = ? ORDER BY lat_r, lng_r")
+    .all(dateIso)) as unknown as SnapshotRow[];
+  return {
+    rows: rows.map((r) => ({ ...r, conditions: conditionsFor(r) })),
+    fetchedAt: rows.length ? rows.reduce((min, r) => (r.fetched_at < min ? r.fetched_at : min), rows[0].fetched_at) : null,
+  };
+}
+
+/** Stored air quality for one date. Always carries model: "cams-estimate" so
+ *  no caller can present these numbers as official readings by accident. */
+export async function airForDate(
+  dateIso: string,
+): Promise<{ rows: AirRow[]; fetchedAt: string | null; model: "cams-estimate" }> {
+  const rows = (await getDb()
+    .prepare("SELECT lat_r, lng_r, forecast_date, pm2_5, pm10, aqi, band, fetched_at FROM air_snapshots WHERE forecast_date = ? ORDER BY lat_r, lng_r")
+    .all(dateIso)) as unknown as Array<AirRow & { fetched_at: string }>;
+  return {
+    rows: rows.map((r) => ({
+      lat_r: r.lat_r,
+      lng_r: r.lng_r,
+      forecast_date: r.forecast_date,
+      pm2_5: r.pm2_5,
+      pm10: r.pm10,
+      aqi: r.aqi,
+      band: r.band,
+    })),
+    fetchedAt: rows.length ? rows.reduce((min, r) => (r.fetched_at < min ? r.fetched_at : min), rows[0].fetched_at) : null,
+    model: "cams-estimate",
+  };
+}
+
+/** Best-effort air refresh for the given cells/dates, folded into the org
+ *  forecast sweep. Per the fetchAirQuality contract, an air failure is
+ *  silent and never fails the weather refresh that routing depends on. */
+async function refreshAirForCells(points: LatLng[], dates: string[]): Promise<number> {
+  let written = 0;
+  for (const p of points) {
+    const from = dates.reduce((m, d) => (d < m ? d : m), dates[0] ?? "");
+    const to = dates.reduce((m, d) => (d > m ? d : m), dates[0] ?? "");
+    if (!from) continue;
+    const days = await fetchAirQuality(p, from, to).catch(() => null);
+    if (!days) continue;
+    for (const d of dates) {
+      const day = days[d.slice(0, 10)];
+      if (!day) continue;
+      await upsertAirRow({ lat_r: round2(p.lat), lng_r: round2(p.lng), forecast_date: d.slice(0, 10), pm2_5: day.pm2_5, pm10: day.pm10, aqi: day.aqi });
+      written++;
+    }
+  }
+  return written;
 }

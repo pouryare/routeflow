@@ -120,6 +120,18 @@ export interface ActivityLog {
   old_value: string | null;
 }
 
+export interface AirSnapshots {
+  aqi: number | null;
+  band: string;
+  fetched_at: Generated<Timestamp>;
+  forecast_date: string;
+  id: Generated<number>;
+  lat_r: number;
+  lng_r: number;
+  pm10: number | null;
+  pm2_5: number | null;
+}
+
 export interface Alerts {
   category: string;
   created_at: string;
@@ -2520,6 +2532,7 @@ export interface DB {
   active_user_roles: ActiveUserRoles;
   activities: Activities;
   activity_log: ActivityLog;
+  air_snapshots: AirSnapshots;
   alerts: Alerts;
   app_meta: AppMeta;
   assets: Assets;

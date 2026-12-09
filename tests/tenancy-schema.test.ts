@@ -165,6 +165,7 @@ describe("organization_id backfill", () => {
                             // belongs to a PERSON before it belongs to a company
       "route_schedules",    // through route_templates
       "weather_snapshots",  // a forecast for a lat/lng is not tenant data
+      "air_snapshots",      // CAMS model output for a lat/lng, same reasoning as weather_snapshots
       "delivery_lines",     // through deliveries
       "lead_list_items",    // through lead_lists
       "lead_run_stops",     // through delivery_runs since Phase 2 folded lead_runs into it
