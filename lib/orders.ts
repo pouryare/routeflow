@@ -132,6 +132,7 @@ export interface OrderDetail {
   invoice_year?: number | null;
   invoice_no?: number | null;
   historical_invoice_reference?: string | null;
+  historical_tax_toman?: number | null;
   group_id: number | null;
   salesperson_user_id: number | null;
   salesperson_name: string | null;

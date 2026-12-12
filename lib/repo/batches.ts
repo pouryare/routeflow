@@ -307,7 +307,7 @@ export interface BatchTrace {
     unit_cost_toman: number;
   } | null;
   deliveries: Array<{
-    delivery_stop_id: number;
+    delivery_stop_id: number | null;
     order_id: number;
     order_no: string;
     customer_id: number;
@@ -347,9 +347,15 @@ export async function batchTrace(organizationId: number, batchId: number): Promi
          JOIN orders o ON o.id = s.order_id
          JOIN customers c ON c.id = o.customer_id
         WHERE dlb.batch_id = ? AND dlb.organization_id = ?
-        ORDER BY o.delivered_at, o.id`
+        UNION ALL
+       SELECT NULL, o.id, o.order_no, o.customer_id, c.business_name,
+              -(m.base_qty), o.delivered_at
+         FROM stock_movements m JOIN deliveries d ON d.id=m.ref_id AND d.organization_id=m.organization_id
+         JOIN orders o ON o.id=d.order_id JOIN customers c ON c.id=o.customer_id
+        WHERE m.ref_type='historical_delivery' AND m.batch_id=? AND m.organization_id=?
+        ORDER BY delivered_at, order_id`
     )
-    .all(batchId, organizationId) as unknown as BatchTrace["deliveries"];
+    .all(batchId, organizationId, batchId, organizationId) as unknown as BatchTrace["deliveries"];
 
   const complaints = Number(
     (

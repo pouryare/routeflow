@@ -301,7 +301,7 @@ export async function recordPaymentTxn(
   const now = new Date().toISOString();
   // D1: cash taken by a rep, driver or phone-sales person goes into their box until the office counts it.
   const taker = (await db.prepare("SELECT role FROM users WHERE id = ?").get(input.received_by)) as { role: string } | undefined;
-  const inHand = input.method === "CASH" && taker !== undefined && HOLDER_ROLES.includes(taker.role) ? 1 : 0;
+  const inHand = !options.historical && input.method === "CASH" && taker !== undefined && HOLDER_ROLES.includes(taker.role) ? 1 : 0;
 
   const paymentId = Number(
     (await db

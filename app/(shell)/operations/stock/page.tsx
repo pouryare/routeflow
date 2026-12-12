@@ -117,7 +117,7 @@ export default async function StockPage() {
   return (
     <>
     <PageHeader route="/operations/stock" />
-    {historicalOptions && <HistoricalOpeningStockForm facilities={historicalOptions.facilities}
+    {historicalOptions && <HistoricalOpeningStockForm facilities={historicalOptions.facilities} batches={historicalOptions.batches}
       products={stock.map(product => ({ id: String(product.product_id), label: `${product.name} · ${product.base_unit}` }))} />}
     {MANAGE_ROLES.includes(session.role) ? (
       <Link href="/operations/stock/on-date" className="mb-3 inline-flex min-h-[44px] items-center gap-2 text-[length:var(--text-sm)] text-[var(--accent-text)]">

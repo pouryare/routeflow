@@ -9,11 +9,11 @@ import type { historicalSaleOptions } from "@/lib/repo/historicalSales";
 import { toNumber } from "@/lib/money";
 
 type Item = { id: string; label: string };
-type Line = { key: number; packaging: string; packs: string; units: string; kg: string; price: string; cost: string };
-const blankLine = (key: number): Line => ({ key, packaging: "", packs: "", units: "", kg: "", price: "", cost: "" });
-type Preview = { revenueToman: number; outstandingToman: number; costToman: number | null; kg: number; orderId?: number };
+type Line = { key: number; packaging: string; packs: string; delivered: string; batch: string; units: string; kg: string; price: string; cost: string };
+const blankLine = (key: number): Line => ({ key, packaging: "", packs: "", delivered: "", batch: "", units: "", kg: "", price: "", cost: "" });
+type Preview = { revenueToman: number; invoiceToman: number; taxToman: number; outstandingToman: number; costToman: number | null; kg: number; orderId?: number };
 
-export default function HistoricalSaleForm({ customers, staff, facilities, packagings }: {
+export default function HistoricalSaleForm({ customers, staff, facilities, packagings, batches }: {
   customers: Item[];
 } & Awaited<ReturnType<typeof historicalSaleOptions>>) {
   const [customer, setCustomer] = useState("");
@@ -24,6 +24,7 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
   const [deliveryDate, setDeliveryDate] = useState("");
   const [invoiceReference, setInvoice] = useState("");
   const [source, setSource] = useState("");
+  const [tax, setTax] = useState("");
   const [discount, setDiscount] = useState("");
   const [lines, setLines] = useState([blankLine(0)]);
   const [paid, setPaid] = useState(false);
@@ -42,9 +43,12 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
     customerId: Number(customer), facilityId: Number(facility),
     salespersonId: seller ? Number(seller) : null, driverId: driver ? Number(driver) : null,
     orderDate, deliveryDate, invoiceReference, source, discountToman: discount ? toNumber(discount) : 0,
+    taxToman: tax ? toNumber(tax) : undefined,
     lines: lines.map(line => ({
       productId: packagings.find(pack => pack.id === line.packaging)?.productId,
-      packagingId: Number(line.packaging), packs: toNumber(line.packs), unitsPerPack: toNumber(line.units),
+      packagingId: Number(line.packaging), packs: toNumber(line.packs),
+      deliveredPacks: line.delivered ? toNumber(line.delivered) : undefined,
+      batchId: line.batch ? Number(line.batch) : null, unitsPerPack: toNumber(line.units),
       kgPerUnit: toNumber(line.kg), priceToman: toNumber(line.price), costToman: toNumber(line.cost),
     })),
     payment: paid ? { date: paymentDate, amountToman: toNumber(amount), method, reference } : null,
@@ -74,7 +78,7 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
   }
 
   function updateLine(key: number, field: keyof Omit<Line, "key">, value: string) {
-    setLines(current => current.map(line => line.key === key ? { ...line, [field]: value } : line));
+    setLines(current => current.map(line => line.key === key ? { ...line, ...(field === "packaging" ? { batch: "" } : {}), [field]: value } : line));
   }
 
   const fmt = (value: number) => value.toLocaleString("fa-IR");
@@ -84,11 +88,11 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
       <Link href={`/sales/orders/${saved}`}>مشاهدهٔ سفارش ثبت‌شده</Link>
       <button type="button" className="btn ghost touch justify-self-start" onClick={() => {
         setSaved(null); setChecked(null); setInvoice(""); setSource(""); setPaid(false);
-        setReference(""); setAmount(""); setLines([blankLine(nextLine.current++)]);
+        setReference(""); setAmount(""); setTax(""); setDiscount(""); setLines([blankLine(nextLine.current++)]);
       }}>ثبت فروش دیگری</button>
     </div> : <form onSubmit={event => { event.preventDefault(); void submit(true); }} className="grid gap-3"
       ref={form => { if (form) form.inert = busy; }}>
-      <p className="m-0">فاکتور تحویل کامل را با مبالغ واقعی به تومان ثبت کنید. موجودیِ بدون سری ساخت در پایان روز تحویل کسر می‌شود.</p>
+      <p className="m-0">مبالغ واقعی فاکتور را به تومان وارد کنید. موجودی در پایان روز تحویل کسر می‌شود.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <SmartPicker scope="customers" label="مشتری" items={customers} value={customer} onChange={setCustomer} />
         <SmartPicker scope="historical-facility" label="محل خروج کالا" items={facilities} value={facility} onChange={setFacility} />
@@ -102,7 +106,11 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
       {lines.map(line => <fieldset className="grid gap-2 rounded border p-2 sm:grid-cols-2" key={line.key}>
         <legend>قلم فاکتور</legend>
         <SmartPicker scope="historical-packaging" label="کالا و بسته‌بندی" items={packagings} value={line.packaging} onChange={value => updateLine(line.key, "packaging", value)} />
-        <KeypadField label="تعداد بستهٔ تحویل‌شده" decimal value={line.packs} onChange={value => updateLine(line.key, "packs", value)} />
+        <KeypadField label="تعداد بستهٔ سفارش" decimal value={line.packs} onChange={value => updateLine(line.key, "packs", value)} />
+        <KeypadField label="تعداد بستهٔ تحویل‌شده (خالی یعنی کامل)" decimal value={line.delivered} onChange={value => updateLine(line.key, "delivered", value)} />
+        <SmartPicker scope="historical-batches" label="سری ساخت" value={line.batch} clearLabel="بدون سری ساخت"
+          items={batches.filter(batch => batch.productId === packagings.find(pack => pack.id === line.packaging)?.productId)}
+          onChange={value => updateLine(line.key, "batch", value)} />
         <KeypadField label="تعداد واحد پایه در هر بسته" decimal value={line.units} onChange={value => updateLine(line.key, "units", value)} />
         <KeypadField label="وزن هر واحد پایه" decimal unit="کیلوگرم" value={line.kg} onChange={value => updateLine(line.key, "kg", value)} />
         <KeypadField label="قیمت هر بسته" unit="تومان" value={line.price} onChange={value => updateLine(line.key, "price", value)} />
@@ -114,6 +122,7 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
         setLines(current => [...current, next]);
       }}>افزودن قلم</button>
       <KeypadField label="تخفیف کل" unit="تومان" value={discount} onChange={setDiscount} />
+      <KeypadField label="مالیات منظورشده در مبلغ فاکتور (اختیاری)" unit="تومان" value={tax} onChange={setTax} />
       <label className="flex min-h-11 items-center gap-2">
         <input type="checkbox" checked={paid} onChange={event => setPaid(event.target.checked)} /> رسید دریافت وجه دارم
       </label>
@@ -126,7 +135,8 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
       </fieldset>}
       <p role="status" className="m-0">{message || (busy ? "در حال بررسی…" : "")}</p>
       {preview && <div className="rounded border p-3" aria-live="polite">
-        <p>فروش {fmt(preview.revenueToman)} تومان · ماندهٔ این فاکتور {fmt(preview.outstandingToman)} تومان · خروج {fmt(preview.kg)} کیلوگرم</p>
+        <p>جمع فاکتور {fmt(preview.invoiceToman)} تومان · فروش خالص {fmt(preview.revenueToman)} تومان · مالیات {fmt(preview.taxToman)} تومان</p>
+        <p>ماندهٔ این فاکتور {fmt(preview.outstandingToman)} تومان · خروج {fmt(preview.kg)} کیلوگرم</p>
         <p>بهای کالا {preview.costToman === null ? "نامشخص" : `${fmt(preview.costToman)} تومان`}</p>
         <button type="button" disabled={busy} className="btn primary touch" onClick={() => void submit(false)}>ثبت فروش تاریخی</button>
       </div>}

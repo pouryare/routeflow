@@ -224,10 +224,13 @@ export async function advanceOrder(
 
   const apply = async (): Promise<OrderStatus> => {
     const order = await conn
-      .prepare("SELECT id, status FROM orders WHERE id = ? AND organization_id = ?")
-      .get(orderId, organizationId) as { id: number; status: OrderStatus } | undefined;
+      .prepare("SELECT id, status, historical_invoice_reference FROM orders WHERE id = ? AND organization_id = ?")
+      .get(orderId, organizationId) as { id: number; status: OrderStatus; historical_invoice_reference: string | null } | undefined;
     if (!order) throw new OrderError("سفارش پیدا نشد");
 
+    if (order.historical_invoice_reference) {
+      throw new OrderTransitionError("برای سفارش تاریخی از ثبت اصلاحات تاریخی استفاده کنید", []);
+    }
     const from = order.status;
     const t = orderTransition(from, action);
     if (!t) {

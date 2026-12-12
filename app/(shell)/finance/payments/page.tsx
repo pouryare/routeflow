@@ -1,3 +1,5 @@
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
@@ -30,7 +32,7 @@ export default async function PaymentsPage() {
     <>
       <PageHeader route="/finance/payments" />
       {isOwner(session.role) ? <CashInHandCard items={await holdings(session.organizationId)} /> : null}
-      <PaymentsPanel customers={customers} canSeeBooks={isOwner(session.role)} canAllocate={MANAGE_ROLES.includes(session.role)} />
+      <PaymentsPanel canRecordHistory={allowsHistoricalEntry(await historicalEntryPolicy(session.organizationId), session.role)} customers={customers} canSeeBooks={isOwner(session.role)} canAllocate={MANAGE_ROLES.includes(session.role)} />
     </>
   );
 }

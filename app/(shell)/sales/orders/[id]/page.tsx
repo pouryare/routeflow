@@ -1,3 +1,7 @@
+import { historicalCommissionReview } from "@/lib/repo/historicalCommission";
+import HistoricalReturnForm from "@/components/sales/HistoricalReturnForm";
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
 import ActivityTimeline from "@/components/ActivityTimeline";
 import CardTable from "@/components/CardTable";
 import BooksButton from "@/components/accounting/BooksButton";
@@ -87,6 +91,8 @@ export default async function OrderDetailPage({
   const page = await orderPageFor(session, id);
   if (!page) notFound();
   const { order, attempts } = page;
+  const historicalCommission = isOwner(session.role) && order.historical_invoice_reference && order.salesperson_user_id !== null
+    ? await historicalCommissionReview(order.id, order.salesperson_user_id, order.order_date) : null;
   const discount = await discountOfOrder(session.organizationId, order.id);
   // F63: credit the customer already paid ahead, offered on an unpaid delivered order to the people who record payments.
   const canRate = (MANAGE_ROLES.includes(session.role) || isPhoneSales(session.role)) && (FULFILLED_ORDER_STATUSES as readonly string[]).includes(order.status);
@@ -157,6 +163,7 @@ export default async function OrderDetailPage({
         >
           {order.historical_invoice_reference && <p className="m-0 text-sm">
             سند تاریخی · مرجع فاکتور {order.historical_invoice_reference}
+            {order.historical_tax_toman != null && <> · مالیات فاکتور {faNum(order.historical_tax_toman)} تومان</>}
           </p>}
           {canChat(session.role) && <RecordChat type="order" id={order.id} name={order.order_no} />}
           {MANAGE_ROLES.includes(session.role) && editRule("detail", order.status).ok && <OrderDetailEdit orderId={order.id} orderNo={order.order_no} isOwner={isOwner(session.role)} />}
@@ -289,6 +296,20 @@ export default async function OrderDetailPage({
           ))}
         </tbody>
       </CardTable>
+
+      {historicalCommission && <section className="card grid gap-2 p-3">
+        <h2 className="m-0">بررسی پورسانت فروشنده</h2>
+        <dl className="grid gap-2 sm:grid-cols-2">
+          <div><dt>پورسانت محاسبه‌شدهٔ این سفارش</dt><dd>{faNum(historicalCommission.saleAccrual)} تومان</dd></div>
+          <div><dt>پورسانت محاسبه‌شدهٔ ماه سفارش</dt><dd>{faNum(historicalCommission.periodAccrual)} تومان</dd></div>
+          <div><dt>پرداخت ثبت‌شده در ماه سفارش</dt><dd>{faNum(historicalCommission.periodPaid)} تومان</dd></div>
+          <div><dt>ماندهٔ کل فروشنده</dt><dd>{faNum(historicalCommission.openBalance)} تومان</dd></div>
+        </dl>
+      </section>}
+
+      {order.historical_invoice_reference && ["DELIVERED", "PARTIALLY_DELIVERED"].includes(order.status) &&
+        isOwner(session.role) && allowsHistoricalEntry(await historicalEntryPolicy(session.organizationId), session.role) &&
+        <HistoricalReturnForm orderId={order.id} />}
 
       {/* One order's attempts, which is what `deliveries` records. Absent, not empty:
           an order that has never shipped says so in a sentence. */}

@@ -32,7 +32,7 @@ import CustomerName from "@/components/CustomerName";
 import SmartPicker from "@/components/mobile/SmartPicker";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
 
-export default function PaymentsPanel({ customers, canSeeBooks = false, canAllocate = false }: { customers: Customer[]; canSeeBooks?: boolean; canAllocate?: boolean }) {
+export default function PaymentsPanel({ customers, canSeeBooks = false, canAllocate = false, canRecordHistory = false }: { customers: Customer[]; canSeeBooks?: boolean; canAllocate?: boolean; canRecordHistory?: boolean }) {
   const [idem] = useState(idemKeeper);
   /* The server pages the list (25 rows) and sends the totals cards' sums, so the screen no longer
      downloads every receipt ever taken. */
@@ -48,8 +48,10 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
   });
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState("CASH");
+  const [historicalSource, setHistoricalSource] = useState("");
   const [receivedAt, setReceivedAt] = useState(() => tehranTodayIso());
   const [reference, setReference] = useState("");
+  const historical = receivedAt < tehranTodayIso();
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
@@ -242,6 +244,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
         received_at: receivedAt,
         reference: reference || null,
         note: note || null,
+        historical_source: historical ? historicalSource : undefined,
       }),
     });
     setBusy(false);
@@ -255,6 +258,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
     setAmount("");
     setReference("");
     setNote("");
+    setHistoricalSource("");
     void load();
   }
 
@@ -327,7 +331,7 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1 text-sm">
             تاریخ
-            <JalaliDateInput value={receivedAt} onChange={setReceivedAt} required aria-label="تاریخ دریافت" />
+            <JalaliDateInput value={receivedAt} onChange={setReceivedAt} isDisabled={date => !canRecordHistory && date < tehranTodayIso()} required aria-label="تاریخ دریافت" />
           </label>
           <label className="flex flex-col gap-1 text-sm">
             شمارهٔ پیگیری / کارت‌خوان
@@ -344,8 +348,13 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
           <FieldInput  value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
 
+        {historical && <label className="grid gap-1 text-sm">
+          منبع دریافت تاریخی
+          <input value={historicalSource} onChange={event => setHistoricalSource(event.target.value)} required maxLength={500} />
+        </label>}
         <p className="text-xs text-text-muted">
-          مبلغ به‌صورت خودکار روی قدیمی‌ترین سفارش‌های تسویه‌نشده تخصیص می‌یابد؛ باقی‌مانده به حساب مشتری می‌نشیند.
+          {historical ? "دریافت تاریخی ابتدا به حساب مشتری می‌نشیند. سپس آن را به فاکتور مربوط تخصیص دهید."
+            : "مبلغ به‌صورت خودکار روی قدیمی‌ترین سفارش‌های تسویه‌نشده تخصیص می‌یابد؛ باقی‌مانده به حساب مشتری می‌نشیند."}
         </p>
 
         {error && <p className="text-sm text-danger" role="alert">{error}</p>}
