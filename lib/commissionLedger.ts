@@ -338,14 +338,18 @@ export async function allStatements(
     groupIds === undefined
       ? await db
           .prepare(
-            `SELECT u.id FROM users u JOIN active_user_roles r ON r.user_id = u.id AND r.role = 'phone_sales'
-              WHERE u.active = 1${org.sql} ORDER BY u.display_name`
+            `SELECT u.id FROM users u WHERE ((u.active=1 AND EXISTS (SELECT 1 FROM active_user_roles r
+                    WHERE r.user_id=u.id AND r.role='phone_sales'))
+                OR EXISTS (SELECT 1 FROM orders o WHERE o.organization_id=u.organization_id
+                    AND o.salesperson_user_id=u.id AND o.historical_invoice_reference IS NOT NULL))${org.sql} ORDER BY u.display_name`
           )
           .all(...org.params)
       : await db
           .prepare(
-            `SELECT u.id FROM users u JOIN active_user_roles r ON r.user_id = u.id AND r.role = 'phone_sales'
-              WHERE u.active = 1 AND u.group_id IN (${groupIds.map(() => "?").join(", ")})${org.sql} ORDER BY u.display_name`
+            `SELECT u.id FROM users u WHERE ((u.active=1 AND EXISTS (SELECT 1 FROM active_user_roles r
+                    WHERE r.user_id=u.id AND r.role='phone_sales'))
+                OR EXISTS (SELECT 1 FROM orders o WHERE o.organization_id=u.organization_id
+                    AND o.salesperson_user_id=u.id AND o.historical_invoice_reference IS NOT NULL)) AND u.group_id IN (${groupIds.map(() => "?").join(", ")})${org.sql} ORDER BY u.display_name`
           )
           .all(...groupIds, ...org.params)
   ) as unknown as { id: number }[];

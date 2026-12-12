@@ -7,6 +7,7 @@ process.env.SESSION_SECRET = "test-secret";
 const { getDb } = await import("@/lib/db");
 const { POST: postReturn } = await import("@/app/api/sales/orders/[id]/historical-return/route");
 const { POST: postReceipt } = await import("@/app/api/payments/route");
+const { historicalDriverCommissionReview } = await import("@/lib/repo/historicalCommission");
 const { batchTrace } = await import("@/lib/repo/batches");
 const { POST: postOpening } = await import("@/app/api/sales/stock/historical-opening/route");
 const { POST } = await import("@/app/api/sales/historical-sales/route");
@@ -89,6 +90,11 @@ it("previews and atomically records an original sale, with ledgers, no live disp
     .toMatchObject({ status: "PARTIALLY_DELIVERED" });
   expect(await batchTrace(1, batch)).toMatchObject({ deliveries: [{ order_id: partial.orderId, delivery_stop_id: null, base_qty: 12 }] });
 
+  await db.prepare(`INSERT INTO driver_commission_rates
+    (organization_id,driver_user_id,rate_per_kg_toman,valid_from,created_at) VALUES (1,?,10000,'2025-01-01',?)`)
+    .run(owner, stamp);
+  expect(await historicalDriverCommissionReview(result.orderId, owner, sale.deliveryDate))
+    .toMatchObject({ saleAccrual: 288_000, periodAccrual: 432_000, periodPaid: 0 });
   const exchange = () => postReturn(new NextRequest(`http://localhost/api/sales/orders/${result.orderId}/historical-return`, {
     method: "POST", headers: { cookie, "Content-Type": "application/json", "Idempotency-Key": randomUUID() },
     body: JSON.stringify({ date: "2025-01-06", source: "Return slip" }),
@@ -102,6 +108,9 @@ it("previews and atomically records an original sale, with ledgers, no live disp
   const [saleJournal, reversalJournal] = await booksFor(1, "order", result.orderId);
   expect(saleJournal.legs).toContainEqual(expect.objectContaining({ code: "2104", side: "C", amountToman: 80_000 }));
   expect(reversalJournal.legs).toContainEqual(expect.objectContaining({ code: "2104", side: "D", amountToman: 80_000 }));
+
+  expect(await historicalDriverCommissionReview(result.orderId, owner, sale.deliveryDate))
+    .toMatchObject({ saleAccrual: 0, periodAccrual: 144_000, periodPaid: 0 });
 
   const receipt = () => postReceipt(new NextRequest("http://localhost/api/payments", {
     method: "POST", headers: { cookie, "Content-Type": "application/json", "Idempotency-Key": randomUUID() },
@@ -125,4 +134,16 @@ it("previews and atomically records an original sale, with ledgers, no live disp
   expect((await sendBatch(false)).status).toBe(409);
   expect(await db.prepare("SELECT id FROM orders WHERE historical_invoice_reference IN ('Draft-01','Draft-02')").all())
     .toHaveLength(0);
+  const okBatch = batchSales.map((entry, index) => ({
+    ...entry, deliveryDate: index === 0 ? "2025-01-09" : "2025-01-08",
+    lines: entry.lines.map(line => ({ ...line, deliveredPacks: 1 })),
+  }));
+  const postBatch = await POST(new NextRequest("http://localhost/api/sales/historical-sales", {
+    method: "POST", headers: { cookie, "Content-Type": "application/json", "Idempotency-Key": randomUUID() },
+    body: JSON.stringify({ preview: false, sales: okBatch }),
+  }));
+  expect(await postBatch.json()).toMatchObject({ ok: true, outcomes: [
+    { invoiceReference: "Draft-02", orderId: expect.any(Number) },
+    { invoiceReference: "Draft-01", orderId: expect.any(Number) },
+  ] });
 });

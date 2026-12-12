@@ -1,4 +1,4 @@
-import { historicalCommissionReview } from "@/lib/repo/historicalCommission";
+import { historicalCommissionReview, historicalDriverCommissionReview } from "@/lib/repo/historicalCommission";
 import HistoricalReturnForm from "@/components/sales/HistoricalReturnForm";
 import { allowsHistoricalEntry } from "@/lib/historicalEntry";
 import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
@@ -93,6 +93,9 @@ export default async function OrderDetailPage({
   const { order, attempts } = page;
   const historicalCommission = isOwner(session.role) && order.historical_invoice_reference && order.salesperson_user_id !== null
     ? await historicalCommissionReview(order.id, order.salesperson_user_id, order.order_date) : null;
+  const recordedDriver = attempts.find(attempt => attempt.historical_driver_user_id != null)?.historical_driver_user_id;
+  const driverCommission = isOwner(session.role) && recordedDriver && order.delivered_at
+    ? await historicalDriverCommissionReview(order.id, recordedDriver, order.delivered_at) : null;
   const discount = await discountOfOrder(session.organizationId, order.id);
   // F63: credit the customer already paid ahead, offered on an unpaid delivered order to the people who record payments.
   const canRate = (MANAGE_ROLES.includes(session.role) || isPhoneSales(session.role)) && (FULFILLED_ORDER_STATUSES as readonly string[]).includes(order.status);
@@ -297,15 +300,18 @@ export default async function OrderDetailPage({
         </tbody>
       </CardTable>
 
-      {historicalCommission && <section className="card grid gap-2 p-3">
-        <h2 className="m-0">بررسی پورسانت فروشنده</h2>
-        <dl className="grid gap-2 sm:grid-cols-2">
-          <div><dt>پورسانت محاسبه‌شدهٔ این سفارش</dt><dd>{faNum(historicalCommission.saleAccrual)} تومان</dd></div>
-          <div><dt>پورسانت محاسبه‌شدهٔ ماه سفارش</dt><dd>{faNum(historicalCommission.periodAccrual)} تومان</dd></div>
-          <div><dt>پرداخت ثبت‌شده در ماه سفارش</dt><dd>{faNum(historicalCommission.periodPaid)} تومان</dd></div>
-          <div><dt>ماندهٔ کل فروشنده</dt><dd>{faNum(historicalCommission.openBalance)} تومان</dd></div>
-        </dl>
-      </section>}
+      {[{ title: "فروشنده", review: historicalCommission, month: "ماه سفارش" },
+        { title: "تحویل‌دهنده", review: driverCommission, month: "ماه تحویل" }].map(({ title, review, month }) => review && (
+        <section key={title} className="card grid gap-2 p-3">
+          <h2 className="m-0">بررسی پورسانت {title}</h2>
+          <dl className="grid gap-2 sm:grid-cols-2">
+            <div><dt>پورسانت محاسبه‌شدهٔ این سفارش</dt><dd>{faNum(review.saleAccrual)} تومان</dd></div>
+            <div><dt>پورسانت محاسبه‌شدهٔ {month}</dt><dd>{faNum(review.periodAccrual)} تومان</dd></div>
+            <div><dt>پرداخت ثبت‌شده در {month}</dt><dd>{faNum(review.periodPaid)} تومان</dd></div>
+            <div><dt>ماندهٔ کل {title}</dt><dd>{faNum(review.openBalance)} تومان</dd></div>
+          </dl>
+        </section>
+      ))}
 
       {order.historical_invoice_reference && ["DELIVERED", "PARTIALLY_DELIVERED"].includes(order.status) &&
         isOwner(session.role) && allowsHistoricalEntry(await historicalEntryPolicy(session.organizationId), session.role) &&

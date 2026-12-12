@@ -1,3 +1,4 @@
+import HistoricalSaleBatchForm from "@/components/sales/HistoricalSaleBatchForm";
 import HistoricalSaleForm from "@/components/sales/HistoricalSaleForm";
 import { allowsHistoricalEntry } from "@/lib/historicalEntry";
 import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
@@ -80,6 +81,7 @@ export default async function NewOrderPage({
     <PageHeader route="/sales/orders/new" />
     {historicalOptions && <HistoricalSaleForm {...historicalOptions}
       customers={customers.map(customer => ({ id: String(customer.id), label: customer.business_name }))} />}
+    {historicalOptions && <HistoricalSaleBatchForm />}
     <OrderQuickEntry
       customers={customers}
       products={products}

@@ -107,16 +107,24 @@ async function stopsByDriver(
   const stops = await db
     .prepare(
       `SELECT dr.driver_user_id, ds.order_id, o.order_no, ds.delivered_at, c.business_name AS customer_name,
-              dr.run_date, o.kg_total
+              dr.run_date, o.kg_total, ds.sort_order
          FROM delivery_stops ds
          JOIN delivery_runs dr ON dr.id = ds.run_id
          JOIN orders o ON o.id = ds.order_id
          JOIN customers c ON c.id = o.customer_id
         WHERE dr.driver_user_id IN (${driverIds.map(() => "?").join(",")})
           AND ds.status = 'delivered'
-        ORDER BY dr.run_date, ds.sort_order`
+        UNION ALL
+       SELECT d.historical_driver_user_id,d.order_id,o.order_no,d.completed_at,c.business_name,
+              left(d.completed_at,10),o.kg_total,0
+         FROM deliveries d
+         JOIN orders o ON o.id=d.order_id AND o.organization_id=d.organization_id
+         JOIN customers c ON c.id=o.customer_id
+        WHERE d.historical_driver_user_id IN (${driverIds.map(() => "?").join(",")})
+          AND d.status IN ('DELIVERED','PARTIAL') AND o.status IN ('DELIVERED','PARTIALLY_DELIVERED','CLOSED')
+        ORDER BY run_date,sort_order,order_id`
     )
-    .all(...driverIds) as unknown as {
+    .all(...driverIds, ...driverIds) as unknown as {
     driver_user_id: number;
     order_id: number;
     order_no: string;
@@ -221,18 +229,20 @@ export async function allDriverStatements(
       ? await db
           .prepare(
             `SELECT u.id FROM users u
-              WHERE u.active = 1${org.sql}
-                AND EXISTS (SELECT 1 FROM active_user_roles r
-                             WHERE r.user_id = u.id AND r.role IN ('delivery_driver', 'field_rep'))
+              WHERE ((u.active=1 AND EXISTS (SELECT 1 FROM active_user_roles r
+                     WHERE r.user_id=u.id AND r.role IN ('delivery_driver','field_rep')))
+                 OR EXISTS (SELECT 1 FROM deliveries d WHERE d.organization_id=u.organization_id
+                     AND d.historical_driver_user_id=u.id))${org.sql}
               ORDER BY u.display_name`
           )
           .all(...org.params)
       : await db
           .prepare(
             `SELECT u.id FROM users u
-              WHERE u.active = 1 AND u.group_id IN (${groupIds.map(() => "?").join(", ")})${org.sql}
-                AND EXISTS (SELECT 1 FROM active_user_roles r
-                             WHERE r.user_id = u.id AND r.role IN ('delivery_driver', 'field_rep'))
+              WHERE ((u.active=1 AND EXISTS (SELECT 1 FROM active_user_roles r
+                     WHERE r.user_id=u.id AND r.role IN ('delivery_driver','field_rep')))
+                 OR EXISTS (SELECT 1 FROM deliveries d WHERE d.organization_id=u.organization_id
+                     AND d.historical_driver_user_id=u.id)) AND u.group_id IN (${groupIds.map(() => "?").join(", ")})${org.sql}
               ORDER BY u.display_name`
           )
           .all(...groupIds, ...org.params)
