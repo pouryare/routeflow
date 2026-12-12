@@ -1,3 +1,7 @@
+import HistoricalSaleForm from "@/components/sales/HistoricalSaleForm";
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
+import { historicalSaleOptions } from "@/lib/repo/historicalSales";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
@@ -68,9 +72,14 @@ export default async function NewOrderPage({
       ? (customers.find((c) => c.id === Number(requested))?.id ?? null)
       : null;
 
+  const historicalOptions = isOwner(session.role) &&
+    allowsHistoricalEntry(await historicalEntryPolicy(session.organizationId), session.role)
+    ? await historicalSaleOptions(session.organizationId) : null;
   return (
     <>
     <PageHeader route="/sales/orders/new" />
+    {historicalOptions && <HistoricalSaleForm {...historicalOptions}
+      customers={customers.map(customer => ({ id: String(customer.id), label: customer.business_name }))} />}
     <OrderQuickEntry
       customers={customers}
       products={products}

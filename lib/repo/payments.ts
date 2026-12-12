@@ -281,7 +281,8 @@ function assertReasonableReceivedAt(receivedAt: unknown): void {
 export async function recordPaymentTxn(
   db: Db,
   organizationId: number,
-  input: RecordPaymentInput
+  input: RecordPaymentInput,
+  options: { historical?: boolean } = {},
 ): Promise<number> {
   if (!isWholeToman(input.amount_toman) || input.amount_toman <= 0) {
     throw new PaymentError("مبلغ را به تومان، بدون اعشار و بیشتر از صفر وارد کنید");
@@ -341,7 +342,7 @@ export async function recordPaymentTxn(
     await recomputeOrderPaymentTxn(db, organizationId, orderId);
   }
 
-  await tryEmitEvent(
+  if (!options.historical) await tryEmitEvent(
     organizationId,
     {
       kind: "payment.recorded",

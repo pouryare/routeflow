@@ -155,6 +155,9 @@ export default async function OrderDetailPage({
             </>
           }
         >
+          {order.historical_invoice_reference && <p className="m-0 text-sm">
+            سند تاریخی · مرجع فاکتور {order.historical_invoice_reference}
+          </p>}
           {canChat(session.role) && <RecordChat type="order" id={order.id} name={order.order_no} />}
           {MANAGE_ROLES.includes(session.role) && editRule("detail", order.status).ok && <OrderDetailEdit orderId={order.id} orderNo={order.order_no} isOwner={isOwner(session.role)} />}
           {order.status === "DRAFT" && <ConfirmOrderButton orderId={order.id} />}
@@ -302,6 +305,7 @@ export default async function OrderDetailPage({
                 {attempt.fail_reason && <p className="m-0">دلیل ناموفقی: {attempt.fail_reason}</p>}
                 {attempt.delay_reason && <p className="m-0">دلیل تأخیر: {attempt.delay_reason}</p>}
                 {attempt.code_ok !== null && <p className="m-0">{attempt.code_ok ? "کد تحویل درست گفته شد" : "کد تحویل با کد سفارش نمی‌خواند"}</p>}
+                {attempt.historical_driver_name && <p className="m-0">تحویل‌دهندهٔ ثبت‌شده: {attempt.historical_driver_name}</p>}
                 {attempt.receiver_name && <p className="m-0">تحویل به {attempt.receiver_name}</p>}
               </>
             ),

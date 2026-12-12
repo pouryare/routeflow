@@ -1,3 +1,7 @@
+import HistoricalOpeningStockForm from "@/components/sales/HistoricalOpeningStockForm";
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
+import { historicalSaleOptions } from "@/lib/repo/historicalSales";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
@@ -42,6 +46,9 @@ export default async function StockPage() {
   if (!session) redirect("/login");
   if (isVanRole(session.role)) redirect("/work/route");
 
+  const historicalOptions = isOwner(session.role) &&
+    allowsHistoricalEntry(await historicalEntryPolicy(session.organizationId), session.role)
+    ? await historicalSaleOptions(session.organizationId) : null;
   const stock = await stockPositionIn(orgScopeId(session));
   const purchases = isOwner(session.role) ? await purchasesIn(session.organizationId, 15) : [];
   const products = isOwner(session.role) ? await activeProducts(session.organizationId) : [];
@@ -110,6 +117,8 @@ export default async function StockPage() {
   return (
     <>
     <PageHeader route="/operations/stock" />
+    {historicalOptions && <HistoricalOpeningStockForm facilities={historicalOptions.facilities}
+      products={stock.map(product => ({ id: String(product.product_id), label: `${product.name} · ${product.base_unit}` }))} />}
     {MANAGE_ROLES.includes(session.role) ? (
       <Link href="/operations/stock/on-date" className="mb-3 inline-flex min-h-[44px] items-center gap-2 text-[length:var(--text-sm)] text-[var(--accent-text)]">
         <Icon name="clock" size="md" />

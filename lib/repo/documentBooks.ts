@@ -26,8 +26,10 @@ export interface BooksJournal {
 function journalIdsSql(doc: BooksDoc): string {
   switch (doc) {
     case "order":
-      return `SELECT id FROM journals WHERE organization_id = ? AND source_type = 'SALE'
-                AND source_id IN (SELECT ds.id FROM delivery_stops ds WHERE ds.order_id = ?)`;
+      return `SELECT j.id FROM journals j CROSS JOIN (SELECT ?::bigint AS org_id, ?::bigint AS order_id) wanted
+                WHERE j.organization_id = wanted.org_id AND j.source_type = 'SALE'
+                  AND (j.source_id IN (SELECT ds.id FROM delivery_stops ds WHERE ds.order_id = wanted.order_id)
+                    OR j.id IN (SELECT d.historical_journal_id FROM deliveries d WHERE d.order_id = wanted.order_id AND d.organization_id = j.organization_id))`;
     case "payment":
       return "SELECT id FROM journals WHERE organization_id = ? AND source_type IN ('PAYMENT', 'REVERSAL') AND source_id = ?";
     case "cheque":
