@@ -784,10 +784,17 @@ describe("install progress", () => {
     expect(run("progress_bar 0 10").out).toBe("░░░░░░░░░░");
     expect(run("progress_bar 5 10").out).toBe("█████░░░░░");
     expect(run("progress_bar 10 10").out).toBe("██████████");
-    const r = run('STEP_TOTAL=2; step "One"; step "Two"; step_times');
+    const r = run(`
+      date() { printf '%s\\n' "$test_epoch"; }
+      STEP_TOTAL=2
+      test_epoch=1000; step "One"
+      test_epoch=1003; step "Two"
+      test_epoch=1008; step_times
+    `);
+    expect(r.code, r.err).toBe(0);
     expect(r.out).toContain("[█████░░░░░] 1/2 One");
     expect(r.out).toContain("[██████████] 2/2 Two");
-    expect(r.out).toMatch(/0 s {2}One/);
+    expect(r.out).toContain("3 s  One\n  5 s  Two");
   });
 });
 
