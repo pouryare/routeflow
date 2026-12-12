@@ -8,6 +8,7 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Profile, ContactRow } from "@/lib/repo/crm/profile";
 import type { TimelineItem } from "@/lib/crm/timeline";
+import HistoricalNoteForm from "@/components/crm/HistoricalNoteForm";
 import ActivityTimeline from "@/components/ActivityTimeline";
 import PhotoGallery from "@/components/PhotoGallery";
 import AddReminder from "@/components/AddReminder";
@@ -63,8 +64,8 @@ const usesNames = (profile: Profile): string[] => {
 };
 /** `canOrder` is lib/roles canSell for the viewer, decided by the page that has the session: a
  *  rep manager reads profiles but the order API refuses their sale, so they get no order button. */
-export default function BusinessProfile({ initial, initialTimeline, canOrder, canManagePhotos = false }: {
-  initial: Profile; initialTimeline: History; canOrder: boolean; canManagePhotos?: boolean;
+export default function BusinessProfile({ initial, initialTimeline, canOrder, canManagePhotos = false, canRecordHistory = false }: {
+  initial: Profile; initialTimeline: History; canOrder: boolean; canManagePhotos?: boolean; canRecordHistory?: boolean;
 }) {
   const [profile, setProfile] = useState(initial), [history, setHistory] = useState(initialTimeline);
   const [edit, setEdit] = useState<Edit | null>(null), [error, setError] = useState<string | null>(null);
@@ -175,7 +176,7 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
     {profile.open && <CustomerOpenItems data={profile.open} />}
     <CustomerPriceHistory customerId={profile.business.id} />
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Link className="btn ghost" style={TOUCH} href={`/sales/orders?customer=${profile.business.id}`}><Icon name="receipt" size="md" />همهٔ سفارش‌ها</Link>{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="payment-terms" onClick={() => setTermsOpen(true)}><Icon name="calendar" size="md" />شرایط پرداخت: {termLabel(isTermKind(profile.business.payment_terms_kind) ? profile.business.payment_terms_kind : "days", profile.business.payment_terms_days)}</button>}{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="credit-limit" onClick={() => setLimitOpen(true)}><Icon name="receipt" size="md" />سقف اعتبار: {profile.business.credit_limit_toman === null ? "بدون سقف" : faToman(profile.business.credit_limit_toman)}</button>}{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="customer-tax-id" onClick={() => setTaxOpen(true)}><Icon name="receipt" size="md" />کد اقتصادی: {profile.business.tax_id ?? "ثبت نشده"}</button>}</div><PaymentPromises customerId={profile.business.id} name={profile.business.business_name} risk={profile.risk} promises={profile.promises} canPromise={profile.canPromise} onChanged={() => void reload().catch(() => undefined)} />{profile.canInstruct && <CustomerInstructions customerId={profile.business.id} name={profile.business.business_name} text={profile.deliveryInstructions} codeRequired={profile.deliveryCodeRequired} onChanged={() => void reload().catch(() => undefined)} />}{profile.canPromise && <CustomerHold customerId={profile.business.id} name={profile.business.business_name} hold={profile.hold} canRelease={profile.holdCanRelease} onChanged={() => void reload().catch(() => undefined)} />}{profile.canChat && <RecordChat type="customer" id={profile.business.id} name={profile.business.business_name} />}{profile.customFields.length > 0 && <CustomFieldsCard customerId={profile.business.id} fields={profile.customFields} canEdit={profile.canPromise} onChanged={() => void reload().catch(() => undefined)} />}{taxOpen && <TaxIdSheet open onClose={() => setTaxOpen(false)} customerId={profile.business.id} name={profile.business.business_name} taxId={profile.business.tax_id} onDone={() => void reload().catch(() => undefined)} />}{limitOpen && <CreditLimitSheet open onClose={() => setLimitOpen(false)} customerId={profile.business.id} name={profile.business.business_name} limit={profile.business.credit_limit_toman} isOwner={profile.isOwner} onDone={() => void reload().catch(() => undefined)} />}{termsOpen && <PaymentTermsSheet open onClose={() => setTermsOpen(false)} customerId={profile.business.id} name={profile.business.business_name} kind={profile.business.payment_terms_kind} days={profile.business.payment_terms_days} onDone={() => void reload().catch(() => undefined)} />}
-    <CustomerHistory history={history} customerId={profile.business.id} canWrite={profile.canWrite}
+    <CustomerHistory canRecordHistory={canRecordHistory} history={history} customerId={profile.business.id} canWrite={profile.canWrite}
       canManagePhotos={canManagePhotos} busy={busy} onVisit={() => setVisit((state) => ({ key: state.key + 1, open: true }))}
       onChanged={() => void reload().catch((error) => setError(error.message))} onMore={() => void more()} />
     {visit.key > 0 && <AfterCallFlow key={visit.key} customerId={profile.business.id} entry="talked_now" open={visit.open}
@@ -219,8 +220,8 @@ async function readProfile(base: string): Promise<{ profile: Profile; history: H
   return { profile: pj.profile, history: { items: tj.items, nextBefore: tj.nextBefore } };
 }
 
-function CustomerHistory({ history, customerId, canWrite, canManagePhotos, busy, onVisit, onChanged, onMore }: {
-  history: History; customerId: number; canWrite: boolean; canManagePhotos: boolean; busy: boolean;
+function CustomerHistory({ history, customerId, canWrite, canManagePhotos, canRecordHistory, busy, onVisit, onChanged, onMore }: {
+  history: History; customerId: number; canWrite: boolean; canManagePhotos: boolean; canRecordHistory: boolean; busy: boolean;
   onVisit: () => void; onChanged: () => void; onMore: () => void;
 }) {
   const [milestoneIndex, setMilestoneIndex] = useState(0);
@@ -256,6 +257,7 @@ function CustomerHistory({ history, customerId, canWrite, canManagePhotos, busy,
         ))}</div> : undefined,
         icon: item.kind === "order" || item.kind === "payment" ? "receipt" : "clock",
       }))} />
+      {canWrite && canRecordHistory && <HistoricalNoteForm customerId={customerId} onSaved={onChanged} />}
       {canWrite && <AddReminder entityType="customer" entityId={customerId}
         onAdded={onChanged} />}
       {history.nextBefore && <button className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" style={TOUCH} disabled={busy} onClick={onMore}>
