@@ -1,9 +1,10 @@
+import { recordHistoricalNote } from "@/lib/repo/crm/historicalNote";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import { timelineFor } from "@/lib/repo/crm/profile";
 import { TIMELINE_KINDS, decodeTimelineCursor } from "@/lib/crm/timeline";
 import { isOneOf } from "@/lib/crm/vocab";
-import { CRM_ROLES, idParam } from "@/lib/repo/crm/http";
+import { CRM_ROLES, crmErrorResponse, idParam } from "@/lib/repo/crm/http";
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const guard = await requireRole(req, [...CRM_ROLES]);
   if (!guard.ok) return guard.response;
@@ -16,4 +17,17 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const result = id === null ? null : await timelineFor(guard.session, id, { before, kind: isOneOf(TIMELINE_KINDS, kind) ? kind : null });
   if (!result) return NextResponse.json({ ok: false, error: "کسب‌وکار پیدا نشد" }, { status: 404 });
   return NextResponse.json({ ok: true, ...result });
+}
+
+export async function POST(req: NextRequest, ctx: RouteContext<"/api/crm/businesses/[id]/timeline">) {
+  const guard = await requireRole(req, [...CRM_ROLES]);
+  if (!guard.ok) return guard.response;
+  const id = idParam((await ctx.params).id);
+  if (id === null) return NextResponse.json({ ok: false, error: "کسب‌وکار پیدا نشد" }, { status: 404 });
+  try {
+    const activityId = await recordHistoricalNote(guard.session, id, await req.json().catch(() => null));
+    return NextResponse.json({ ok: true, activityId });
+  } catch (error) {
+    return crmErrorResponse(error);
+  }
 }

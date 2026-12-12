@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { isRealIsoDate } from "@/lib/isoDate";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
@@ -84,6 +85,9 @@ export async function POST(req: NextRequest) {
   if (!isRealIsoDate(validFrom)) {
     return NextResponse.json({ ok: false, error: "تاریخ شروع نامعتبر است" }, { status: 400 });
   }
+
+  const historicalRefusal = await historicalDateRefusal(guard.session, validFrom);
+  if (historicalRefusal) return historicalRefusal;
 
   const rawId = body?.salesperson_user_id;
   const personId = rawId === undefined || rawId === null ? null : Number(rawId);

@@ -72,14 +72,14 @@ function hintOrNull(v: number | null | undefined): number | null {
 }
 
 /** Pays an advance out of the cash box or the bank (Dr 1105 / Cr cash or bank). Owner only: the caller checks. */
-async function payAdvance(db: Db, organizationId: number, p: { userId: number; amountToman: number; method: PayMethod; note: string | null; monthlyHint: number | null; by: number }): Promise<number> {
+async function payAdvance(db: Db, organizationId: number, p: { userId: number; amountToman: number; method: PayMethod; note: string | null; monthlyHint: number | null; by: number; effectiveOn?: string }): Promise<number> {
   const limit = (await thresholdsFor(organizationId)).staff_loan_limit_toman;
   const problem = advanceProblem({ amountToman: p.amountToman, balanceToman: await balanceIn(db, organizationId, p.userId), limitToman: limit });
   if (problem) throw new LoanError(problem);
   const acct = await accountIdByCode("1105");
   if (!acct) throw new LedgerError("حساب ۱۱۰۵ یافت نشد");
   const journalId = await postJournal(db, {
-    organizationId, postedAt: tehranTodayIso(), sourceType: "MANUAL", createdBy: p.by, memo: `مساعده به کارمند${p.note ? ` · ${p.note}` : ""}`,
+    organizationId, postedAt: p.effectiveOn ?? tehranTodayIso(), sourceType: "MANUAL", createdBy: p.by, memo: `مساعده به کارمند${p.note ? ` · ${p.note}` : ""}`,
     legs: [{ accountId: acct, side: "D", amountToman: p.amountToman }, { accountId: await cashAccountFor(p.method === "CASH" ? "CASH" : "TRANSFER"), side: "C", amountToman: p.amountToman }],
   });
   return Number((await db.prepare("INSERT INTO staff_loan_entries (organization_id, user_id, kind, amount_toman, monthly_hint_toman, note, journal_id, created_by, created_at) VALUES (?, ?, 'advance', ?, ?, ?, ?, ?, ?)").run(organizationId, p.userId, p.amountToman, p.monthlyHint, p.note, journalId, p.by, new Date().toISOString())).lastInsertRowid);
@@ -90,11 +90,11 @@ async function wrap<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /** The owner gives an advance or loan straight away. */
-export function giveAdvance(organizationId: number, ownerId: number, i: { userId: number; amountToman: number; method: PayMethod; note?: string | null; monthlyHint?: number | null }): Promise<number> {
+export function giveAdvance(organizationId: number, ownerId: number, i: { userId: number; amountToman: number; method: PayMethod; note?: string | null; monthlyHint?: number | null; effectiveOn?: string }): Promise<number> {
   const db = getDb();
   return wrap(() => db.tx(async () => {
     await userInOrg(db, organizationId, i.userId);
-    return payAdvance(db, organizationId, { userId: i.userId, amountToman: i.amountToman, method: i.method, note: i.note?.trim().slice(0, 200) || null, monthlyHint: hintOrNull(i.monthlyHint), by: ownerId });
+    return payAdvance(db, organizationId, { userId: i.userId, amountToman: i.amountToman, method: i.method, note: i.note?.trim().slice(0, 200) || null, monthlyHint: hintOrNull(i.monthlyHint), by: ownerId, effectiveOn: i.effectiveOn });
   }));
 }
 
@@ -141,17 +141,29 @@ export function decideAdvanceRequest(organizationId: number, ownerId: number, id
   }));
 }
 
+async function lowestHistoricalBalance(db: Db, org: number, userId: number, date: string) {
+  const row = await db.prepare(`WITH movements AS (
+    SELECT left(j.posted_at,10) AS day,CASE WHEN l.kind='advance' THEN l.amount_toman ELSE -l.amount_toman END AS amount
+    FROM staff_loan_entries l JOIN journals j ON j.id=l.journal_id AND j.organization_id=l.organization_id
+    WHERE l.organization_id=? AND l.user_id=?
+    UNION ALL SELECT ?,0
+  ), daily AS (SELECT day,sum(amount) AS amount FROM movements GROUP BY day),
+  balances AS (SELECT day,sum(amount) OVER(ORDER BY day) AS amount FROM daily)
+  SELECT min(amount) AS balance FROM balances WHERE day>=?`).get(org,userId,date,date) as { balance: number };
+  return Number(row.balance);
+}
+
 /** The person brings money back (Dr cash or bank / Cr 1105). */
-export function recordLoanRepayment(organizationId: number, ownerId: number, i: { userId: number; amountToman: number; method: PayMethod; note?: string | null }): Promise<void> {
+export function recordLoanRepayment(organizationId: number, ownerId: number, i: { userId: number; amountToman: number; method: PayMethod; note?: string | null; effectiveOn?: string }): Promise<void> {
   const db = getDb();
   return wrap(() => db.tx(async () => {
-    const balance = await balanceIn(db, organizationId, i.userId);
+    const balance = i.effectiveOn ? await lowestHistoricalBalance(db, organizationId, i.userId, i.effectiveOn) : await balanceIn(db, organizationId, i.userId);
     if (!Number.isInteger(i.amountToman) || i.amountToman <= 0) throw new LoanError("مبلغ را به تومان و بدون اعشار وارد کنید");
     if (i.amountToman > balance) throw new LoanError("مبلغ از مانده وام بیشتر است");
     const acct = await accountIdByCode("1105");
     if (!acct) throw new LedgerError("حساب ۱۱۰۵ یافت نشد");
     const journalId = await postJournal(db, {
-      organizationId, postedAt: tehranTodayIso(), sourceType: "MANUAL", createdBy: ownerId, memo: "بازپرداخت مساعده توسط کارمند",
+      organizationId, postedAt: i.effectiveOn ?? tehranTodayIso(), sourceType: "MANUAL", createdBy: ownerId, memo: "بازپرداخت مساعده توسط کارمند",
       legs: [{ accountId: await cashAccountFor(i.method === "CASH" ? "CASH" : "TRANSFER"), side: "D", amountToman: i.amountToman }, { accountId: acct, side: "C", amountToman: i.amountToman }],
     });
     await db.prepare("INSERT INTO staff_loan_entries (organization_id, user_id, kind, amount_toman, note, journal_id, created_by, created_at) VALUES (?, ?, 'repayment', ?, ?, ?, ?, ?)").run(organizationId, i.userId, i.amountToman, i.note?.trim().slice(0, 200) || null, journalId, ownerId, new Date().toISOString());
@@ -159,18 +171,18 @@ export function recordLoanRepayment(organizationId: number, ownerId: number, i: 
 }
 
 /** The owner forgives part or all of a loan with a reason; it is booked as an expense (5110). */
-export function writeOffLoan(organizationId: number, ownerId: number, i: { userId: number; amountToman: number; reason: string }): Promise<void> {
+export function writeOffLoan(organizationId: number, ownerId: number, i: { userId: number; amountToman: number; reason: string; effectiveOn?: string }): Promise<void> {
   const db = getDb();
   return wrap(() => db.tx(async () => {
     const why = i.reason.trim().slice(0, 200);
     if (!why) throw new LoanError("دلیل بخشودگی را بنویسید");
-    const balance = await balanceIn(db, organizationId, i.userId);
+    const balance = i.effectiveOn ? await lowestHistoricalBalance(db, organizationId, i.userId, i.effectiveOn) : await balanceIn(db, organizationId, i.userId);
     if (!Number.isInteger(i.amountToman) || i.amountToman <= 0 || i.amountToman > balance) throw new LoanError("مبلغ بخشودگی باید بین یک تومان و مانده وام باشد");
     const loan = await accountIdByCode("1105");
     const expense = await accountIdByCode("5110");
     if (!loan || !expense) throw new LedgerError("حساب پیدا نشد");
     const journalId = await postJournal(db, {
-      organizationId, postedAt: tehranTodayIso(), sourceType: "MANUAL", createdBy: ownerId, memo: `بخشودگی وام کارمند: ${why}`,
+      organizationId, postedAt: i.effectiveOn ?? tehranTodayIso(), sourceType: "MANUAL", createdBy: ownerId, memo: `بخشودگی وام کارمند: ${why}`,
       legs: [{ accountId: expense, side: "D", amountToman: i.amountToman }, { accountId: loan, side: "C", amountToman: i.amountToman }],
     });
     await db.prepare("INSERT INTO staff_loan_entries (organization_id, user_id, kind, amount_toman, note, journal_id, created_by, created_at) VALUES (?, ?, 'writeoff', ?, ?, ?, ?, ?)").run(organizationId, i.userId, i.amountToman, why, journalId, ownerId, new Date().toISOString());

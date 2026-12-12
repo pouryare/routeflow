@@ -1,3 +1,6 @@
+import { validHistoricalDay } from "@/lib/historicalEntry";
+import { LedgerError } from "@/lib/repo/ledgerCore";
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { boundedText, isDayWithin, isTimestampWithin } from "@/lib/inputChecks";
 import { once } from "@/lib/repo/idempotency";
 import { parsePlace } from "@/lib/entryPlace";
@@ -52,10 +55,13 @@ async function post(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "اطلاعات چک ناقص است" }, { status: 400 });
   }
 
+  const historical = validHistoricalDay(body.received_at.slice(0, 10));
   // Dates and the cheque number: a due date of "zzz" or 1900 and a 5,000-character number were all accepted.
-  if (!isDayWithin(body.due_date, 366, 5 * 366) || !isTimestampWithin(body.received_at, 5 * 366, 1)) {
+  if (!isDayWithin(body.due_date, historical ? 5 * 366 : 366, 5 * 366) || !isTimestampWithin(body.received_at, 5 * 366, 1)) {
     return NextResponse.json({ ok: false, error: "تاریخ چک یا سررسید معتبر نیست" }, { status: 400 });
   }
+  const historicalRefusal = await historicalDateRefusal(guard.session, body.received_at);
+  if (historicalRefusal) return historicalRefusal;
   const chequeNo = boundedText(body.cheque_no, 40);
   if (!chequeNo) {
     return NextResponse.json({ ok: false, error: "شمارهٔ چک باید حداکثر ۴۰ نویسه باشد" }, { status: 400 });
@@ -76,11 +82,11 @@ async function post(req: NextRequest) {
       received_at: body.received_at,
       received_by: guard.session.user.id,
       note: chequeNote,
-    });
+    }, historical);
     await saveEntryPlace(guard.session.organizationId, "payment", out.payment_id, parsePlace((body as { place?: unknown }).place));
     return NextResponse.json({ ok: true, ...out }, { status: 201 });
   } catch (e) {
-    if (e instanceof ChequeError || e instanceof PaymentError) {
+    if (e instanceof ChequeError || e instanceof PaymentError || e instanceof LedgerError) {
       return NextResponse.json({ ok: false, error: e.message }, { status: 409 });
     }
     throw e;

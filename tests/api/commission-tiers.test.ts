@@ -42,6 +42,8 @@ beforeAll(async () => {
         .run(name, slug, now)).lastInsertRowid,
     );
   org = await mkOrg("Co", `c-${Date.now()}`);
+  const { saveHistoricalEntryPolicy } = await import("@/lib/repo/historicalEntry");
+  await saveHistoricalEntryPolicy(org, { enabled: true, roles: ["owner"], from: null, through: null });
   otherOrg = await mkOrg("Other", `x-${Date.now()}`);
   const group = Number(
     (await db.prepare("INSERT INTO groups (name, slug, color, active, created_at) VALUES (?, ?, ?, 1, ?)")

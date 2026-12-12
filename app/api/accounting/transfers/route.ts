@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import { OWNER_ROLES } from "@/lib/roles";
@@ -12,6 +13,9 @@ async function post(req: NextRequest) {
   if (typeof b?.from !== "string" || typeof b.to !== "string" || typeof b.amount_toman !== "number" || typeof b.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(b.date)) {
     return NextResponse.json({ ok: false, error: "درخواست نامعتبر است" }, { status: 400 });
   }
+  const historicalRefusal = await historicalDateRefusal(guard.session, b.date);
+  if (historicalRefusal) return historicalRefusal;
+
   try {
     const id = await recordTransfer({
       organizationId: guard.session.organizationId,

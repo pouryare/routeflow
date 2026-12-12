@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { orgScopeId, requireRole } from "@/lib/session";
 import { addPrice, packagingOfProduct, productInOrg } from "@/lib/repo/catalogueAdmin";
@@ -41,6 +42,9 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+
+  const historicalRefusal = await historicalDateRefusal(guard.session, validFrom);
+  if (historicalRefusal) return historicalRefusal;
 
   // The product must be this company's: an id alone reaches every tenant's catalogue.
   if (!await productInOrg(productId, orgScopeId(guard.session))) {

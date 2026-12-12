@@ -1,5 +1,6 @@
 "use client";
 
+import PersianDateField from "@/components/PersianDateField";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import SectionHead from "@/components/meridian/SectionHead";
@@ -12,33 +13,40 @@ import { GoButton } from "@/components/tapflow/Answer";
 import { friendlyError } from "@/lib/userMessage";
 import { toNumber } from "@/lib/money";
 
-async function send(body: object): Promise<string | null> {
-  const res = await fetch("/api/accounting/journals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+async function send(body: object, key?: string): Promise<string | null> {
+  const res = await fetch("/api/accounting/journals", { method: "POST", headers: { "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) }, body: JSON.stringify(body) }).catch(() => null);
   if (res?.ok) return null;
   const j = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
   return friendlyError(j?.error, "ثبت نشد؛ دوباره تلاش کنید");
 }
 
 /** H3 «سند دستی»: a bank fee, a loan, a correction between accounts: debit one account, credit another. */
-export default function ManualJournalCard({ accounts }: { accounts: { id: string; label: string }[] }) {
+export default function ManualJournalCard({ accounts, canRecordHistory = false }: { accounts: { id: string; label: string }[]; canRecordHistory?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [debit, setDebit] = useState("");
   const [credit, setCredit] = useState("");
   const [amount, setAmount] = useState("");
   const [memo, setMemo] = useState("");
+  const [retry, setRetry] = useState<{ payload: string; key: string } | null>(null);
+  const [historical, setHistorical] = useState(false);
+  const [date, setDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = debit !== "" && credit !== "" && debit !== credit && (toNumber(amount) ?? 0) > 0 && memo.trim() !== "";
+  const ready = debit !== "" && credit !== "" && debit !== credit && (toNumber(amount) ?? 0) > 0 && memo.trim() !== "" && (!historical || !!date);
 
   async function save() {
     setBusy(true);
     setError(null);
-    const err = await send({ action: "post", debit, credit, amount: toNumber(amount), memo });
+    const body = { action: "post", debit, credit, amount: toNumber(amount), memo, effective_date: historical ? date : undefined };
+    const payload = JSON.stringify(body);
+    const key = retry?.payload === payload ? retry.key : crypto.randomUUID();
+    setRetry({ payload, key });
+    const err = await send(body, key);
     setBusy(false);
     if (err) return setError(err);
     setOpen(false);
-    setDebit(""); setCredit(""); setAmount(""); setMemo("");
+    setDebit(""); setCredit(""); setAmount(""); setMemo(""); setHistorical(false); setDate(""); setRetry(null);
     router.refresh();
   }
 
@@ -56,7 +64,12 @@ export default function ManualJournalCard({ accounts }: { accounts: { id: string
           <KeypadField label="مبلغ" value={amount} onChange={setAmount} unit="تومان" />
           <FieldArea value={memo} onChange={(e) => setMemo(e.target.value)} rows={2} className="w-full resize-none text-[length:var(--text-base)]" placeholder="شرح سند" aria-label="شرح سند" />
           {error ? <p className="m-0 text-[length:var(--text-sm)]" style={{ color: "var(--danger)" }}>{error}</p> : null}
-          <GoButton icon="save" isDisabled={busy || !ready} onPress={() => void save()}>ثبت سند</GoButton>
+          {canRecordHistory && <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={historical} onChange={(event) => setHistorical(event.target.checked)} />
+            سند تاریخی
+          </label>}
+          {historical && <PersianDateField value={date} onChange={setDate} ariaLabel="تاریخ سند تاریخی" required />}
+          <GoButton icon="save" isDisabled={busy || !ready} onPress={() => void save()}>{historical ? "ثبت سند تاریخی" : "ثبت سند"}</GoButton>
         </div>
       </BottomSheet>
     </section>

@@ -1,3 +1,5 @@
+import HistoricalEntrySettings from "@/components/admin/HistoricalEntrySettings";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
@@ -22,6 +24,7 @@ export default async function DataPage() {
   return (
     <>
       <PageHeader route="/admin/data" />
+      <HistoricalEntrySettings initial={await historicalEntryPolicy(session.organizationId)} />
       <DataPanel groups={groups} />
     </>
   );

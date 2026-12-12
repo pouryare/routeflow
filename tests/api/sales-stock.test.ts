@@ -28,14 +28,16 @@ const ctx = { group: 0, owner: 0, manager: 0, seller: 0, driver: 0, product: 0 }
 
 beforeAll(async () => {
   const db = getDb();
+  const { saveHistoricalEntryPolicy } = await import("@/lib/repo/historicalEntry");
+  await saveHistoricalEntryPolicy(1, { enabled: true, roles: ["owner"], from: null, through: null });
   const now = new Date().toISOString();
   ctx.group = Number(
     (await db
-      .prepare("INSERT INTO groups (name, slug, color, active, created_at) VALUES (?, ?, ?, 1, ?)")
+      .prepare("INSERT INTO groups (name, slug, color, active, created_at, organization_id) VALUES (?, ?, ?, 1, ?, 1)")
       .run("شرق", "east", "#0ff", now)).lastInsertRowid
   );
   const user = db.prepare(
-    "INSERT INTO users (username, password_hash, display_name, role, group_id, active, created_at) VALUES (?, 'x', ?, ?, ?, 1, ?)"
+    "INSERT INTO users (username, password_hash, display_name, role, group_id, active, created_at, organization_id) VALUES (?, 'x', ?, ?, ?, 1, ?, 1)"
   );
   ctx.owner = Number((await user.run("o", "مالک", "owner", null, now)).lastInsertRowid);
   ctx.manager = Number((await user.run("m", "مدیر", "group_manager", ctx.group, now)).lastInsertRowid);

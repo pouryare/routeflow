@@ -1,5 +1,6 @@
 "use client";
 
+import PersianDateField from "@/components/PersianDateField";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import SectionHead from "@/components/meridian/SectionHead";
@@ -42,7 +43,8 @@ function useLoanCall() {
 const ErrorLine = ({ text }: { text: string | null }) => (text ? <p className="m-0 text-[length:var(--text-sm)]" style={{ color: "var(--danger)" }} role="status">{text}</p> : null);
 
 /** The owner gives an advance or loan; a group manager asks for one (the owner approves). Same form, different button. */
-export function AdvanceForm({ people, mode }: { people: { id: string; label: string }[]; mode: "give" | "request" }) {
+export function AdvanceForm({ people, mode, canRecordHistory = false }: { people: { id: string; label: string }[]; mode: "give" | "request"; canRecordHistory?: boolean }) {
+  const [date, setDate] = useState("");
   const [open, setOpen] = useState(false);
   const [who, setWho] = useState("");
   const [amount, setAmount] = useState("");
@@ -53,8 +55,8 @@ export function AdvanceForm({ people, mode }: { people: { id: string; label: str
   const a = toNumber(amount) ?? 0;
   async function save() {
     const h = toNumber(hint);
-    const ok = await call({ action: mode, user_id: Number(who), amount_toman: a, method, note, monthly_hint: h && h > 0 ? h : null });
-    if (ok) { setOpen(false); setWho(""); setAmount(""); setHint(""); setNote(""); }
+    const ok = await call({ action: mode, user_id: Number(who), amount_toman: a, method, note, monthly_hint: h && h > 0 ? h : null, effective_on: date || undefined });
+    if (ok) { setOpen(false); setWho(""); setAmount(""); setHint(""); setNote(""); setDate(""); }
   }
   return (
     <section data-tour="loan-give">
@@ -68,6 +70,8 @@ export function AdvanceForm({ people, mode }: { people: { id: string; label: str
           <KeypadField label="قسط پیشنهادی هر ماه (اختیاری)" value={hint} onChange={setHint} unit="تومان" />
           <FieldInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح (اختیاری)" aria-label="توضیح" maxLength={200} />
           {mode === "give" ? <ChipGroup wrap group={{ id: "loan-method", label: "پرداخت", mode: "single", neutral: "__none", value: method, onChange: (v) => { if (typeof v === "string") setMethod(v); }, options: METHODS }} /> : <p className="m-0 text-[length:var(--text-sm)] text-[var(--muted)]">مالک درخواست را می‌بیند و اگر تأیید کند پرداخت می‌شود.</p>}
+          {canRecordHistory && mode === "give" && <PersianDateField value={date} onChange={setDate}
+            ariaLabel="تاریخ تاریخی مساعده" placeholder="تاریخ مساعده (اختیاری)" />}
           <ErrorLine text={error} />
           <GoButton icon="save" isDisabled={busy || !who || a <= 0} onPress={() => void save()}>{mode === "give" ? "پرداخت مساعده" : "ارسال درخواست"}</GoButton>
         </div>
@@ -106,7 +110,8 @@ export function AdvanceRequestCard({ req }: { req: AdvanceRequest }) {
 }
 
 /** The owner's row for one person who owes money: balance, the monthly hint, a reminder tag, and two buttons (repayment, forgive). */
-export function LoanPersonCard({ person }: { person: LoanPerson }) {
+export function LoanPersonCard({ person, canRecordHistory = false }: { person: LoanPerson; canRecordHistory?: boolean }) {
+  const [date, setDate] = useState("");
   const [mode, setMode] = useState<"repay" | "writeoff" | null>(null);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -115,9 +120,9 @@ export function LoanPersonCard({ person }: { person: LoanPerson }) {
   const a = toNumber(amount) ?? 0;
   async function save() {
     const ok = mode === "repay"
-      ? await call({ action: "repay", user_id: person.userId, amount_toman: a, method })
-      : await call({ action: "writeoff", user_id: person.userId, amount_toman: a, reason });
-    if (ok) { setMode(null); setAmount(""); setReason(""); }
+      ? await call({ action: "repay", user_id: person.userId, amount_toman: a, method, effective_on: date || undefined })
+      : await call({ action: "writeoff", user_id: person.userId, amount_toman: a, reason, effective_on: date || undefined });
+    if (ok) { setMode(null); setAmount(""); setReason(""); setDate(""); }
   }
   return (
     <section className="card mb-[var(--space-3)] flex flex-col gap-[var(--space-2)] p-[var(--space-4)]" data-tour="loan-person">
@@ -142,6 +147,8 @@ export function LoanPersonCard({ person }: { person: LoanPerson }) {
           {mode === "repay"
             ? <ChipGroup wrap group={{ id: "repay-method", label: "دریافت", mode: "single", neutral: "__none", value: method, onChange: (v) => { if (typeof v === "string") setMethod(v); }, options: [{ id: "CASH", label: "به صندوق" }, { id: "TRANSFER", label: "به بانک" }] }} />
             : <FieldInput value={reason} onChange={(e) => setReason(e.target.value)} placeholder="دلیل بخشودگی (به‌عنوان هزینه ثبت می‌شود)" aria-label="دلیل بخشودگی" maxLength={200} />}
+          {canRecordHistory && <PersianDateField value={date} onChange={setDate}
+            ariaLabel="تاریخ عمل تاریخی وام" placeholder="تاریخ ثبت تاریخی (اختیاری)" />}
           <ErrorLine text={error} />
           <GoButton icon="save" isDisabled={busy || a <= 0 || (mode === "writeoff" && !reason.trim())} onPress={() => void save()}>{mode === "repay" ? "ثبت بازپرداخت" : "ببخش"}</GoButton>
         </div>

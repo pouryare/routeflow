@@ -1,3 +1,4 @@
+import { tehranTodayIso } from "@/lib/jalali";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -86,8 +87,8 @@ describe("/api/cheques", () => {
           customer_id: custId,
           amount_toman: 50_000,
           cheque_no: "1001",
-          due_date: "2026-04-01",
-          received_at: "2026-02-01",
+          due_date: tehranTodayIso(),
+          received_at: tehranTodayIso(),
         }),
       })
     );

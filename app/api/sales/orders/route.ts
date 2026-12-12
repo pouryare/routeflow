@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { compressedJson } from "@/lib/httpCache";
 import { cleanReason } from "@/lib/minOrder";
 import { NextRequest, NextResponse } from "next/server";
@@ -108,6 +109,8 @@ export async function POST(req: NextRequest) {
   const discountBody = parseDiscountBody(body?.discount);
   if (!discountBody.ok) return NextResponse.json({ ok: false, error: discountBody.error }, { status: 400 });
   const { orderDate, requestedDay, kind, lines } = parsed;
+  const historicalRefusal = await historicalDateRefusal(session, orderDate);
+  if (historicalRefusal) return historicalRefusal;
   if (body?.channel != null && !isOrderChannel(body.channel)) return NextResponse.json({ ok: false, error: "راه ثبت سفارش نامعتبر است" }, { status: 400 });
   // F85: a driver's order is raised at the door; for everyone else the form asks (empty when skipped).
   const channel = isOrderChannel(body?.channel) ? body.channel : isVanRole(session.role) ? "driver" : null;

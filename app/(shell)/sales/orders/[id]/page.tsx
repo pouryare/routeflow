@@ -1,3 +1,7 @@
+import { historicalCommissionReview, historicalDriverCommissionReview } from "@/lib/repo/historicalCommission";
+import HistoricalReturnForm from "@/components/sales/HistoricalReturnForm";
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
 import ActivityTimeline from "@/components/ActivityTimeline";
 import CardTable from "@/components/CardTable";
 import BooksButton from "@/components/accounting/BooksButton";
@@ -30,6 +34,7 @@ import OrderPriorityToggle from "@/components/sales/OrderPriorityToggle";
 import PriorityTag from "@/components/sales/PriorityTag";
 import { canSetPriority } from "@/lib/orderPriority";
 import CustomerName from "@/components/CustomerName";
+import SectionHead from "@/components/meridian/SectionHead";
 import { Icon } from "@/components/meridian/Icon";
 import { discountOfOrder } from "@/lib/repo/discounts";
 import { DISCOUNT_REASONS, DISCOUNT_STATUS_LABEL } from "@/lib/discounts";
@@ -87,6 +92,11 @@ export default async function OrderDetailPage({
   const page = await orderPageFor(session, id);
   if (!page) notFound();
   const { order, attempts } = page;
+  const historicalCommission = isOwner(session.role) && order.historical_invoice_reference && order.salesperson_user_id !== null
+    ? await historicalCommissionReview(order.id, order.salesperson_user_id, order.order_date) : null;
+  const recordedDriver = attempts.find(attempt => attempt.historical_driver_user_id != null)?.historical_driver_user_id;
+  const driverCommission = isOwner(session.role) && recordedDriver && order.delivered_at
+    ? await historicalDriverCommissionReview(order.id, recordedDriver, order.delivered_at) : null;
   const discount = await discountOfOrder(session.organizationId, order.id);
   // F63: credit the customer already paid ahead, offered on an unpaid delivered order to the people who record payments.
   const canRate = (MANAGE_ROLES.includes(session.role) || isPhoneSales(session.role)) && (FULFILLED_ORDER_STATUSES as readonly string[]).includes(order.status);
@@ -155,6 +165,10 @@ export default async function OrderDetailPage({
             </>
           }
         >
+          {order.historical_invoice_reference && <p className="m-0 text-sm">
+            سند تاریخی · مرجع فاکتور {order.historical_invoice_reference}
+            {order.historical_tax_toman != null && <> · مالیات فاکتور {faNum(order.historical_tax_toman)} تومان</>}
+          </p>}
           {canChat(session.role) && <RecordChat type="order" id={order.id} name={order.order_no} />}
           {MANAGE_ROLES.includes(session.role) && editRule("detail", order.status).ok && <OrderDetailEdit orderId={order.id} orderNo={order.order_no} isOwner={isOwner(session.role)} />}
           {order.status === "DRAFT" && <ConfirmOrderButton orderId={order.id} />}
@@ -287,6 +301,25 @@ export default async function OrderDetailPage({
         </tbody>
       </CardTable>
 
+      {[{ title: "فروشنده", review: historicalCommission, month: "ماه سفارش" },
+        { title: "تحویل‌دهنده", review: driverCommission, month: "ماه تحویل" }].map(({ title, review, month }) => review && (
+        <section key={title} className="card grid gap-2 p-3">
+          <SectionHead title={`بررسی پورسانت ${title}`} />
+          <dl className="grid gap-2 sm:grid-cols-2">
+            <div><dt>پورسانت محاسبه‌شدهٔ این سفارش</dt><dd>{faNum(review.saleAccrual)} تومان</dd></div>
+            <div><dt>پورسانت محاسبه‌شدهٔ {month}</dt><dd>{faNum(review.periodAccrual)} تومان</dd></div>
+            <div><dt>پرداخت ثبت‌شده در {month}</dt><dd>{faNum(review.periodPaid)} تومان</dd></div>
+            <div><dt>ماندهٔ کل {title}</dt><dd>{faNum(review.openBalance)} تومان</dd></div>
+          </dl>
+        </section>
+      ))}
+
+      {order.historical_invoice_reference && ["DELIVERED", "PARTIALLY_DELIVERED", "RETURNED"].includes(order.status) &&
+        isOwner(session.role) && allowsHistoricalEntry(await historicalEntryPolicy(session.organizationId), session.role) &&
+        <HistoricalReturnForm orderId={order.id} lines={order.lines
+          .filter(line => !line.is_reversal && (line.packs_delivered ?? 0) > 0)
+          .map(line => ({ id: line.id, label: `${line.product_name} · ${line.packaging_name}`, remaining: line.packs_delivered ?? 0 }))} />}
+
       {/* One order's attempts, which is what `deliveries` records. Absent, not empty:
           an order that has never shipped says so in a sentence. */}
       <section className="mt-[var(--space-5)]">
@@ -302,6 +335,7 @@ export default async function OrderDetailPage({
                 {attempt.fail_reason && <p className="m-0">دلیل ناموفقی: {attempt.fail_reason}</p>}
                 {attempt.delay_reason && <p className="m-0">دلیل تأخیر: {attempt.delay_reason}</p>}
                 {attempt.code_ok !== null && <p className="m-0">{attempt.code_ok ? "کد تحویل درست گفته شد" : "کد تحویل با کد سفارش نمی‌خواند"}</p>}
+                {attempt.historical_driver_name && <p className="m-0">تحویل‌دهندهٔ ثبت‌شده: {attempt.historical_driver_name}</p>}
                 {attempt.receiver_name && <p className="m-0">تحویل به {attempt.receiver_name}</p>}
               </>
             ),

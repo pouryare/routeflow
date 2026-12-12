@@ -2,6 +2,7 @@ import type { Db } from "@/lib/database/client";
 import { makeRepo } from "./base";
 import {
   CHEQUE_TRANSITIONS,
+  CHEQUE_STATUS_LABEL,
   canAdvanceCheque,
   type ChequeStatus,
 } from "@/lib/chequeStates";
@@ -55,7 +56,8 @@ export interface RecordChequeInput {
 async function recordChequePaymentTxn(
   db: Db,
   organizationId: number,
-  input: RecordChequeInput
+  input: RecordChequeInput,
+  historical = false,
 ): Promise<{ cheque_id: number; payment_id: number }> {
   if (!Number.isInteger(input.amount_toman) || input.amount_toman <= 0) {
     throw new ChequeError("مبلغ چک را به تومان، بدون اعشار و بیشتر از صفر وارد کنید");
@@ -101,19 +103,20 @@ async function recordChequePaymentTxn(
     received_by: input.received_by,
     cheque_id: chequeId,
     note: input.note ?? null,
-    allocations: input.allocations,
-  });
+    allocations: input.allocations ?? (historical ? [{ order_id: null, amount_toman: input.amount_toman }] : undefined),
+  }, { historical });
 
   return { cheque_id: chequeId, payment_id: paymentId };
 }
 
 export async function recordChequePayment(
   organizationId: number,
-  input: RecordChequeInput
+  input: RecordChequeInput,
+  historical = false,
 ): Promise<{ cheque_id: number; payment_id: number }> {
   const db = chequesRepo.db();
   return await db.tx(async () => {
-    const out = await recordChequePaymentTxn(db, organizationId, input);
+    const out = await recordChequePaymentTxn(db, organizationId, input, historical);
     return out;
   });
 }
@@ -144,12 +147,12 @@ export async function advanceCheque(
   id: number,
   to: ChequeStatus,
   actor: number,
-  opts?: { replacement?: ReplacementInput }
+  opts?: { replacement?: ReplacementInput; effectiveOn?: string; source?: string }
 ): Promise<void> {
   const db = chequesRepo.db();
   await db.tx(async () => {
     const cheque = await db
-      .prepare("SELECT * FROM cheques WHERE id = ? AND organization_id = ?")
+      .prepare("SELECT * FROM cheques WHERE id = ? AND organization_id = ? FOR UPDATE")
       .get(id, organizationId) as ChequeRow | undefined;
     if (!cheque) throw new ChequeError("چک پیدا نشد");
 
@@ -161,6 +164,11 @@ export async function advanceCheque(
     }
 
     const now = new Date().toISOString();
+    const historical = opts?.effectiveOn;
+    const lastDay = [cheque.received_at, cheque.deposited_at, cheque.cleared_at, cheque.bounced_at]
+      .reduce<string>((day, stamp) => stamp && stamp.slice(0, 10) > day ? stamp.slice(0, 10) : day, "");
+    if (historical && historical < lastDay) throw new ChequeError("تاریخ تغییر وضعیت از سابقهٔ چک قدیمی‌تر است");
+    const at = historical ? `${historical}T23:59:59.000+03:30` : now;
     const linkedPayment = await db
       .prepare("SELECT id, voided_at FROM payments WHERE cheque_id = ?")
       .get(id) as { id: number; voided_at: string | null } | undefined;
@@ -172,12 +180,13 @@ export async function advanceCheque(
           organizationId,
           linkedPayment.id,
           actor,
-          to === "bounced" ? "چک برگشت خورد" : "چک جایگزین شد"
+          to === "bounced" ? "چک برگشت خورد" : "چک جایگزین شد",
+          at
         );
       }
     }
 
-    if (to === "bounced") {
+    if (to === "bounced" && !historical) {
       await db.prepare(
         `INSERT INTO reminders (entity_type, entity_id, due_date, message, resolved, created_at)
          VALUES ('customer', ?, ?, ?, 0, ?)`
@@ -198,7 +207,7 @@ export async function advanceCheque(
         organizationId,
         chequeId: id,
         amountToman: cheque.amount_toman,
-        clearedAt: now,
+        clearedAt: at,
         clearedBy: actor,
         memo: `وصول چک ${cheque.cheque_no}`,
       });
@@ -216,10 +225,10 @@ export async function advanceCheque(
         cheque_no: r.cheque_no,
         bank_name: r.bank_name ?? cheque.bank_name,
         due_date: r.due_date,
-        received_at: r.received_at ?? now,
+        received_at: historical ? at : r.received_at ?? now,
         received_by: actor,
         note: `جایگزین چک ${cheque.cheque_no}`,
-      });
+      }, Boolean(historical));
       replacementId = cheque_id;
     }
 
@@ -232,9 +241,14 @@ export async function advanceCheque(
         ` WHERE id = ? AND organization_id = ?`
     ).run(
       ...(stampCol
-        ? [to, now, replacementId, now, id, organizationId]
+        ? [to, now, replacementId, at, id, organizationId]
         : [to, now, replacementId, id, organizationId])
     );
+    if (historical) {
+      await db.prepare(`INSERT INTO activities (organization_id,customer_id,user_id,type,note,occurred_at,created_at)
+        VALUES (?,?,?,'note',?,?,?)`).run(organizationId,cheque.customer_id,actor,
+        `${cheque.cheque_no} · ${CHEQUE_STATUS_LABEL[to]} · ${opts?.source ?? ""}`,at,now);
+    }
   });
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import PersianDateField from "@/components/PersianDateField";
 import { useState } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import SectionHead from "@/components/meridian/SectionHead";
@@ -20,13 +21,16 @@ const BTN =
 
 /** «ثبت هزینه» on the expenses page: rent, fuel, a repair, in a few taps. Below it, the latest
  *  expenses, each with «تکرار این» (A10): the same category, supplier and amount, today's date. */
-export default function ExpenseEntry({ categories, suppliers, recent = [], canSeeBooks = false }: {
+export default function ExpenseEntry({ categories, suppliers, recent = [], canSeeBooks = false, canRecordHistory = false }: {
   categories: ExpenseCategory[];
   suppliers: string[];
   recent?: RecentExpense[];
   canSeeBooks?: boolean;
+  canRecordHistory?: boolean;
 }) {
-  const [flow, setFlow] = useState<{ key: number; open: boolean; repeat?: ExpenseRepeat }>(() => autoOpenFlow("new", currentSearch()));
+  const [historicalDate, setHistoricalDate] = useState("");
+  const [historicalSource, setHistoricalSource] = useState("");
+  const [flow, setFlow] = useState<{ key: number; open: boolean; repeat?: ExpenseRepeat; historical?: { date: string; source: string } }>(() => autoOpenFlow("new", currentSearch()));
   const start = (repeat?: ExpenseRepeat) => setFlow((f) => ({ key: f.key + 1, open: true, repeat }));
   const [voiding, setVoiding] = useState<RecentExpense | null>(null);
   const [show, setShow] = useState<"all" | "review">("all");
@@ -41,6 +45,16 @@ export default function ExpenseEntry({ categories, suppliers, recent = [], canSe
         </button>
         {canSeeBooks ? <span className="ms-[var(--space-2)]"><TransferSheet /></span> : null}
       </div>
+      {canRecordHistory && <details className="card mb-3 p-3">
+        <summary className="min-h-11 cursor-pointer">ثبت هزینهٔ تاریخی</summary>
+        <div className="grid gap-3">
+          <PersianDateField value={historicalDate} onChange={setHistoricalDate} required ariaLabel="تاریخ هزینه" placeholder="تاریخ هزینه" />
+          <label className="grid gap-1">منبع هزینه<input value={historicalSource} maxLength={500} onChange={event => setHistoricalSource(event.target.value)} /></label>
+          <button type="button" className={BTN} disabled={!historicalDate || !historicalSource.trim()} onClick={() => setFlow(current => ({
+            key: current.key + 1, open: true, historical: { date: historicalDate, source: historicalSource.trim() },
+          }))}><Icon name="check" /> ادامهٔ ثبت هزینهٔ تاریخی</button>
+        </div>
+      </details>}
       {flow.key > 0 && (
         <ExpenseFlow
           key={flow.key}
@@ -48,6 +62,7 @@ export default function ExpenseEntry({ categories, suppliers, recent = [], canSe
           categories={categories}
           suppliers={suppliers}
           repeat={flow.repeat}
+          historical={flow.historical}
           onClose={() => setFlow((f) => ({ ...f, open: false }))}
           onReopen={() => setFlow((f) => ({ ...f, open: true }))}
         />

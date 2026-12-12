@@ -131,6 +131,8 @@ export interface OrderDetail {
   official?: number;
   invoice_year?: number | null;
   invoice_no?: number | null;
+  historical_invoice_reference?: string | null;
+  historical_tax_toman?: number | null;
   group_id: number | null;
   salesperson_user_id: number | null;
   salesperson_name: string | null;
@@ -155,10 +157,10 @@ export interface OrderDetail {
 /** The next number for the Jalali year the order falls in.
  *
  *  MAX + 1 over that year's rows, read inside the caller's transaction. The UNIQUE
- *  constraint on order_no is what actually guarantees no duplicate -- this only has to
- *  be right, not exclusive, and BEGIN IMMEDIATE in createOrder takes the write lock
- *  before the read so two concurrent writers cannot both see the same maximum. */
-async function nextOrderNo(db: Db, orderDate: string, organizationId: number): Promise<string> {
+ *  constraint is the final guard. Take the company numbering lock before reading the
+ *  maximum so live and historical order writers agree on the next number. */
+export async function nextOrderNo(db: Db, orderDate: string, organizationId: number): Promise<string> {
+  await db.prepare("SELECT pg_advisory_xact_lock(hashtextextended(?::text, 0))").get(`order-number:${organizationId}`);
   const jy = toJalali(orderDate)?.jy ?? toJalali(new Date().toISOString())!.jy;
   const org = await db.prepare("SELECT order_prefix FROM organizations WHERE id = ?").get(organizationId) as { order_prefix: string | null } | undefined;
   // A13: the company prefix goes in front, `RF1405-00042`; each prefix counts on from its own maximum.

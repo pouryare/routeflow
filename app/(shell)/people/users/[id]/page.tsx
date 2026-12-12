@@ -1,3 +1,7 @@
+import HistoricalStaffPanel from "@/components/HistoricalStaffPanel";
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
+import { historicalStaffFor } from "@/lib/repo/historicalStaff";
 import { activityFor, settlementsFor, staffCashHandovers, staffOrdersForDay, staffActivityTimeline, STAFF_ACTIVITY_KINDS, type Daily } from "@/lib/repo/staffProfile";
 import ActivityTimeline from "@/components/ActivityTimeline";
 import Link from "next/link";
@@ -128,6 +132,8 @@ export default async function StaffProfile({ params, searchParams }: {
         <Link className="flex min-h-11 items-center text-accent" href={returnHref}>بازگشت به حساب‌ها</Link>
         <Link className="flex min-h-11 items-center text-accent" href={editHref}>ویرایش حساب</Link>
       </header>
+      <HistoricalStaffPanel userId={id} rows={await historicalStaffFor(session, id)}
+        canWrite={allowsHistoricalEntry(await historicalEntryPolicy(session.organizationId), session.role)} />
 
       <section className="rounded-lg border border-border bg-surface p-4">
         <h2 className="sechead__title">نقش‌ها و دسترسی</h2>

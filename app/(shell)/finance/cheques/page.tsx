@@ -1,3 +1,5 @@
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
@@ -27,7 +29,7 @@ export default async function ChequesPage() {
   return (
     <>
       <PageHeader route="/finance/cheques" />
-      <ChequesBoard customers={customers} canSeeBooks={isOwner(session.role)} />
+      <ChequesBoard canRecordHistory={allowsHistoricalEntry(await historicalEntryPolicy(session.organizationId), session.role)} customers={customers} canSeeBooks={isOwner(session.role)} />
     </>
   );
 }

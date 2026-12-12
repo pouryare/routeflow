@@ -1,5 +1,8 @@
+import { validHistoricalDay } from "@/lib/historicalEntry";
+import { recordHistoricalReceipt } from "@/lib/repo/historicalReceipts";
+import { LedgerError } from "@/lib/repo/ledgerCore";
 import { compressedJson } from "@/lib/httpCache";
-import { once } from "@/lib/repo/idempotency";
+import { onceAtomic } from "@/lib/repo/idempotency";
 import { NextRequest, NextResponse } from "next/server";
 import { parsePlace } from "@/lib/entryPlace";
 import { entryPlacesFor, saveEntryPlace } from "@/lib/repo/entryPlaces";
@@ -111,6 +114,7 @@ async function post(req: NextRequest) {
     note?: string | null;
     allocations?: AllocationInput[];
     place?: unknown;
+    historical_source?: unknown;
   } | null;
 
   if (
@@ -131,6 +135,20 @@ async function post(req: NextRequest) {
   }
 
   try {
+    if (body.historical_source !== undefined || validHistoricalDay(String(body.received_at).slice(0, 10))) {
+      const source = typeof body.historical_source === "string" ? body.historical_source.trim() : "";
+      const reference = typeof body.reference === "string" ? body.reference.trim() : "";
+      if (!source || source.length > 500 || !reference || reference.length > 100 || !validHistoricalDay(String(body.received_at).slice(0, 10)) ||
+          !["CASH", "POS", "CARD_TO_CARD"].includes(body.method)) {
+        return NextResponse.json({ ok: false, error: "تاریخ، منبع، شناسه و روش دریافت تاریخی را بررسی کنید" }, { status: 400 });
+      }
+      const id = await recordHistoricalReceipt(guard.session, {
+        date: String(body.received_at).slice(0, 10), customerId: Number(body.customer_id), amountToman: Number(body.amount_toman),
+        method: body.method as "CASH" | "POS" | "CARD_TO_CARD", source, reference,
+      });
+      if (id === null) return NextResponse.json({ ok: false, error: "ثبت تاریخی در این تاریخ مجاز نیست" }, { status: 403 });
+      return NextResponse.json({ ok: true, id }, { status: 201 });
+    }
     const id = await recordPayment(guard.session.organizationId, {
       customer_id: Number(body.customer_id),
       amount_toman: body.amount_toman as number,
@@ -144,7 +162,7 @@ async function post(req: NextRequest) {
     await saveEntryPlace(guard.session.organizationId, "payment", id, parsePlace(body.place));
     return NextResponse.json({ ok: true, id }, { status: 201 });
   } catch (e) {
-    if (e instanceof PaymentError) {
+    if (e instanceof PaymentError || e instanceof LedgerError) {
       return NextResponse.json({ ok: false, error: e.message }, { status: 409 });
     }
     throw e;
@@ -152,4 +170,4 @@ async function post(req: NextRequest) {
 }
 
 /** Z2: a repeat with the same Idempotency-Key returns the first answer and saves nothing. */
-export const POST = (req: NextRequest) => once(req, () => post(req));
+export const POST = (req: NextRequest) => onceAtomic(req, () => post(req));

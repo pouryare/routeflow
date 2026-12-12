@@ -1,3 +1,4 @@
+import { tehranTodayIso } from "@/lib/jalali";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -100,7 +101,7 @@ function get(cookie: string, qs = "") {
 
 const orderBody = (over: Record<string, unknown> = {}) => ({
   customer_id: ctx.eastCustomer,
-  order_date: "2026-08-26",
+  order_date: tehranTodayIso(),
   lines: [{ product_id: ctx.product, packaging_id: ctx.packaging, packs: 2 }],
   ...over,
 });

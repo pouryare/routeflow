@@ -1,3 +1,5 @@
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
@@ -32,7 +34,8 @@ export default async function ProfilePage({ params }: { params: Promise<{ id: st
   return <>
     <PageHeader route="/crm" />
     <BusinessProfile initial={profile} initialTimeline={(await timelineFor(session, id))!} canOrder={canSell(session.role)}
-      canManagePhotos={MANAGE_ROLES.includes(session.role)} />
+      canManagePhotos={MANAGE_ROLES.includes(session.role)}
+      canRecordHistory={allowsHistoricalEntry(await historicalEntryPolicy(session.organizationId), session.role)} />
     {changes && changes.length > 0 && <AuditHistoryCard rows={changes} title="تغییرات این مشتری" oneRecord />}
   </>;
 }

@@ -1,3 +1,5 @@
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
@@ -32,6 +34,7 @@ export default async function MyExpensesPage() {
   if (!CLAIM_ROLES.includes(session.role)) redirect("/reports/board");
   const who = { role: session.role, organizationId: session.organizationId, userId: session.user.id, groupId: session.groupId, groupIds: session.managedGroupIds };
   const manager = MANAGE_ROLES.includes(session.role);
+  const canRecordHistory = allowsHistoricalEntry(await historicalEntryPolicy(session.organizationId), session.role);
   const owner = isOwner(session.role);
   const [categories, mine, toDecide, owed, myLoanEntries, myBalance, people, requests, pick] = await Promise.all([
     expenseCategories(),
@@ -62,7 +65,7 @@ export default async function MyExpensesPage() {
           {toDecide.map((c) => <ClaimDecisionCard key={c.id} claim={c} />)}
         </>
       ) : null}
-      {manager && pick.length ? <div className="mb-[var(--space-3)]"><AdvanceForm people={pick} mode={owner ? "give" : "request"} /></div> : null}
+      {manager && pick.length ? <div className="mb-[var(--space-3)]"><AdvanceForm canRecordHistory={canRecordHistory} people={pick} mode={owner ? "give" : "request"} /></div> : null}
       {requests.length ? (
         <>
           <SectionHead title="درخواست مساعده" sub="مدیران برای کارکنان خواسته‌اند؛ تأیید یعنی پرداخت." />
@@ -72,7 +75,7 @@ export default async function MyExpensesPage() {
       {people.length ? (
         <>
           <SectionHead title="مساعده و وام کارکنان" sub="هر نفر یک مانده؛ هزینه‌های تأییدشده را می‌توان با آن تسویه کرد." />
-          {people.map((p) => <LoanPersonCard key={p.userId} person={p} />)}
+          {people.map((p) => <LoanPersonCard canRecordHistory={canRecordHistory} key={p.userId} person={p} />)}
         </>
       ) : null}
       {owed.length ? (

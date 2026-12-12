@@ -259,6 +259,7 @@ export async function postDeliveryRecognition(
     deliveredAt: string;
     deliveredBy: number;
     revenueToman: number;
+    taxToman?: number;
     costToman: number | null;
   }
 ): Promise<number | null> {
@@ -278,6 +279,10 @@ export async function postDeliveryRecognition(
     | undefined;
   const groupId = owner?.group_id ?? null;
 
+  const tax = input.taxToman ?? 0;
+  if (!Number.isSafeInteger(tax) || tax < 0 || tax >= input.revenueToman) {
+    throw new LedgerError("مالیات فاکتور معتبر نیست");
+  }
   const legs: LedgerLeg[] = [
     {
       accountId: await accountOrThrow("1201"),
@@ -286,8 +291,10 @@ export async function postDeliveryRecognition(
       customerId: input.customerId,
       groupId,
     },
-    { accountId: await accountOrThrow("4101"), side: "C", amountToman: input.revenueToman, groupId },
+    { accountId: await accountOrThrow("4101"), side: "C", amountToman: input.revenueToman - tax, groupId },
   ];
+
+  if (tax > 0) legs.push({ accountId: await accountOrThrow("2104"), side: "C", amountToman: tax, groupId });
 
   // Only when the cost is actually known AND positive.
   if (input.costToman !== null && input.costToman > 0) {

@@ -1,3 +1,5 @@
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
 import Link from "next/link";
 import PageHeader from "@/components/meridian/PageHeader";
 import SectionHead from "@/components/meridian/SectionHead";
@@ -69,7 +71,7 @@ export default async function JournalPage({
       {session && ACCOUNTING_ROLES.includes(session.role) ? <PeriodsCard periods={periods.map((p) => ({ periodKey: p.periodKey, status: p.status }))} currentKey={`${todayJalali().jy}-${String(todayJalali().jm).padStart(2, "0")}`} /> : null}
       {session && ACCOUNTING_ROLES.includes(session.role) ? <YearCloseCard years={years} currentYear={todayJalali().jy} /> : null}
       {session && ACCOUNTING_ROLES.includes(session.role) ? <ReconcileCard /> : null}
-      {session && ACCOUNTING_ROLES.includes(session.role) ? <ManualJournalCard accounts={manualAccounts} /> : null}
+      {session && ACCOUNTING_ROLES.includes(session.role) ? <ManualJournalCard accounts={manualAccounts} canRecordHistory={allowsHistoricalEntry(await historicalEntryPolicy(organizationId), session.role)} /> : null}
       <SectionHead
         title="دفتر روزنامه"
         sub={`${faNum(report.total)} سند${reversed ? ` — ${faNum(reversed)} سند ابطال‌شده${paging.pageCount > 1 ? " در این صفحه" : ""}` : ""}`}
