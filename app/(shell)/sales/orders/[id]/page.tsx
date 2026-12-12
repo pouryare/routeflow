@@ -34,6 +34,7 @@ import OrderPriorityToggle from "@/components/sales/OrderPriorityToggle";
 import PriorityTag from "@/components/sales/PriorityTag";
 import { canSetPriority } from "@/lib/orderPriority";
 import CustomerName from "@/components/CustomerName";
+import SectionHead from "@/components/meridian/SectionHead";
 import { Icon } from "@/components/meridian/Icon";
 import { discountOfOrder } from "@/lib/repo/discounts";
 import { DISCOUNT_REASONS, DISCOUNT_STATUS_LABEL } from "@/lib/discounts";
@@ -303,7 +304,7 @@ export default async function OrderDetailPage({
       {[{ title: "فروشنده", review: historicalCommission, month: "ماه سفارش" },
         { title: "تحویل‌دهنده", review: driverCommission, month: "ماه تحویل" }].map(({ title, review, month }) => review && (
         <section key={title} className="card grid gap-2 p-3">
-          <h2 className="m-0">بررسی پورسانت {title}</h2>
+          <SectionHead title={`بررسی پورسانت ${title}`} />
           <dl className="grid gap-2 sm:grid-cols-2">
             <div><dt>پورسانت محاسبه‌شدهٔ این سفارش</dt><dd>{faNum(review.saleAccrual)} تومان</dd></div>
             <div><dt>پورسانت محاسبه‌شدهٔ {month}</dt><dd>{faNum(review.periodAccrual)} تومان</dd></div>
@@ -313,9 +314,11 @@ export default async function OrderDetailPage({
         </section>
       ))}
 
-      {order.historical_invoice_reference && ["DELIVERED", "PARTIALLY_DELIVERED"].includes(order.status) &&
+      {order.historical_invoice_reference && ["DELIVERED", "PARTIALLY_DELIVERED", "RETURNED"].includes(order.status) &&
         isOwner(session.role) && allowsHistoricalEntry(await historicalEntryPolicy(session.organizationId), session.role) &&
-        <HistoricalReturnForm orderId={order.id} />}
+        <HistoricalReturnForm orderId={order.id} lines={order.lines
+          .filter(line => !line.is_reversal && (line.packs_delivered ?? 0) > 0)
+          .map(line => ({ id: line.id, label: `${line.product_name} · ${line.packaging_name}`, remaining: line.packs_delivered ?? 0 }))} />}
 
       {/* One order's attempts, which is what `deliveries` records. Absent, not empty:
           an order that has never shipped says so in a sentence. */}

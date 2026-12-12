@@ -1,3 +1,5 @@
+import type { Db } from "@/lib/database/client";
+import { LedgerError, periodKeyOf } from "./ledgerCore";
 import { getDb } from "@/lib/db";
 import type { Session } from "@/lib/session";
 import { allowsHistoricalEntry, DEFAULT_HISTORICAL_ENTRY_POLICY, parseHistoricalEntryPolicy, type HistoricalEntryPolicy } from "@/lib/historicalEntry";
@@ -21,4 +23,13 @@ export async function withHistoricalEntry<T>(session: Session, date: string, wri
     const policy = await historicalEntryPolicy(session.organizationId, db, true);
     return allowsHistoricalEntry(policy, session.role, date) ? await write() : null;
   });
+}
+
+/** A preview may inspect a reopened day without creating a fiscal period. */
+export async function checkHistoricalPeriod(db: Db, org: number, date: string) {
+  const key = periodKeyOf(date);
+  if (await db.prepare(`SELECT 1 FROM fiscal_periods p WHERE p.organization_id=? AND p.period_key=? AND p.status='closed'
+      AND NOT EXISTS (SELECT 1 FROM period_openings o WHERE o.organization_id=p.organization_id
+        AND o.period_key=p.period_key AND o.from_date<=? AND o.to_date>=? AND o.expires_at>?)`)
+    .get(org,key,date,date,new Date().toISOString())) throw new LedgerError("دورهٔ مالی بسته است");
 }

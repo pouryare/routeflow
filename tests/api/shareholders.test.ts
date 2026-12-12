@@ -15,6 +15,8 @@ const ctx = { owner: 0, manager: 0, seller: 0, group: 0 };
 
 beforeAll(async () => {
   const db = getDb();
+  const { saveHistoricalEntryPolicy } = await import("@/lib/repo/historicalEntry");
+  await saveHistoricalEntryPolicy(1, { enabled: true, roles: ["owner"], from: null, through: null });
   const now = new Date().toISOString();
   ctx.group = Number((await db.prepare("INSERT INTO groups (name, slug, color, active, created_at, organization_id) VALUES ('شرق','east','#0ff',1,?,1)").run(now)).lastInsertRowid);
   const user = db.prepare("INSERT INTO users (username, password_hash, display_name, role, active, created_at, organization_id) VALUES (?, 'x', ?, ?, 1, ?, 1)");

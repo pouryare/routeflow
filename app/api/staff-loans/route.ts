@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { once } from "@/lib/repo/idempotency";
 import { requireRole } from "@/lib/session";
@@ -14,6 +15,7 @@ async function post(req: NextRequest) {
   const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const num = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : NaN);
   const method = (v: unknown): PayMethod | null => (v === "CASH" || v === "TRANSFER" ? v : null);
+  const effectiveOn = typeof b?.effective_on === "string" ? b.effective_on : undefined;
   const note = typeof b?.note === "string" ? b.note : null;
   const hint = b?.monthly_hint === null || b?.monthly_hint === undefined || b?.monthly_hint === "" ? null : num(b.monthly_hint);
   const bad = () => NextResponse.json({ ok: false, error: "درخواست نامعتبر است" }, { status: 400 });
@@ -23,10 +25,15 @@ async function post(req: NextRequest) {
       return NextResponse.json({ ok: true, id }, { status: 201 });
     }
     if (!isOwner(s.role)) return NextResponse.json({ ok: false, error: "این کار فقط برای مالک است" }, { status: 403 });
+    if (effectiveOn) {
+      if (!["give", "repay", "writeoff"].includes(String(b?.action))) return bad();
+      const refusal = await historicalDateRefusal(s, effectiveOn);
+      if (refusal) return refusal;
+    }
     if (b?.action === "give") {
       const m = method(b.method);
       if (!m) return bad();
-      const id = await giveAdvance(s.organizationId, s.user.id, { userId: num(b.user_id), amountToman: num(b.amount_toman), method: m, note, monthlyHint: hint });
+      const id = await giveAdvance(s.organizationId, s.user.id, { userId: num(b.user_id), amountToman: num(b.amount_toman), method: m, note, monthlyHint: hint, effectiveOn });
       return NextResponse.json({ ok: true, id }, { status: 201 });
     }
     if (b?.action === "decide") {
@@ -42,11 +49,11 @@ async function post(req: NextRequest) {
     if (b?.action === "repay") {
       const m = method(b.method);
       if (!m) return bad();
-      await recordLoanRepayment(s.organizationId, s.user.id, { userId: num(b.user_id), amountToman: num(b.amount_toman), method: m, note });
+      await recordLoanRepayment(s.organizationId, s.user.id, { userId: num(b.user_id), amountToman: num(b.amount_toman), method: m, note, effectiveOn });
       return NextResponse.json({ ok: true });
     }
     if (b?.action === "writeoff") {
-      await writeOffLoan(s.organizationId, s.user.id, { userId: num(b.user_id), amountToman: num(b.amount_toman), reason: typeof b.reason === "string" ? b.reason : "" });
+      await writeOffLoan(s.organizationId, s.user.id, { userId: num(b.user_id), amountToman: num(b.amount_toman), reason: typeof b.reason === "string" ? b.reason : "", effectiveOn });
       return NextResponse.json({ ok: true });
     }
   } catch (e) {

@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import { isToman } from "@/lib/money";
@@ -63,6 +64,9 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+
+  const historicalRefusal = await historicalDateRefusal(guard.session, validFrom);
+  if (historicalRefusal) return historicalRefusal;
 
   /* The tenancy join lives in lib/repo/productCosts.ts, not here: `product_costs` carries no
    * organization_id of its own, so filtering on the session's organisation is the ONLY thing preventing

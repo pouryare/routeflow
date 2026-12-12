@@ -92,6 +92,8 @@ describe("orders", () => {
         "order_type",
         "priority",
         "offline",
+        "historical_invoice_reference",
+        "historical_tax_toman",
         "order_date",
         "delivered_at",
         "payment_status",
@@ -195,6 +197,7 @@ describe("order_lines", () => {
   it("has the columns the sales module needs", async () => {
     expect((await cols("order_lines")).sort()).toEqual(
       [
+        "historical_batch_id",
         "vat_pct",
         "id",
         "order_id",

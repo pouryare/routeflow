@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { compressedJson } from "@/lib/httpCache";
 import { boundedText, isQuantity, isTimestampWithin } from "@/lib/inputChecks";
 import { NextRequest, NextResponse } from "next/server";
@@ -61,6 +62,11 @@ export async function POST(req: NextRequest) {
     (body.notes != null && boundedText(body.notes, 2000) === null)
   ) {
     return NextResponse.json({ ok: false, error: "مقدار، تاریخ یا یادداشت حرکت انبار معتبر نیست" }, { status: 400 });
+  }
+
+  if (body.occurred_at != null) {
+    const historicalRefusal = await historicalDateRefusal(guard.session, body.occurred_at);
+    if (historicalRefusal) return historicalRefusal;
   }
 
   /* A manual movement may not take stock below zero. Deliveries and receipts keep their tolerance

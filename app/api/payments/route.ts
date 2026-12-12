@@ -135,15 +135,15 @@ async function post(req: NextRequest) {
   }
 
   try {
-    if (body.historical_source !== undefined) {
+    if (body.historical_source !== undefined || validHistoricalDay(String(body.received_at).slice(0, 10))) {
       const source = typeof body.historical_source === "string" ? body.historical_source.trim() : "";
       const reference = typeof body.reference === "string" ? body.reference.trim() : "";
-      if (!source || source.length > 500 || !reference || reference.length > 100 || !validHistoricalDay(body.received_at) ||
+      if (!source || source.length > 500 || !reference || reference.length > 100 || !validHistoricalDay(String(body.received_at).slice(0, 10)) ||
           !["CASH", "POS", "CARD_TO_CARD"].includes(body.method)) {
         return NextResponse.json({ ok: false, error: "تاریخ، منبع، شناسه و روش دریافت تاریخی را بررسی کنید" }, { status: 400 });
       }
       const id = await recordHistoricalReceipt(guard.session, {
-        date: body.received_at, customerId: Number(body.customer_id), amountToman: Number(body.amount_toman),
+        date: String(body.received_at).slice(0, 10), customerId: Number(body.customer_id), amountToman: Number(body.amount_toman),
         method: body.method as "CASH" | "POS" | "CARD_TO_CARD", source, reference,
       });
       if (id === null) return NextResponse.json({ ok: false, error: "ثبت تاریخی در این تاریخ مجاز نیست" }, { status: 403 });

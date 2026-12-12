@@ -672,6 +672,9 @@ export async function replaceAllocations(
 
   const now = new Date().toISOString();
   await db.tx(async () => {
+    await db.prepare("SELECT id FROM payments WHERE organization_id=? AND id=? FOR UPDATE").get(organizationId, paymentId);
+    if (await db.prepare("SELECT 1 FROM cash_refunds WHERE organization_id=? AND historical_payment_id=?")
+      .get(organizationId, paymentId)) throw new PaymentError("رسید دارای استرداد تاریخی قابل ویرایش نیست");
     await db.prepare("DELETE FROM payment_allocations WHERE payment_id = ?").run(paymentId);
     const ins = db.prepare(
       "INSERT INTO payment_allocations (payment_id, order_id, amount_toman, created_at) VALUES (?, ?, ?, ?)"
@@ -876,12 +879,13 @@ export async function voidPaymentTxn(
   organizationId: number,
   id: number,
   voidedBy: number,
-  reason: string
+  reason: string,
+  effectiveAt?: string,
 ): Promise<void> {
   const payment = await db
     .prepare(
       `SELECT id, customer_id, amount_toman, method, received_at, received_by, voided_at
-         FROM payments WHERE id = ? AND organization_id = ?`
+         FROM payments WHERE id = ? AND organization_id = ? FOR UPDATE`
     )
     .get(id, organizationId) as
     | {
@@ -895,6 +899,8 @@ export async function voidPaymentTxn(
       }
     | undefined;
   if (!payment) throw new PaymentError("دریافت پیدا نشد");
+  if (await db.prepare("SELECT 1 FROM cash_refunds WHERE organization_id=? AND historical_payment_id=?")
+    .get(organizationId, id)) throw new PaymentError("رسید دارای استرداد تاریخی قابل ابطال نیست");
   if (payment.voided_at) throw new PaymentError("این دریافت قبلاً باطل شده است");
 
   /* Read the ORIGINAL receipt journal BEFORE the UPDATE. The reversal points at it, and
@@ -910,7 +916,7 @@ export async function voidPaymentTxn(
       .all(id) as unknown as { order_id: number }[]
   ).map((r) => r.order_id);
 
-  const now = new Date().toISOString();
+  const now = effectiveAt ?? new Date().toISOString();
   await db.prepare(
     "UPDATE payments SET voided_at = ?, voided_by = ?, void_reason = ? WHERE id = ?"
   ).run(now, voidedBy, reason, id);

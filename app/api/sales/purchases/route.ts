@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { once } from "@/lib/repo/idempotency";
 import { requireRole } from "@/lib/session";
@@ -25,6 +26,9 @@ async function post(req: NextRequest) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate) || Number.isNaN(Date.parse(purchaseDate))) {
     return NextResponse.json({ ok: false, error: "تاریخ خرید معتبر نیست" }, { status: 400 });
   }
+
+  const historicalRefusal = await historicalDateRefusal(guard.session, purchaseDate);
+  if (historicalRefusal) return historicalRefusal;
 
   const lines = Array.isArray(body?.lines) ? (body.lines as PurchaseLineInput[]) : [];
   if (lines.length === 0) {

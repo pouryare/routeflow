@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import { OWNER_ROLES } from "@/lib/roles";
@@ -17,6 +18,9 @@ export async function POST(req: NextRequest) {
   if (!kind || !Number.isInteger(body?.party_id) || !isToman(amount) || amount <= 0 || typeof body?.method !== "string" || typeof body?.paid_on !== "string") {
     return NextResponse.json({ ok: false, error: "اطلاعات پرداخت ناقص است" }, { status: 400 });
   }
+  const historicalRefusal = await historicalDateRefusal(guard.session, body.paid_on);
+  if (historicalRefusal) return historicalRefusal;
+
   try {
     const id = await payPartner(kind, {
       organizationId: guard.session.organizationId, partyId: body.party_id as number, amountToman: amount,

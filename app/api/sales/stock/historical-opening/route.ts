@@ -1,3 +1,4 @@
+import { LedgerError } from "@/lib/repo/ledgerCore";
 import { NextRequest, NextResponse } from "next/server";
 import { validHistoricalDay } from "@/lib/historicalEntry";
 import { isQuantity } from "@/lib/inputChecks";
@@ -24,7 +25,7 @@ async function post(req: NextRequest) {
     if (id === null) return NextResponse.json({ ok: false, error: "ثبت تاریخی در این تاریخ مجاز نیست" }, { status: 403 });
     return NextResponse.json({ ok: true, id }, { status: 201 });
   } catch (error) {
-    if (error instanceof StockError) return NextResponse.json({ ok: false, error: error.message }, { status: 409 });
+    if (error instanceof StockError || error instanceof LedgerError) return NextResponse.json({ ok: false, error: error.message }, { status: 409 });
     throw error;
   }
 }

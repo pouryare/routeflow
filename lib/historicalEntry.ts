@@ -36,3 +36,10 @@ export function allowsHistoricalEntry(policy: HistoricalEntryPolicy, role: Role,
   return policy.enabled && policy.roles.includes(role) &&
     (date === undefined || ((!policy.from || date >= policy.from) && (!policy.through || date <= policy.through)));
 }
+
+export const HISTORICAL_CUSTOMER_ACTIVITY = {
+  note: "یادداشت", first_seen: "آشنایی اولیه", call: "تماس", visit: "بازدید", sample: "نمونه",
+  address: "نشانی تاریخی", complaint: "شکایت", resolution: "رفع شکایت",
+  promise: "قول پرداخت", assignment: "واگذاری مشتری", dispatch: "ارسال کالا",
+  failed_delivery: "تحویل ناموفق", pickup: "جمع‌آوری", cancellation: "لغو سفارش",
+} as const;

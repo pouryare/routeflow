@@ -4,12 +4,11 @@ import type { Db } from "@/lib/database/client";
 import type { HistoricalSale } from "@/lib/historicalSale";
 import { allowsHistoricalEntry } from "@/lib/historicalEntry";
 import { canReachGroup, type Session } from "@/lib/session";
-import { LedgerError, periodKeyOf } from "./ledgerCore";
 import { postDeliveryRecognition } from "./ledgerPostings";
 import { orderFiguresOf, refreshOrderFigures } from "./orderFigures";
 import { appendOrderEvent } from "./orders";
 import { recordPaymentTxn } from "./payments";
-import { historicalEntryPolicy } from "./historicalEntry";
+import { checkHistoricalPeriod, historicalEntryPolicy } from "./historicalEntry";
 import { recordMovementsTxn } from "./stock";
 
 export class HistoricalSaleError extends Error {}
@@ -90,10 +89,7 @@ export async function processHistoricalSale(session: Session, sale: HistoricalSa
       throw new HistoricalSaleError("ثبت تاریخی در این تاریخ مجاز نیست");
     }
     const customer = await checkReferences(db, session, sale);
-    for (const date of dates.slice(1)) {
-      if (await db.prepare("SELECT 1 FROM fiscal_periods WHERE organization_id=? AND period_key=? AND status='closed'")
-        .get(org, periodKeyOf(date))) throw new LedgerError("دورهٔ مالی بسته است");
-    }
+    for (const date of dates.slice(1)) await checkHistoricalPeriod(db, org, date);
     const snapshots = sale.lines.map(line => ({
       packs_ordered: line.packs, packs_delivered: line.deliveredPacks ?? line.packs, unit_price_toman: line.priceToman,
       unit_cost_toman: line.costToman ?? 0, qty_per_pack: line.unitsPerPack, kg_per_base_unit: line.kgPerUnit,

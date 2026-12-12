@@ -26,17 +26,19 @@ const ids: Record<string, number> = {};
 
 beforeAll(async () => {
   const db = getDb();
+  const { saveHistoricalEntryPolicy } = await import("@/lib/repo/historicalEntry");
+  await saveHistoricalEntryPolicy(1, { enabled: true, roles: ["owner"], from: null, through: null });
   await db.prepare(
-    "INSERT INTO groups (name, slug, color, active, created_at) VALUES ('گروه شرق', 'east', '#2DE0E6', 1, ?)"
+    "INSERT INTO groups (name, slug, color, active, created_at, organization_id) VALUES ('گروه شرق', 'east', '#2DE0E6', 1, ?, 1)"
   ).run(new Date().toISOString());
 
   for (const role of ROLES) {
     ids[role] = Number(
       (await db
         .prepare(
-          "INSERT INTO users (username, password_hash, display_name, role, group_id, active, created_at) VALUES (?, 'x:y', ?, ?, ?, 1, ?)"
+          "INSERT INTO users (username, password_hash, display_name, role, group_id, active, created_at, organization_id) VALUES (?, 'x:y', ?, ?, ?, 1, ?, ?)"
         )
-        .run(`cat-${role}`, role, role, role === "owner" ? null : 1, new Date().toISOString()))
+        .run(`cat-${role}`, role, role, role === "owner" ? null : 1, new Date().toISOString(), role === "platform_owner" ? null : 1))
         .lastInsertRowid
     );
   }

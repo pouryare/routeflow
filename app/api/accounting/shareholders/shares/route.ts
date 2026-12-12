@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import { OWNER_ROLES } from "@/lib/roles";
@@ -17,6 +18,8 @@ export async function POST(req: NextRequest) {
   if (!body || !Array.isArray(body.shares) || typeof body.valid_from !== "string") {
     return NextResponse.json({ ok: false, error: "اطلاعات سهم‌ها ناقص است" }, { status: 400 });
   }
+  const refusal = await historicalDateRefusal(guard.session, body.valid_from);
+  if (refusal) return refusal;
   const shares = body.shares.map((s) => ({ partyId: Number(s.party_id), percentBp: Math.round(Number(s.percent) * 100) }));
   if (shares.some((s) => !Number.isInteger(s.partyId) || !Number.isFinite(s.percentBp))) {
     return NextResponse.json({ ok: false, error: "اطلاعات سهم‌ها نامعتبر است" }, { status: 400 });

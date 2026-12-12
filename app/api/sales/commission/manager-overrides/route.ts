@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { orgScopeId, requireRole } from "@/lib/session";
 import { groupManagerInOrg } from "@/lib/repo/orgRefs";
@@ -34,6 +35,9 @@ export async function POST(req: NextRequest) {
   }
 
   const rawId = body?.manager_user_id;
+  const historicalRefusal = await historicalDateRefusal(guard.session, validFrom);
+  if (historicalRefusal) return historicalRefusal;
+
   const managerId = rawId === undefined || rawId === null ? null : Number(rawId);
 
   if (managerId !== null) {

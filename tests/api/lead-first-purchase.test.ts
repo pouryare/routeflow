@@ -1,3 +1,4 @@
+import { tehranTodayIso } from "@/lib/jalali";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -79,7 +80,7 @@ const DRIVER = () => ({ uid: driverId, role: "delivery_driver", gid: groupId });
 const lines = () => [{ product_id: productId, packaging_id: packagingId, packs: 2 }];
 const body = (lead_location_id: number) => ({
   lead_location_id,
-  order_date: "2026-09-25",
+  order_date: tehranTodayIso(),
   lines: lines(),
 });
 
@@ -151,7 +152,7 @@ describe("an order that fails after the promotion", () => {
     const lead = await seedLead("هتل ج");
     // No lines: the promotion runs, then createOrder rejects the order. The customer the
     // promotion made must be put back, or the pool would gain a customer who never bought.
-    const res = await POST(order({ lead_location_id: lead, order_date: "2026-09-25", lines: [] }, DRIVER()));
+    const res = await POST(order({ lead_location_id: lead, order_date: tehranTodayIso(), lines: [] }, DRIVER()));
     expect(res.status).toBe(400);
     expect((await customers()).n).toBe(customersBefore);
     expect((await orders()).n).toBe(ordersBefore);
@@ -162,12 +163,12 @@ describe("an order that fails after the promotion", () => {
 
 describe("guards", () => {
   it("refuses a lead id that is not a number", async () => {
-    const res = await POST(order({ lead_location_id: "abc", order_date: "2026-09-25", lines: lines() }, DRIVER()));
+    const res = await POST(order({ lead_location_id: "abc", order_date: tehranTodayIso(), lines: lines() }, DRIVER()));
     expect(res.status).toBe(400);
   });
 
   it("refuses a pin that does not exist", async () => {
-    const res = await POST(order({ lead_location_id: 999999, order_date: "2026-09-25", lines: lines() }, DRIVER()));
+    const res = await POST(order({ lead_location_id: 999999, order_date: tehranTodayIso(), lines: lines() }, DRIVER()));
     expect(res.status).toBe(404);
   });
 
@@ -179,7 +180,7 @@ describe("guards", () => {
       (await db.prepare("INSERT INTO customers (customer_code, business_name, city, province, lat, lng, synced_at, organization_id, group_id) VALUES ('C-1','مشتری عادی','تهران','تهران',35.9,51.5,?,1,?)")
         .run(new Date().toISOString(), groupId)).lastInsertRowid
     );
-    const res = await POST(order({ customer_id: custId, order_date: "2026-09-25", lines: lines() }, DRIVER()));
+    const res = await POST(order({ customer_id: custId, order_date: tehranTodayIso(), lines: lines() }, DRIVER()));
     expect(res.status).toBe(201);
     const out = (await res.json()) as Record<string, unknown>;
     expect(out.promotedFromLead).toBeUndefined();

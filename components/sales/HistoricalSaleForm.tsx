@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/components/meridian/Icon";
+
 import { useRef, useState } from "react";
 import Link from "next/link";
 import PersianDateField from "@/components/PersianDateField";
@@ -77,6 +79,16 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
     }
   }
 
+  function downloadDraft() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify([sale], null, 2)], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "routeflow-historical-sale-draft.json";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMessage("پیش‌نویس دانلود شد. برای بررسی و ثبت، فایل را در بخش دستهٔ فروش تاریخی باز کنید.");
+  }
+
   function updateLine(key: number, field: keyof Omit<Line, "key">, value: string) {
     setLines(current => current.map(line => line.key === key ? { ...line, ...(field === "packaging" ? { batch: "" } : {}), [field]: value } : line));
   }
@@ -89,7 +101,7 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
       <button type="button" className="btn ghost touch justify-self-start" onClick={() => {
         setSaved(null); setChecked(null); setInvoice(""); setSource(""); setPaid(false);
         setReference(""); setAmount(""); setTax(""); setDiscount(""); setLines([blankLine(nextLine.current++)]);
-      }}>ثبت فروش دیگری</button>
+      }}><Icon name="plus" /> ثبت فروش دیگری</button>
     </div> : <form onSubmit={event => { event.preventDefault(); void submit(true); }} className="grid gap-3"
       ref={form => { if (form) form.inert = busy; }}>
       <p className="m-0">مبالغ واقعی فاکتور را به تومان وارد کنید. موجودی در پایان روز تحویل کسر می‌شود.</p>
@@ -115,12 +127,12 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
         <KeypadField label="وزن هر واحد پایه" decimal unit="کیلوگرم" value={line.kg} onChange={value => updateLine(line.key, "kg", value)} />
         <KeypadField label="قیمت هر بسته" unit="تومان" value={line.price} onChange={value => updateLine(line.key, "price", value)} />
         <KeypadField label="بهای هر بسته (اختیاری)" unit="تومان" value={line.cost} onChange={value => updateLine(line.key, "cost", value)} />
-        {lines.length > 1 && <button type="button" className="btn ghost touch" onClick={() => setLines(lines.filter(item => item.key !== line.key))}>حذف قلم</button>}
+        {lines.length > 1 && <button type="button" className="btn ghost touch" onClick={() => setLines(lines.filter(item => item.key !== line.key))}><Icon name="trash" /> حذف قلم</button>}
       </fieldset>)}
       <button type="button" className="btn ghost touch justify-self-start" disabled={lines.length >= 50} onClick={() => {
         const next = blankLine(nextLine.current++);
         setLines(current => [...current, next]);
-      }}>افزودن قلم</button>
+      }}><Icon name="plus" /> افزودن قلم</button>
       <KeypadField label="تخفیف کل" unit="تومان" value={discount} onChange={setDiscount} />
       <KeypadField label="مالیات منظورشده در مبلغ فاکتور (اختیاری)" unit="تومان" value={tax} onChange={setTax} />
       <label className="flex min-h-11 items-center gap-2">
@@ -138,9 +150,10 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
         <p>جمع فاکتور {fmt(preview.invoiceToman)} تومان · فروش خالص {fmt(preview.revenueToman)} تومان · مالیات {fmt(preview.taxToman)} تومان</p>
         <p>ماندهٔ این فاکتور {fmt(preview.outstandingToman)} تومان · خروج {fmt(preview.kg)} کیلوگرم</p>
         <p>بهای کالا {preview.costToman === null ? "نامشخص" : `${fmt(preview.costToman)} تومان`}</p>
-        <button type="button" disabled={busy} className="btn primary touch" onClick={() => void submit(false)}>ثبت فروش تاریخی</button>
+        <button type="button" disabled={busy} className="btn primary touch" onClick={() => void submit(false)}><Icon name="check" /> ثبت فروش تاریخی</button>
       </div>}
-      <button type="submit" disabled={busy} className="btn ghost touch justify-self-start">بررسی اثر ثبت</button>
+      <button type="button" className="btn ghost touch justify-self-start" disabled={busy} onClick={downloadDraft}><Icon name="download" /> دانلود پیش‌نویس آفلاین</button>
+      <button type="submit" disabled={busy} className="btn ghost touch justify-self-start"><Icon name="search" /> بررسی اثر ثبت</button>
     </form>}
   </details>;
 }

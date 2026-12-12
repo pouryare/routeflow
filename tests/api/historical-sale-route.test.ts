@@ -5,6 +5,7 @@ import { NextRequest } from "next/server";
 process.env.ROUTEFLOW_DB_PATH = `historical-sale-${randomUUID()}`;
 process.env.SESSION_SECRET = "test-secret";
 const { getDb } = await import("@/lib/db");
+const { POST: postRefund } = await import("@/app/api/sales/orders/[id]/historical-refund/route");
 const { POST: postReturn } = await import("@/app/api/sales/orders/[id]/historical-return/route");
 const { POST: postReceipt } = await import("@/app/api/payments/route");
 const { historicalDriverCommissionReview } = await import("@/lib/repo/historicalCommission");
@@ -95,6 +96,27 @@ it("previews and atomically records an original sale, with ledgers, no live disp
     .run(owner, stamp);
   expect(await historicalDriverCommissionReview(result.orderId, owner, sale.deliveryDate))
     .toMatchObject({ saleAccrual: 288_000, periodAccrual: 432_000, periodPaid: 0 });
+  const soldLine = await db.prepare("SELECT id FROM order_lines WHERE order_id=?").get(result.orderId) as { id: number };
+  const partialReturn = await postReturn(new NextRequest(`http://localhost/api/sales/orders/${result.orderId}/historical-return`, {
+    method: "POST", headers: { cookie, "Content-Type": "application/json", "Idempotency-Key": randomUUID() },
+    body: JSON.stringify({
+      date: "2025-01-05", source: "Partial return slip",
+      selection: { lines: [{ lineId: soldLine.id, packs: 1 }], creditToman: 490_000, taxToman: 40_000 },
+    }),
+  }), { params: Promise.resolve({ id: String(result.orderId) }) });
+  expect(await partialReturn.json()).toMatchObject({ ok: true });
+  const netOrder = await db.prepare("SELECT total_toman,paid_toman,kg_total FROM orders WHERE id=?")
+    .get(result.orderId) as { kg_total: number };
+  expect(netOrder).toMatchObject({ total_toman: 490_000, paid_toman: 490_000 });
+  expect(netOrder.kg_total).toBeCloseTo(14.4);
+  const refund = () => postRefund(new NextRequest(`http://localhost/api/sales/orders/${result.orderId}/historical-refund`, {
+    method: "POST", headers: { cookie, "Content-Type": "application/json", "Idempotency-Key": randomUUID() },
+    body: JSON.stringify({ date: "2025-01-06", source: "Refund voucher", paymentId: result.paymentId, amount: 100_000 }),
+  }), { params: Promise.resolve({ id: String(result.orderId) }) });
+  expect((await refund()).status).toBe(201);
+  expect((await refund()).status).toBe(409);
+  expect(await db.prepare("SELECT sum(amount_toman) AS amount FROM payment_allocations WHERE payment_id=? AND order_id IS NULL")
+    .get(result.paymentId)).toMatchObject({ amount: 110_000 });
   const exchange = () => postReturn(new NextRequest(`http://localhost/api/sales/orders/${result.orderId}/historical-return`, {
     method: "POST", headers: { cookie, "Content-Type": "application/json", "Idempotency-Key": randomUUID() },
     body: JSON.stringify({ date: "2025-01-06", source: "Return slip" }),
@@ -105,9 +127,10 @@ it("previews and atomically records an original sale, with ledgers, no live disp
     .toMatchObject({ order_id: null });
   expect(await db.prepare("SELECT sum(base_qty) AS qty FROM stock_movements WHERE facility_id=? AND product_id=? AND batch_id IS NULL").get(facility, product))
     .toMatchObject({ qty: 30 });
-  const [saleJournal, reversalJournal] = await booksFor(1, "order", result.orderId);
+  const [saleJournal, reversalJournal, lastReversalJournal] = await booksFor(1, "order", result.orderId);
   expect(saleJournal.legs).toContainEqual(expect.objectContaining({ code: "2104", side: "C", amountToman: 80_000 }));
-  expect(reversalJournal.legs).toContainEqual(expect.objectContaining({ code: "2104", side: "D", amountToman: 80_000 }));
+  expect(reversalJournal.legs).toContainEqual(expect.objectContaining({ code: "2104", side: "D", amountToman: 40_000 }));
+  expect(lastReversalJournal.legs).toContainEqual(expect.objectContaining({ code: "2104", side: "D", amountToman: 40_000 }));
 
   expect(await historicalDriverCommissionReview(result.orderId, owner, sale.deliveryDate))
     .toMatchObject({ saleAccrual: 0, periodAccrual: 144_000, periodPaid: 0 });

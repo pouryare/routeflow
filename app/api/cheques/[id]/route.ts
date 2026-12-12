@@ -1,3 +1,6 @@
+import { validHistoricalDay } from "@/lib/historicalEntry";
+import { withHistoricalEntry } from "@/lib/repo/historicalEntry";
+import { LedgerError } from "@/lib/repo/ledgerCore";
 import { NextRequest, NextResponse } from "next/server";
 import { isId } from "@/lib/inputChecks";
 import { requireRole } from "@/lib/session";
@@ -35,6 +38,8 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/cheques/[i
     action?: string;
     to?: string;
     replacement?: ReplacementInput;
+    effective_on?: unknown;
+    source?: unknown;
   } | null;
 
   if (body?.action !== "advance" || !body.to || !STATUSES.includes(body.to as ChequeStatus)) {
@@ -46,16 +51,20 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/cheques/[i
   }
 
   try {
-    await advanceCheque(
-      guard.session.organizationId,
-      Number(id),
-      body.to as ChequeStatus,
-      guard.session.user.id,
-      body.replacement ? { replacement: body.replacement } : undefined
-    );
+    const date = body.effective_on;
+    const source = typeof body.source === "string" ? body.source.trim() : "";
+    if (date !== undefined && (!validHistoricalDay(date) || !source || source.length > 500)) {
+      return NextResponse.json({ ok: false, error: "تاریخ و منبع تغییر وضعیت تاریخی را وارد کنید" }, { status: 400 });
+    }
+    const write = () => advanceCheque(guard.session.organizationId, Number(id), body.to as ChequeStatus,
+      guard.session.user.id, { replacement: body.replacement, effectiveOn: typeof date === "string" ? date : undefined, source });
+    if (typeof date === "string") {
+      const outcome = await withHistoricalEntry(guard.session, date, async () => { await write(); return true; });
+      if (outcome === null) return NextResponse.json({ ok: false, error: "ثبت تاریخی در این تاریخ مجاز نیست" }, { status: 403 });
+    } else await write();
     return NextResponse.json({ ok: true });
   } catch (e) {
-    if (e instanceof ChequeError || e instanceof PaymentError) {
+    if (e instanceof ChequeError || e instanceof PaymentError || e instanceof LedgerError) {
       return NextResponse.json({ ok: false, error: e.message }, { status: 409 });
     }
     throw e;

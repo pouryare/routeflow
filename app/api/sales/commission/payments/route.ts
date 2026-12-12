@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { orgScopeId, requireRole } from "@/lib/session";
 import { userWithRoleInOrg } from "@/lib/repo/orgRefs";
@@ -51,6 +52,9 @@ export async function POST(req: NextRequest) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn) || Number.isNaN(Date.parse(paidOn))) {
     return NextResponse.json({ ok: false, error: "تاریخ پرداخت معتبر نیست" }, { status: 400 });
   }
+
+  const historicalRefusal = await historicalDateRefusal(guard.session, paidOn);
+  if (historicalRefusal) return historicalRefusal;
 
   const rawId =
     kind === "driver" ? body?.driver_user_id : kind === "manager" ? body?.manager_user_id : body?.salesperson_user_id;

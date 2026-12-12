@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, afterAll, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -31,12 +31,18 @@ describe("T24 rate limits in Postgres", () => {
 
   it("starts again after a reset and after the window ends; keys are independent", async () => {
     const r = [{ max: 1, windowMs: 40 }];
-    await rateLimitDb("k3", r);
-    expect((await rateLimitDb("k3", r)).allowed).toBe(false);
-    expect((await rateLimitDb("other", r)).allowed).toBe(true);
-    await rateLimitDbReset("k3", r);
-    expect((await rateLimitDb("k3", r)).allowed).toBe(true);
-    await new Promise((x) => setTimeout(x, 60));
-    expect((await rateLimitDb("k3", r)).allowed).toBe(true);
+    const start = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start);
+    try {
+      await rateLimitDb("k3", r);
+      expect((await rateLimitDb("k3", r)).allowed).toBe(false);
+      expect((await rateLimitDb("other", r)).allowed).toBe(true);
+      await rateLimitDbReset("k3", r);
+      expect((await rateLimitDb("k3", r)).allowed).toBe(true);
+      clock.mockReturnValue(start + 40);
+      expect((await rateLimitDb("k3", r)).allowed).toBe(true);
+    } finally {
+      clock.mockRestore();
+    }
   });
 });

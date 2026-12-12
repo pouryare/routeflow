@@ -1,3 +1,5 @@
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
 import PageHeader from "@/components/meridian/PageHeader";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -92,7 +94,8 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         }
       />
 
-      <ExpenseEntry categories={categories} suppliers={suppliers} recent={recent} canSeeBooks={owner} />
+      <ExpenseEntry categories={categories} suppliers={suppliers} recent={recent} canSeeBooks={owner}
+        canRecordHistory={role !== null && allowsHistoricalEntry(await historicalEntryPolicy(organizationId), role)} />
       {owner ? <PrivateCategories categories={categories} initial={priv} /> : null}
 
       <div className="expense-report-charts">

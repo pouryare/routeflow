@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import { OWNER_ROLES } from "@/lib/roles";
@@ -49,6 +50,8 @@ export async function POST(req: NextRequest) {
       if (stepUp) return stepUp;
       const baseId = int(b.base_id), value = int(b.value);
       if (baseId === null || value === null || typeof b.valid_from !== "string") return bad("درخواست نامعتبر است");
+      const refusal = await historicalDateRefusal(guard.session, b.valid_from);
+      if (refusal) return refusal;
       const r = await applyMove(org, baseId, value, b.valid_from, guard.session.user.id);
       return typeof r === "string" ? bad(r) : NextResponse.json({ ok: true, changed: r });
     }

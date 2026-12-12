@@ -1,3 +1,9 @@
+import { cookies } from "next/headers";
+import { COOKIE_NAME } from "@/lib/auth";
+import { getSessionFromCookies } from "@/lib/session";
+import { isOwner } from "@/lib/roles";
+import { allowsHistoricalEntry } from "@/lib/historicalEntry";
+import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
 import { Icon } from "@/components/meridian/Icon";
 import { withRunningBalance } from "@/lib/runningBalance";
 import Link from "next/link";
@@ -12,7 +18,7 @@ import { pageMetadata } from "@/lib/pageMeta";
 import type { Metadata } from "next";
 import { faNum } from "@/lib/format";
 import SupplierPrices from "@/components/accounting/SupplierPrices";
-import { allSupplierPrices } from "@/lib/repo/supplierPrices";
+import { allSupplierPrices, historicalSupplierQuotes } from "@/lib/repo/supplierPrices";
 import { supplierOrdersForScore } from "@/lib/repo/purchaseOrders";
 import { scorecard } from "@/lib/supplierScore";
 import { activeProducts } from "@/lib/repo/stockPageView";
@@ -46,6 +52,7 @@ export default async function SupplierStatementPage({
   const supplier = await supplierOf(organizationId, id);
   if (!supplier) notFound();
 
+  const session = await getSessionFromCookies((await cookies()).get(COOKIE_NAME)?.value);
   const rows = await supplierStatement(organizationId, id);
   const prices = (await allSupplierPrices(organizationId)).filter((p) => p.supplier_id === id);
   const products = (await activeProducts(organizationId)).map((p) => ({ id: p.id, name: p.name }));
@@ -81,7 +88,9 @@ export default async function SupplierStatementPage({
         </p>
       ) : null}
 
-      <SupplierPrices supplierId={id} rows={prices.map((p) => ({ product_id: p.product_id, product_name: p.product_name, price_toman: p.price_toman, min_qty: p.min_qty, delivery_days: p.delivery_days, supplier_code: p.supplier_code }))} products={products} />
+      <SupplierPrices supplierId={id} historical={await historicalSupplierQuotes(organizationId, id)}
+        canRecordHistory={!!session && isOwner(session.role) &&
+          allowsHistoricalEntry(await historicalEntryPolicy(organizationId), session.role)} rows={prices.map((p) => ({ product_id: p.product_id, product_name: p.product_name, price_toman: p.price_toman, min_qty: p.min_qty, delivery_days: p.delivery_days, supplier_code: p.supplier_code }))} products={products} />
 
       <AcctTable
         head={["سند", "تاریخ", "شرح", "حساب", "بدهکار", "بستانکار", "مانده"]}

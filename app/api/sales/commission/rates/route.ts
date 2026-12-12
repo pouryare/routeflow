@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { orgScopeId, requireRole } from "@/lib/session";
 import { userWithRoleInOrg } from "@/lib/repo/orgRefs";
@@ -47,6 +48,9 @@ export async function POST(req: NextRequest) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(validFrom) || Number.isNaN(Date.parse(validFrom))) {
     return NextResponse.json({ ok: false, error: "تاریخ شروع نرخ معتبر نیست" }, { status: 400 });
   }
+
+  const historicalRefusal = await historicalDateRefusal(guard.session, validFrom);
+  if (historicalRefusal) return historicalRefusal;
 
   // Whoever the rate is for must be this company's: an id alone reaches every tenant's staff.
   const organizationId = orgScopeId(guard.session);

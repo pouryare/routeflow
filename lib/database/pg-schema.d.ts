@@ -237,6 +237,10 @@ export interface CashRefunds {
   amount_toman: number;
   created_at: string;
   customer_id: number;
+  historical_order_id: number | null;
+  historical_paid_on: string | null;
+  historical_payment_id: number | null;
+  historical_source: string | null;
   id: Generated<number>;
   journal_id: number | null;
   organization_id: number;
@@ -598,6 +602,8 @@ export interface Deliveries {
   fail_reason_id: number | null;
   gps_lat: number | null;
   gps_lng: number | null;
+  historical_driver_user_id: number | null;
+  historical_journal_id: number | null;
   id: Generated<number>;
   notes: string | null;
   order_id: number;
@@ -931,6 +937,47 @@ export interface HexAreas {
   res: number;
   updated_at: Generated<Timestamp>;
   visibility: Generated<string>;
+}
+
+export interface HistoricalReturns {
+  created_at: string;
+  created_by: number;
+  credit_toman: number;
+  delivery_id: number;
+  id: Generated<number>;
+  order_id: number;
+  organization_id: number;
+  returned_on: string;
+  source: string;
+  tax_toman: number;
+}
+
+export interface HistoricalStaffAssignments {
+  created_at: string;
+  created_by: number;
+  detail: string;
+  effective_from: string;
+  effective_through: string | null;
+  id: Generated<number>;
+  kind: string;
+  organization_id: number;
+  source: string;
+  user_id: number;
+}
+
+export interface HistoricalSupplierQuotes {
+  created_at: string;
+  created_by: number;
+  delivery_days: number | null;
+  id: Generated<number>;
+  min_qty: number | null;
+  organization_id: number;
+  price_toman: number;
+  product_id: number;
+  quoted_on: string;
+  source: string;
+  supplier_code: string | null;
+  supplier_id: number;
 }
 
 export interface Holidays {
@@ -1384,6 +1431,7 @@ export interface OrderEventsArchive {
 
 export interface OrderLines {
   created_at: string;
+  historical_batch_id: number | null;
   id: Generated<number>;
   is_preorder: Generated<number>;
   is_reversal: Generated<number>;
@@ -1418,6 +1466,8 @@ export interface Orders {
   discount_toman: Generated<number>;
   due_date: string | null;
   group_id: number | null;
+  historical_invoice_reference: string | null;
+  historical_tax_toman: number | null;
   id: Generated<number>;
   invoice_no: number | null;
   invoice_sent_at: string | null;
@@ -1479,6 +1529,7 @@ export interface Organizations {
   duplicate_order_hours: Generated<number>;
   effects: Generated<string>;
   expense_claim_limit_toman: Generated<number>;
+  historical_entry_policy: Json | null;
   id: Generated<number>;
   idle_signout_json: string | null;
   leftover_limit_toman: Generated<number>;
@@ -2590,6 +2641,9 @@ export interface DB {
   groups: Groups;
   hex_area_cells: HexAreaCells;
   hex_areas: HexAreas;
+  historical_returns: HistoricalReturns;
+  historical_staff_assignments: HistoricalStaffAssignments;
+  historical_supplier_quotes: HistoricalSupplierQuotes;
   holidays: Holidays;
   idempotency_keys: IdempotencyKeys;
   journals: Journals;

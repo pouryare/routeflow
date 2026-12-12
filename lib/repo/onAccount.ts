@@ -16,21 +16,21 @@ export async function onAccountCredit(orgId: number, customerId: number): Promis
  *  Re-pointing a slice moves no money (the receipt already credited the customer's account), so no journal is posted. */
 export async function applyCreditToOrder(orgId: number, orderId: number): Promise<number> {
   const db = getDb();
-  const order = (await db.prepare("SELECT id, customer_id FROM orders WHERE id = ? AND organization_id = ?").get(orderId, orgId)) as { id: number; customer_id: number } | undefined;
-  if (!order) throw new PaymentError("سفارش پیدا نشد");
-  const row = (await deliveredOrdersForCustomer(db, orgId, order.customer_id)).find((o) => o.id === orderId);
-  if (!row) throw new PaymentError("فقط سفارش تحویل‌شده بدهی دارد");
-  let need = Math.max(0, row.total_toman - row.paid_toman);
-  if (need === 0) throw new PaymentError("این سفارش بدهی ندارد");
-  const slices = (await db
-    .prepare(
-      `SELECT a.id, a.payment_id, a.amount_toman, a.created_at FROM payment_allocations a JOIN payments p ON p.id = a.payment_id
-        WHERE a.order_id IS NULL AND p.customer_id = ? AND p.organization_id = ? AND p.voided_at IS NULL ORDER BY a.id`,
-    )
-    .all(order.customer_id, orgId)) as unknown as { id: number; payment_id: number; amount_toman: number; created_at: string }[];
-  if (slices.length === 0) throw new PaymentError("مشتری اعتبار روی حساب ندارد");
-  let applied = 0;
-  await db.tx(async () => {
+  return db.tx(async () => {
+    const order = (await db.prepare("SELECT id, customer_id FROM orders WHERE id = ? AND organization_id = ? FOR UPDATE").get(orderId, orgId)) as { id: number; customer_id: number } | undefined;
+    if (!order) throw new PaymentError("سفارش پیدا نشد");
+    const row = (await deliveredOrdersForCustomer(db, orgId, order.customer_id)).find((o) => o.id === orderId);
+    if (!row) throw new PaymentError("فقط سفارش تحویل‌شده بدهی دارد");
+    let need = Math.max(0, row.total_toman - row.paid_toman);
+    if (need === 0) throw new PaymentError("این سفارش بدهی ندارد");
+    const slices = (await db
+      .prepare(
+        `SELECT a.id, a.payment_id, a.amount_toman, a.created_at FROM payment_allocations a JOIN payments p ON p.id = a.payment_id
+          WHERE a.order_id IS NULL AND p.customer_id = ? AND p.organization_id = ? AND p.voided_at IS NULL ORDER BY a.id FOR UPDATE OF a`,
+      )
+      .all(order.customer_id, orgId)) as unknown as { id: number; payment_id: number; amount_toman: number; created_at: string }[];
+    if (slices.length === 0) throw new PaymentError("مشتری اعتبار روی حساب ندارد");
+    let applied = 0;
     for (const s of slices) {
       if (need <= 0) break;
       const take = Math.min(need, Number(s.amount_toman));
@@ -43,8 +43,8 @@ export async function applyCreditToOrder(orgId: number, orderId: number): Promis
       applied += take;
     }
     await recomputeOrderPaymentTxn(db, orgId, orderId);
+    return applied;
   });
-  return applied;
 }
 
 /** The customer an order belongs to, or undefined when the order is not in this company. */

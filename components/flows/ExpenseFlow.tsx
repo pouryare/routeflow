@@ -41,9 +41,11 @@ export default function ExpenseFlow({
   onClose,
   onReopen,
   repeat,
+  historical,
 }: {
   open: boolean;
   repeat?: ExpenseRepeat;
+  historical?: { date: string; source: string };
   categories: ExpenseCategory[];
   /** Recent supplier names, offered as answers. */
   suppliers: string[];
@@ -76,10 +78,12 @@ export default function ExpenseFlow({
   const { state, setState, onSaved, restart } = useFlowHost(expenseFlow, ctx, {
     send: async (st) => {
       writeLastMethod("expense", st.values.method);
+      const entry = expenseRequest(ctx, st);
+      const body = historical ? { ...entry, incurred_at: historical.date, memo: [entry.memo, historical.source].filter(Boolean).join(" · ") } : entry;
       const res = await fetch("/api/accounting/expenses", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...idem.headers() },
-        body: JSON.stringify(withPlace({ body: expenseRequest(ctx, st) }, position).body),
+        body: JSON.stringify(withPlace({ body }, historical ? null : position).body),
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string; id?: number };
       if (!res.ok) return { ok: false, error: json.error };

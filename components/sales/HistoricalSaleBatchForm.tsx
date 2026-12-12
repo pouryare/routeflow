@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/components/meridian/Icon";
+
 import { useState } from "react";
 import Link from "next/link";
 
@@ -76,7 +78,7 @@ export default function HistoricalSaleBatchForm() {
       </label>
       {name && <p className="m-0 break-all">{name} · {sales.length.toLocaleString("fa-IR")} فروش</p>}
       {sales.length > 0 && !posted && <button type="button" className="btn ghost touch justify-self-start" disabled={busy}
-        onClick={() => void submit(true)}>بررسی موجودی و مبالغ دسته</button>}
+        onClick={() => void submit(true)}><Icon name="search" /> بررسی موجودی و مبالغ دسته</button>}
       {(posted ?? preview) && <ul className="grid gap-1">
         {(posted ?? preview)?.map((outcome, index) => <li key={index}>
           {outcome.orderId ? <Link href={`/sales/orders/${outcome.orderId}`}>{outcome.invoiceReference}</Link> : outcome.invoiceReference}
@@ -87,7 +89,7 @@ export default function HistoricalSaleBatchForm() {
         </li>)}
       </ul>}
       {preview && !posted && <button className="btn primary touch justify-self-start" disabled={busy} type="button"
-        onClick={() => void submit(false)}>ثبت تمام فروش‌های دسته</button>}
+        onClick={() => void submit(false)}><Icon name="check" /> ثبت تمام فروش‌های دسته</button>}
       <p role="status" className="m-0">{busy ? "در حال بررسی…" : posted ? "دسته ثبت شد" : message}</p>
     </div>
   </details>;

@@ -1,5 +1,8 @@
 "use client";
 
+import SectionHead from "@/components/meridian/SectionHead";
+import { Icon } from "@/components/meridian/Icon";
+
 import { useState } from "react";
 import ToggleSwitch from "@/components/ToggleSwitch";
 import PersianDateField from "@/components/PersianDateField";
@@ -31,7 +34,7 @@ export default function HistoricalEntrySettings({ initial }: { initial: Historic
   }
 
   return <form className="card mb-3 grid gap-3 p-3" onSubmit={save}>
-    <h2 className="m-0">ثبت سوابق تاریخی شرکت</h2>
+    <SectionHead title="ثبت سوابق تاریخی شرکت" />
     <fieldset className="grid gap-3" disabled={busy}>
       <div className="flex items-center gap-2">
         <ToggleSwitch on={policy.enabled} onChange={() => setPolicy({ ...policy, enabled: !policy.enabled })} label="اجازهٔ ثبت تاریخی" disabled={busy} />
@@ -53,7 +56,7 @@ export default function HistoricalEntrySettings({ initial }: { initial: Historic
           <div>تا تاریخ (اختیاری)<PersianDateField value={policy.through ?? ""} onChange={through => setPolicy({ ...policy, through: through || null })} ariaLabel="تا تاریخ" /></div>
         </div>
       </>}
-      <button className="btn primary touch justify-self-start" type="submit">ذخیرهٔ تنظیمات</button>
+      <button className="btn primary touch justify-self-start" type="submit"><Icon name="save" /> ذخیرهٔ تنظیمات</button>
     </fieldset>
     <p role="status" className="m-0">{message}</p>
   </form>;

@@ -24,6 +24,8 @@ const ctx = { ownerId: 0, sellerId: 0, product: 0, packaging: 0 };
 
 beforeAll(async () => {
   const db = getDb();
+  const { saveHistoricalEntryPolicy } = await import("@/lib/repo/historicalEntry");
+  await saveHistoricalEntryPolicy(1, { enabled: true, roles: ["owner"], from: null, through: null });
   const now = new Date().toISOString();
   await db.prepare("INSERT INTO organizations (name, slug, created_at) VALUES (?, ?, ?)").run(
     "سازمان دوم",

@@ -1,3 +1,4 @@
+import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { once } from "@/lib/repo/idempotency";
 import { parsePlace } from "@/lib/entryPlace";
@@ -45,6 +46,9 @@ async function post(req: NextRequest) {
   ) {
     return NextResponse.json({ ok: false, error: "اطلاعات هزینه ناقص است" }, { status: 400 });
   }
+
+  const historicalRefusal = await historicalDateRefusal(guard.session, body.incurred_at);
+  if (historicalRefusal) return historicalRefusal;
 
   /* No BEGIN here on purpose: tests/repo-boundary.test.ts fails the build for raw SQL
      outside lib/repo/, so the transaction lives in recordExpense. */

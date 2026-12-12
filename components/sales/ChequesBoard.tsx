@@ -45,10 +45,12 @@ interface Cheque {
 
 const COLUMNS: ChequeStatus[] = ["in_hand", "deposited", "bounced"];
 
-export default function ChequesBoard({ customers, canSeeBooks = false }: { customers: Customer[]; canSeeBooks?: boolean }) {
+export default function ChequesBoard({ customers, canSeeBooks = false, canRecordHistory = false }: { customers: Customer[]; canSeeBooks?: boolean; canRecordHistory?: boolean }) {
   const router = useRouter();
   const [idem] = useState(idemKeeper);
   const [cheques, setCheques] = useState<Cheque[] | null>(null);
+  const [effectiveOn, setEffectiveOn] = useState("");
+  const [source, setSource] = useState("");
   const [error, setError] = useState<string | null>(null);
   /* Phone entry is the tap flow, remounted per opening; the form below stays from md up. */
   const [flow, setFlow] = useState({ key: 0, open: false });
@@ -127,10 +129,13 @@ export default function ChequesBoard({ customers, canSeeBooks = false }: { custo
     const res = await fetch(`/api/cheques/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "advance", to, replacement }),
+      body: JSON.stringify({ action: "advance", to, replacement,
+        effective_on: canRecordHistory && effectiveOn ? effectiveOn : undefined, source }),
     });
     if (res.ok) {
       setReplacing(null);
+      setEffectiveOn("");
+      setSource("");
       void load();
     } else setError(friendlyError((await res.json().catch(() => null))?.error, "تغییر وضعیت چک انجام نشد؛ دوباره تلاش کنید"));
   }
@@ -341,12 +346,24 @@ export default function ChequesBoard({ customers, canSeeBooks = false }: { custo
           سررسید
           <JalaliDateInput value={form.due_date} onChange={(iso) => setForm((f) => ({ ...f, due_date: iso }))} aria-label="تاریخ سررسید" />
         </label>
+        {canRecordHistory && <JalaliDateInput value={form.received_at}
+          onChange={iso => setForm(current => ({ ...current, received_at: iso }))}
+          aria-label="تاریخ دریافت چک" placeholder="تاریخ دریافت چک" />}
         <button type="submit" className="col-span-2 inline-flex items-center justify-center gap-[var(--space-2)] rounded bg-accent px-4 py-2 text-sm text-white md:col-span-1">
           <Icon name="check" size="md" />
           ثبت چک
         </button>
         {error && <p className="col-span-full text-sm text-danger">{error}</p>}
       </form>
+
+      {canRecordHistory && <section className="grid gap-2 rounded-lg border border-border bg-surface p-3">
+        <SectionHead title="تاریخ تغییر وضعیت تاریخی چک" as="h3" />
+        <JalaliDateInput value={effectiveOn} onChange={setEffectiveOn} aria-label="تاریخ تغییر وضعیت چک"
+          placeholder="برای تغییر وضعیت تاریخی تاریخ گذشته را انتخاب کنید" />
+        {effectiveOn && <label className="grid gap-1">منبع تغییر وضعیت
+          <FieldInput value={source} maxLength={500} onChange={event => setSource(event.target.value)} />
+        </label>}
+      </section>}
 
       {/* T8: cheques in hand by the day they fall due, with the sum for each day */}
       {chequeAgenda(cheques ?? []).length > 0 ? (
