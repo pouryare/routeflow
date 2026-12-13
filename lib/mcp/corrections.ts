@@ -18,6 +18,11 @@ export type Correction = Common & (
   | { kind: "review_question"; question: string; subject: "currency" | "customer_match" | "duplicate" | "missing_evidence" | "new_contact" | "order_draft" | "purchase_draft"; sourceKey?: string; draft?: object }
 );
 
+export function postsBusinessDraft(proposal: Correction) {
+  return proposal.kind === "review_question" &&
+    (proposal.subject === "new_contact" || proposal.subject === "order_draft" || proposal.subject === "purchase_draft");
+}
+
 function allocationsOf(raw: unknown): Allocation[] {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > 25) throw new ToolInputError("Provide one to 25 allocations.");
   const result = raw.map(x => {

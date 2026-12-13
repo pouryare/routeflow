@@ -384,7 +384,7 @@ function tomorrow10(now: string): string {
 
 const CRM_ROLES = new Set(["platform_owner", "owner", "group_manager", "rep_manager", "phone_sales"]);
 
-export async function createLead(session: Session, input: { answers: FlowAnswer[]; clientUuid?: string | null; nowIso?: string }): Promise<{ id: number; nextTaskId: number | null; acc: FlowSet }> {
+export async function createLead(session: Session, input: { answers: FlowAnswer[]; clientUuid?: string | null; nowIso?: string; approvedDraft?: { address?: string | null } }): Promise<{ id: number; nextTaskId: number | null; acc: FlowSet }> {
   if (!CRM_ROLES.has(session.role)) throw new CrmError(403, "دسترسی لازم را ندارید");
   const db = getDb();
   const at = input.nowIso ?? new Date().toISOString();
@@ -471,7 +471,7 @@ export async function createLead(session: Session, input: { answers: FlowAnswer[
          working_hours_json, owner_user_id, group_id, lifecycle, verification, contact_status, sales_stage, temperature, client_uuid,
          synced_at, organization_id, created_source)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'not_contacted', ?, 'cold', ?, ?, ?, 'form')`)
-      .run(code, name, phone ? `0${phone}` : null, phone, instagram, pin?.address ?? link?.address ?? null, area, pin?.lat ?? null, pin?.lng ?? null, pin?.precision ?? null,
+      .run(code, name, phone ? `0${phone}` : null, phone, instagram, pin?.address ?? link?.address ?? input.approvedDraft?.address ?? null, area, pin?.lat ?? null, pin?.lng ?? null, pin?.precision ?? null,
         districtId, link?.maps_url ?? null, acc.source ?? "OTHER", (acc.source === "REFERRAL" ? referralName : acc.source === "OTHER" ? st.values.source_detail?.trim() : null) || null, link?.maps_url ?? null,
         referred, basics?.branch_of ?? null, businessType, customerTypeFor(businessType), acc.price_tier ?? "unknown",
         hours.length ? JSON.stringify(hours) : null, owner, groupId, acc.current_customer ? "active" : "lead", verification, acc.current_customer ? "customer" : "unknown", input.clientUuid ?? null, at, org)).lastInsertRowid);
@@ -483,7 +483,7 @@ export async function createLead(session: Session, input: { answers: FlowAnswer[
     await insertActivity(db, org, { customerId: id, userId: session.user.id, type: acc.current_customer ? "customer_created" : "lead_created",
       stage_to: acc.current_customer ? "customer" : null, verification_to: verification, answers: { answers }, at });
     const core = (await loadCore(db, id))!;
-    nextTaskId = await openNextTask(session, core, acc, st, { ...ctx, vars: { name } }, at);
+    nextTaskId = input.approvedDraft ? null : await openNextTask(session, core, acc, st, { ...ctx, vars: { name } }, at);
     await db.prepare("UPDATE customers SET next_task_id = ? WHERE id = ?").run(nextTaskId, id);
     await recomputeState(db, id);
     events.push({ kind: acc.current_customer ? "customer.created" : "lead.created", entity_type: "customer", entity_id: id, actor_user_id: session.user.id, metadata: { source: acc.source ?? null } });

@@ -1,6 +1,9 @@
 import type { NextRequest } from "next/server";
 import { withDbActor, withDbScope } from "@/lib/database/scope";
 import { integrationError, integrationInput, integrationJson, isIntegrationKeyId } from "@/lib/integrationHttp";
+import { OrderError } from "@/lib/orders";
+import { PurchaseError } from "@/lib/purchases";
+import { CrmError } from "@/lib/repo/crm/write";
 import { ToolInputError } from "@/lib/mcp/inputs";
 import { decideIntegrationCorrection } from "@/lib/repo/integrationCorrections";
 import { LedgerError } from "@/lib/repo/ledgerCore";
@@ -31,7 +34,8 @@ export async function POST(req: NextRequest, context: RouteContext<"/api/admin/i
       () => decideIntegrationCorrection(session,id,decision,answer)));
     return review ? integrationJson({ ok: true, review }) : integrationError(404,"proposal_not_found","پیشنهاد پیدا نشد یا منقضی شده است");
   } catch (error) {
-    if (error instanceof ToolInputError || error instanceof LedgerError || error instanceof PaymentError || error instanceof StockError) {
+    if (error instanceof ToolInputError || error instanceof LedgerError || error instanceof PaymentError || error instanceof StockError ||
+        error instanceof CrmError || error instanceof OrderError || error instanceof PurchaseError) {
       return integrationError(409,"correction_conflict",error.message);
     }
     throw error;

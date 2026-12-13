@@ -2,9 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { setRate } from "@/lib/commissionLedger";
 import { getDb } from "@/lib/db";
 import { setDriverRate } from "@/lib/driverCommissionLedger";
-import type { Correction } from "@/lib/mcp/corrections";
+import { postsBusinessDraft, type Correction } from "@/lib/mcp/corrections";
 import { ToolInputError } from "@/lib/mcp/inputs";
 import type { Session } from "@/lib/session";
+import { postApprovedBusinessDraft } from "./approvedMcpDrafts";
 import { replaceAllocations } from "./payments";
 import { withHistoricalEntry, checkHistoricalPeriod } from "./historicalEntry";
 import { recordHistoricalReceipt } from "./historicalReceipts";
@@ -14,7 +15,10 @@ import { recordHistoricalStaff } from "./historicalStaff";
 import { recordHistoricalStockMovement } from "./historicalStock";
 import { userWithRoleInOrg } from "./orgRefs";
 
-type Result = { ids?: number[]; recorded?: boolean; answer?: string; movements?: unknown[]; allocations?: unknown[] };
+type Result = {
+  ids?: number[]; recorded?: boolean; answer?: string; movements?: unknown[]; allocations?: unknown[];
+  recordType?: "lead" | "order" | "purchase"; status?: "DRAFT"; orderNumber?: string;
+};
 export type CorrectionReview = {
   id: string; payload: Correction; preview: Result; created_at: string; expires_at: string;
   decision: "posted" | "dismissed" | null; decided_at: string | null; result: Result | null;
@@ -132,7 +136,9 @@ export async function decideIntegrationCorrection(session: Session, id: string, 
     if (row.decision) return row;
     let result: Result;
     if (decision === "dismissed") result = { ...(answer ? { answer } : {}) };
-    else if (row.payload.kind === "review_question") {
+    else if (row.payload.kind === "review_question" && postsBusinessDraft(row.payload)) {
+      result = await postApprovedBusinessDraft(session,row.payload,id);
+    } else if (row.payload.kind === "review_question") {
       if (!answer) throw new ToolInputError("An answer is required for a review item.");
       if (row.payload.subject === "currency" && row.payload.sourceKey && answer !== "rial" && answer !== "toman") {
         throw new ToolInputError("برای ثبت ارز این منبع، rial یا toman را انتخاب کنید.");

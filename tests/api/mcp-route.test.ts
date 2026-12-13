@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { tehranTodayIso } from "@/lib/jalali";
 import { NextRequest } from "next/server";
 import { expect, it } from "vitest";
 
@@ -126,9 +127,7 @@ it("authorizes an audience-bound MCP client and revalidates a receipt through th
   expect((await decideStock("dismissed")).status).toBe(200);
   expect((await call("trace_stock",{productId:product,asOf:"2025-06-03"},key)).structuredContent.balances)
     .toMatchObject([{facility_id:facility,units:5}]);
-  const contact = (await call("draft_contact",{name:"New staging contact",source:"Evidence message"},key)).structuredContent;
-  expect(contact.payload).toMatchObject({ subject:"new_contact",draft:{name:"New staging contact",duplicates:[]} });
-  expect(await db.prepare("SELECT id FROM customers WHERE business_name='New staging contact'").get()).toBeUndefined();
+  await exerciseDraftApprovals({ customer, product, key, browser, stamp });
 
   const currency = (await call("propose_correction",{kind:"review_question",subject:"currency",date:"2025-06-03",
     source:"Sales workbook",sourceKey:"sales-workbook-1",question:"Which currency is used in this workbook?"},key)).structuredContent;
@@ -142,3 +141,69 @@ it("authorizes an audience-bound MCP client and revalidates a receipt through th
   expect((await manageKey(jsonReq("/api/me/api-keys","POST",browser,{action:"revoke",id:row?.id}))).status).toBe(200);
   expect((await rpc("tools/list",{},key)).status).toBe(401);
 });
+
+
+async function exerciseDraftApprovals({ customer, product, key, browser, stamp }: {
+  customer: number; product: number; key: string; browser: Record<string,string>; stamp: string;
+}) {
+  const db = getDb();
+  const approve = (id: string, headers = browser) => ownerDecision(
+    jsonReq(`/api/admin/integration-corrections/${id}`,"POST",headers,{decision:"posted"}),
+    {params:Promise.resolve({id})});
+  const approveTwice = async (id: string) => {
+    const responses = await Promise.all([approve(id),approve(id)]);
+    const bodies = await Promise.all(responses.map(response => response.json()));
+    expect(responses.map(response => response.status), JSON.stringify(bodies)).toEqual([200,200]);
+    expect(bodies[0]).toEqual(bodies[1]);
+    return bodies[0].review.result;
+  };
+
+  const contact = (await call("draft_contact",{name:"New staging contact",phone:"09120000019",address:"Test address",source:"Evidence message"},key)).structuredContent;
+  expect(contact.payload).toMatchObject({subject:"new_contact",draft:{name:"New staging contact",duplicates:[]}});
+  const leads = () => db.prepare("SELECT customer_code,address,lifecycle,next_task_id FROM customers WHERE business_name='New staging contact'").all();
+  expect(await leads()).toEqual([]);
+  expect((await approve(contact.id,{authorization:`Bearer ${key}`})).status).toBe(401);
+  expect(await approveTwice(contact.id)).toMatchObject({recordType:"lead"});
+  expect(await leads()).toEqual([{customer_code:expect.stringMatching(/^CRM-/),address:"Test address",lifecycle:"lead",next_task_id:null}]);
+  const duplicate = (await call("draft_contact",{name:"Different draft",phone:"09120000019",source:"Later reference"},key)).structuredContent;
+  expect((await approve(duplicate.id)).status).toBe(409);
+
+  const on = tehranTodayIso();
+  const packaging = Number((await db.prepare(`INSERT INTO packagings (product_id,name,qty_per_pack,created_at)
+    VALUES (?,'Box',1,?) RETURNING id`).get(product,stamp))?.id);
+  const price = Number((await db.prepare(`INSERT INTO product_prices (product_id,packaging_id,price_toman,valid_from,created_at)
+    VALUES (?,?,500000,?,?) RETURNING id`).get(product,packaging,on,stamp))?.id);
+  const orderInput = {customerId:customer,on,source:"Order conversation",lines:[{productId:product,packagingId:packaging,packs:2}]};
+  const orderDraft = (await call("draft_order",orderInput,key)).structuredContent;
+  expect(orderDraft.payload.draft.lines).toMatchObject([{unitPriceToman:500_000}]);
+  const orders = () => db.prepare("SELECT id,status FROM orders WHERE customer_id=?").all(customer);
+  expect(await orders()).toEqual([]);
+  await db.prepare("UPDATE product_prices SET price_toman=600000 WHERE id=?").run(price);
+  expect((await approve(orderDraft.id)).status).toBe(409);
+  expect(await orders()).toEqual([]);
+  const fresh = (await call("draft_order",orderInput,key)).structuredContent;
+  expect(fresh.id).not.toBe(orderDraft.id);
+  const order = await approveTwice(fresh.id);
+  expect(order).toMatchObject({recordType:"order",status:"DRAFT"});
+  expect(await orders()).toEqual([{id:order.ids[0],status:"DRAFT"}]);
+  expect(await db.prepare("SELECT unit_price_toman FROM order_lines WHERE order_id=?").get(order.ids[0]))
+    .toMatchObject({unit_price_toman:600_000});
+
+  const supplier = Number((await db.prepare(`INSERT INTO suppliers (organization_id,name,created_at)
+    VALUES (1,'Fixture supplier',?) RETURNING id`).get(stamp))?.id);
+  const purchaseInput = {supplierId:supplier,on,invoiceReference:"MCP-PO-1",source:"Supplier invoice",lines:[
+    {productId:product,quantity:3,unitCost:{amount:500_000,currency:"rial"}},
+  ]};
+  const purchaseDraft = (await call("draft_purchase",purchaseInput,key)).structuredContent;
+  expect(purchaseDraft.payload.draft).toMatchObject({invoiceReference:"MCP-PO-1",totalToman:150_000});
+  const purchases = () => db.prepare("SELECT id FROM purchases WHERE supplier_id=?").all(supplier);
+  expect(await purchases()).toEqual([]);
+  const purchase = await approveTwice(purchaseDraft.id);
+  expect(purchase).toMatchObject({recordType:"purchase"});
+  expect(await purchases()).toEqual([{id:purchase.ids[0]}]);
+  expect(await db.prepare("SELECT base_qty FROM stock_movements WHERE product_id=? AND kind='PURCHASE_IN'").all(product))
+    .toEqual([{base_qty:3}]);
+  const sameInvoice = (await call("draft_purchase",{...purchaseInput,source:"Forwarded copy of invoice"},key)).structuredContent;
+  expect((await approve(sameInvoice.id)).status).toBe(409);
+  expect(await purchases()).toEqual([{id:purchase.ids[0]}]);
+}

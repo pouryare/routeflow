@@ -6,12 +6,14 @@ import { Icon } from "@/components/meridian/Icon";
 import SectionHead from "@/components/meridian/SectionHead";
 import { faJalaliDate } from "@/lib/jalali";
 import type { CorrectionReview } from "@/lib/repo/integrationCorrections";
-import type { CorrectionKind } from "@/lib/mcp/corrections";
+import { postsBusinessDraft, type CorrectionKind } from "@/lib/mcp/corrections";
 
 const labels: Record<CorrectionKind,string> = {
   receipt: "رسید", allocation: "تخصیص دریافت", return: "برگشت کالا", refund: "استرداد",
   stock: "موجودی", commission_rate: "نرخ پورسانت", staff_assignment: "سابقهٔ همکاری", review_question: "بررسی و پاسخ مالک",
 };
+
+const draftLabels = { new_contact: "مخاطب جدید", order_draft: "پیش‌نویس سفارش", purchase_draft: "پیش‌نویس خرید" };
 
 export default function IntegrationCorrectionInbox({ items }: { items: CorrectionReview[] }) {
   const router = useRouter();
@@ -43,15 +45,19 @@ export default function IntegrationCorrectionInbox({ items }: { items: Correctio
   return <section className="card mb-3 grid gap-3 p-3">
     <SectionHead title="پیشنهادهای اصلاح و پرسش‌های MCP" />
     {!items.length && <p className="m-0">پیشنهادی در انتظار بررسی نیست.</p>}
-    {items.map(item => <details key={item.id} className="rounded border p-2">
-      <summary className="min-h-11 cursor-pointer">{labels[item.payload.kind]} · {faJalaliDate(item.payload.date)}</summary>
+    {items.map(item => {
+      const subject = item.payload.kind === "review_question" ? item.payload.subject : null;
+      const draft = postsBusinessDraft(item.payload);
+      const label = subject && subject in draftLabels ? draftLabels[subject as keyof typeof draftLabels] : labels[item.payload.kind];
+      return <details key={item.id} className="rounded border p-2">
+      <summary className="min-h-11 cursor-pointer">{label} · {faJalaliDate(item.payload.date)}</summary>
       <p className="break-all">مدرک {item.payload.source}</p>
       <pre dir="ltr" className="overflow-auto whitespace-pre-wrap break-all">{JSON.stringify(item.payload,null,2)}</pre>
       {Object.keys(item.preview).length > 0 && <pre dir="ltr" className="overflow-auto whitespace-pre-wrap break-all">
         {JSON.stringify(item.preview,null,2)}
       </pre>}
       <form className="grid gap-2" onSubmit={event => void decide(event,item.id)}>
-        {item.payload.kind === "review_question" && (
+        {item.payload.kind === "review_question" && !draft && (
           item.payload.subject === "currency" && item.payload.sourceKey
             ? <fieldset className="flex flex-wrap gap-3">
                 <legend>ارز منبع</legend>
@@ -62,14 +68,15 @@ export default function IntegrationCorrectionInbox({ items }: { items: Correctio
         )}
         <div className="flex flex-wrap gap-2">
           <button name="decision" value="posted" type="submit" className="btn primary touch" disabled={busy}>
-            <Icon name="check" /> {item.payload.kind === "review_question" ? "ثبت پاسخ مالک" : "تأیید و ثبت اصلاح"}
+            <Icon name="check" /> {draft ? "تأیید و ثبت پیش‌نویس" : item.payload.kind === "review_question" ? "ثبت پاسخ مالک" : "تأیید و ثبت اصلاح"}
           </button>
           <button name="decision" value="dismissed" type="submit" formNoValidate className="btn touch" disabled={busy}>
             <Icon name="x" /> رد پیشنهاد
           </button>
         </div>
       </form>
-    </details>)}
+    </details>;
+    })}
     <p className="m-0" role="status">{message}</p>
   </section>;
 }

@@ -183,7 +183,7 @@ export async function nextOrderNo(db: Db, orderDate: string, organizationId: num
  *  Refusing an unpriced product rather than defaulting to zero is deliberate: a free
  *  order is a real thing, so a silent zero is indistinguishable from one, and the
  *  person recording it is the only one who can tell the difference. */
-async function snapshotLine(db: Db, orderDate: string, input: LineInput) {
+export async function snapshotLine(db: Db, orderDate: string, input: LineInput) {
   const packaging = await db
     .prepare(
       `SELECT pk.id, pk.qty_per_pack, pk.product_id, pk.small_packs, pk.small_uplift_percent, p.kg_per_base_unit, p.avg_cost_toman, p.name AS product_name
