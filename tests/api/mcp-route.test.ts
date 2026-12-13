@@ -1,0 +1,144 @@
+import { randomUUID } from "node:crypto";
+import { NextRequest } from "next/server";
+import { expect, it } from "vitest";
+
+process.env.ROUTEFLOW_DB_PATH = `mcp-${randomUUID()}`;
+process.env.SESSION_SECRET = "mcp-staging-test-secret";
+process.env.ROUTEFLOW_MCP_ORIGIN = "https://routeflow.test";
+process.env.ROUTEFLOW_MCP_CLIENTS = JSON.stringify([{ id: "fixture", name: "Fixture client", redirectUris: ["https://client.test/callback"] }]);
+const { getDb } = await import("@/lib/db");
+const { POST: mcp } = await import("@/app/api/mcp/route");
+const { POST: consent } = await import("@/app/api/mcp/oauth/consent/route");
+const { POST: token } = await import("@/app/api/mcp/oauth/token/route");
+const { POST: ownerDecision } = await import("@/app/api/admin/integration-corrections/[id]/route");
+const { POST: manageKey } = await import("@/app/api/me/api-keys/route");
+const { GET: lookup } = await import("@/app/api/v1/customers/route");
+const { COOKIE_NAME, createSessionToken } = await import("@/lib/auth");
+const { getSessionFromCookies } = await import("@/lib/session");
+const { authorizationRequest, pkceChallenge, signMcpConsent } = await import("@/lib/mcp/oauth");
+const { saveHistoricalEntryPolicy } = await import("@/lib/repo/historicalEntry");
+
+function jsonReq(path: string, method: string, headers: Record<string,string>, data?: object) {
+  return new NextRequest(`https://routeflow.test${path}`, {
+    method, headers: { ...headers, ...(data ? { "content-type":"application/json" } : {}) }, body: data ? JSON.stringify(data) : undefined,
+  });
+}
+function formReq(path: string, form: URLSearchParams, headers: Record<string,string> = {}) {
+  return new NextRequest(`https://routeflow.test${path}`, { method: "POST",
+    headers: { ...headers, "content-type":"application/x-www-form-urlencoded" }, body: form.toString() });
+}
+function rpc(method: string, params: object = {}, key?: string, origin?: string) {
+  return mcp(jsonReq("/api/mcp","POST",{ ...(key ? { authorization:`Bearer ${key}` } : {}), ...(origin ? { origin } : {}) },
+    { jsonrpc:"2.0", id:1, method, params }));
+}
+async function call(name: string, args: object, key: string) {
+  const response = await rpc("tools/call",{ name, arguments:args },key);
+  expect(response.status).toBe(200);
+  return (await response.json()).result;
+}
+
+it("authorizes an audience-bound MCP client and revalidates a receipt through the review inbox", async () => {
+  const db = getDb();
+  const stamp = "2025-06-01T00:00:00.000Z";
+  const owner = Number((await db.prepare(`INSERT INTO users (organization_id,username,password_hash,display_name,role,created_at)
+    VALUES (1,'mcp-owner','x','Owner','owner',?) RETURNING id`).get(stamp))?.id);
+  const customer = Number((await db.prepare(`INSERT INTO customers (organization_id,business_name,customer_code,synced_at)
+    VALUES (1,'MCP pilot shop','MCP-C',?) RETURNING id`).get(stamp))?.id);
+  await db.prepare("UPDATE organizations SET integrations_enabled=true WHERE id=1").run();
+  await saveHistoricalEntryPolicy(1,{ enabled:true,roles:["owner"],from:null,through:null });
+  const cookieValue = createSessionToken({uid:owner,role:"owner",gid:null,oid:1,tv:0,name:"Owner"});
+  const cookie = `${COOKIE_NAME}=${cookieValue}`;
+  const browser = { cookie, origin:"https://routeflow.test" };
+  const verifier = "mcp-fixture-code-verifier-with-more-than-43-characters";
+  const redirectUri = "https://client.test/callback", resource = "https://routeflow.test/api/mcp";
+  const authz = new URLSearchParams({client_id:"fixture",redirect_uri:redirectUri,resource,response_type:"code",
+    code_challenge_method:"S256",code_challenge:pkceChallenge(verifier),state:"fixture-state",
+    scope:"customers:read finance:reconcile history:proposals operations:read"});
+  const session = await getSessionFromCookies(cookieValue);
+  const parsed = authorizationRequest(authz,session!);
+  authz.set("proof",signMcpConsent(session!,parsed!));
+  authz.set("decision","approve");
+  expect((await consent(formReq("/api/mcp/oauth/consent",authz,{...browser,origin:"https://elsewhere.test"}))).status).toBe(400);
+  const approved = await consent(formReq("/api/mcp/oauth/consent",authz,browser));
+  expect(approved.status).toBe(303);
+  const callback = new URL(approved.headers.get("location")!);
+  expect(callback.searchParams.get("state")).toBe("fixture-state");
+  expect(callback.searchParams.get("error")).toBeNull();
+  const code = callback.searchParams.get("code")!;
+  expect(code).toHaveLength(43);
+  expect(await db.prepare("SELECT client_id,role,challenge,scopes,consumed_at FROM mcp_authorization_codes").get())
+    .toMatchObject({ client_id: "fixture", role: "owner", challenge: pkceChallenge(verifier), consumed_at: null });
+  const exchange = new URLSearchParams({ grant_type:"authorization_code",code,code_verifier:verifier,client_id:"fixture",redirect_uri:redirectUri,resource });
+  const wrong = new URLSearchParams(exchange);
+  wrong.set("code_verifier",verifier+"invalid");
+  expect((await token(formReq("/api/mcp/oauth/token",wrong))).status).toBe(400);
+  const tokenResponse = await token(formReq("/api/mcp/oauth/token",exchange));
+  expect(tokenResponse.status).toBe(200);
+  const { access_token:key } = await tokenResponse.json();
+  expect((await token(formReq("/api/mcp/oauth/token",exchange))).status).toBe(400);
+  expect((await lookup(jsonReq("/api/v1/customers?q=MCP","GET",{authorization:`Bearer ${key}`}))).status).toBe(401);
+  expect((await rpc("tools/list",{},undefined)).status).toBe(401);
+  expect((await rpc("tools/list",{},key,"https://elsewhere.test")).status).toBe(403);
+  expect((await (await rpc("initialize",{protocolVersion:"2025-11-25"},key)).json()).result.protocolVersion).toBe("2025-11-25");
+  const listed = (await (await rpc("tools/list",{},key)).json()).result.tools.map((tool:{name:string})=>tool.name);
+  expect(listed).toContain("explain_customer_balance");
+  expect(listed).not.toContain("explain_commission");
+  expect((await call("find_customer",{query:"MCP pilot"},key)).structuredContent.customers).toMatchObject([{id:customer}]);
+  expect((await call("explain_customer_balance",{customerId:customer,asOf:"2025-06-03"},key)).structuredContent.balanceToman).toBe(0);
+
+  const receipt = {kind:"receipt",date:"2025-06-03",source:"Bank screenshot, fixture 1",customerId:customer,
+    method:"CARD_TO_CARD",reference:"mcp-receipt-1",amount:{amount:100_000,currency:"rial"}};
+  expect((await call("propose_correction",{...receipt,amount:{amount:100_000}},key)).isError).toBe(true);
+  const proposal = (await call("propose_correction",receipt,key)).structuredContent;
+  expect(proposal.preview).toMatchObject({recorded:false});
+  expect((await call("propose_correction",receipt,key)).structuredContent.id).toBe(proposal.id);
+  const count = () => db.prepare("SELECT count(*) AS n FROM payments WHERE customer_id=?").get(customer);
+  expect(await count()).toMatchObject({n:0});
+  const decide = () => ownerDecision(jsonReq(`/api/admin/integration-corrections/${proposal.id}`,"POST",browser,{decision:"posted"}),
+    {params:Promise.resolve({id:proposal.id})});
+  await saveHistoricalEntryPolicy(1,{enabled:false,roles:[],from:null,through:null});
+  expect((await decide()).status).toBe(409);
+  await saveHistoricalEntryPolicy(1,{enabled:true,roles:["owner"],from:null,through:null});
+  const posted = await Promise.all([decide(),decide()]);
+  expect(posted.map(r=>r.status)).toEqual([200,200]);
+  const reviews = await Promise.all(posted.map(r=>r.json()));
+  expect(reviews[0]).toEqual(reviews[1]);
+  expect(await count()).toMatchObject({n:1});
+  expect((await call("explain_customer_balance",{customerId:customer,asOf:"2025-06-03",
+    comparison:{amount:0,currency:"toman",source:"Worksheet control"}},key)).structuredContent)
+    .toMatchObject({balanceToman:-10_000,differenceToman:-10_000,movementCount:1});
+
+  const product = Number((await db.prepare(`INSERT INTO products (organization_id,name,sku,created_at,updated_at)
+    VALUES (1,'Staging butter','MCP-P',?,?) RETURNING id`).get(stamp,stamp))?.id);
+  const facility = Number((await db.prepare(`INSERT INTO facilities (organization_id,name,slug,kind,created_at,updated_at)
+    VALUES (1,'Warehouse','mcp-stock','warehouse',?,?) RETURNING id`).get(stamp,stamp))?.id);
+  const draft = (await call("propose_correction",{kind:"stock",date:"2025-06-03",source:"Physical count sheet",
+    movement:"count",quantity:15,productId:product,facilityId:facility},key)).structuredContent;
+  expect(draft.preview.movements).toMatchObject([{base_qty:15,kind:"COUNT"}]);
+  const stockCount = () => db.prepare("SELECT count(*) AS n FROM stock_movements WHERE facility_id=?").get(facility);
+  expect(await stockCount()).toMatchObject({n:0});
+  await db.prepare(`INSERT INTO stock_movements (organization_id,facility_id,product_id,base_qty,kind,occurred_at,created_at)
+    VALUES (1,?,?,5,'ADJUSTMENT',?,?)`).run(facility,product,stamp,stamp);
+  const decideStock = (decision: string) => ownerDecision(jsonReq(`/api/admin/integration-corrections/${draft.id}`,"POST",browser,{decision}),
+    {params:Promise.resolve({id:draft.id})});
+  expect((await decideStock("posted")).status).toBe(409);
+  expect(await stockCount()).toMatchObject({n:1});
+  expect((await decideStock("dismissed")).status).toBe(200);
+  expect((await call("trace_stock",{productId:product,asOf:"2025-06-03"},key)).structuredContent.balances)
+    .toMatchObject([{facility_id:facility,units:5}]);
+  const contact = (await call("draft_contact",{name:"New staging contact",source:"Evidence message"},key)).structuredContent;
+  expect(contact.payload).toMatchObject({ subject:"new_contact",draft:{name:"New staging contact",duplicates:[]} });
+  expect(await db.prepare("SELECT id FROM customers WHERE business_name='New staging contact'").get()).toBeUndefined();
+
+  const currency = (await call("propose_correction",{kind:"review_question",subject:"currency",date:"2025-06-03",
+    source:"Sales workbook",sourceKey:"sales-workbook-1",question:"Which currency is used in this workbook?"},key)).structuredContent;
+  const answer = await ownerDecision(jsonReq(`/api/admin/integration-corrections/${currency.id}`,"POST",browser,{decision:"posted",answer:"rial"}),
+    {params:Promise.resolve({id:currency.id})});
+  expect(answer.status).toBe(200);
+  expect((await call("confirmed_source_currency",{sourceKey:"sales-workbook-1"},key)).structuredContent)
+    .toMatchObject({confirmed:{currency:"rial",source:"Sales workbook"}});
+
+  const row = await db.prepare("SELECT id FROM integration_keys WHERE organization_id=1 AND mcp_resource IS NOT NULL").get();
+  expect((await manageKey(jsonReq("/api/me/api-keys","POST",browser,{action:"revoke",id:row?.id}))).status).toBe(200);
+  expect((await rpc("tools/list",{},key)).status).toBe(401);
+});

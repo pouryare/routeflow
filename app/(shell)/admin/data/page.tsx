@@ -1,3 +1,5 @@
+import IntegrationCorrectionInbox from "@/components/admin/IntegrationCorrectionInbox";
+import { pendingIntegrationCorrections } from "@/lib/repo/integrationCorrections";
 import HistoricalSaleApprovals from "@/components/admin/HistoricalSaleApprovals";
 import { pendingSaleBatchApprovals, saleBatchApprovalOptions } from "@/lib/repo/historicalSaleBatchApprovals";
 import IntegrationKeysPanel from "@/components/IntegrationKeysPanel";
@@ -34,6 +36,7 @@ export default async function DataPage() {
       {org !== null && session.actorId === undefined && <IntegrationKeysPanel owner
         initialEnabled={await integrationsEnabled(org)} initialKeys={await integrationKeys(org, null)} />}
       {org !== null && session.actorId === undefined && <HistoricalSaleApprovals batches={batches} {...reviewOptions} />}
+      {org !== null && session.actorId === undefined && <IntegrationCorrectionInbox items={await pendingIntegrationCorrections(org)} />}
       <DataPanel groups={groups} />
     </>
   );

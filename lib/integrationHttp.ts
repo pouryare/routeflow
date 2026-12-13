@@ -13,12 +13,16 @@ export function integrationError(status: number, code: string, error: string) {
 export const integrationJson = (body: object, status = 200) =>
   NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
+export function integrationFromRequest(req: NextRequest) {
+  const token = /^Bearer (rfk_[A-Za-z0-9_-]{43})$/i.exec(req.headers.get("authorization") ?? "")?.[1];
+  return token ? authenticateIntegrationKey(token) : Promise.resolve(null);
+}
+
 export async function withIntegration(
   req: NextRequest, scope: IntegrationScope, run: (session: Session, keyId: string) => Promise<NextResponse>,
 ) {
-  const token = /^Bearer (rfk_[A-Za-z0-9_-]{43})$/i.exec(req.headers.get("authorization") ?? "")?.[1];
-  const integration = token ? await authenticateIntegrationKey(token) : null;
-  if (!integration) return integrationError(401, "invalid_key", "کلید API معتبر نیست");
+  const integration = await integrationFromRequest(req);
+  if (!integration || integration.resource !== null) return integrationError(401, "invalid_key", "کلید API معتبر نیست");
   if (!integration.scopes.includes(scope)) return integrationError(403, "insufficient_scope", "این کلید اجازهٔ این عملیات را ندارد");
   const { id, session } = integration;
   return await withDbScope(`org:${session.organizationId}`, () =>
@@ -29,8 +33,7 @@ export async function withIntegration(
     }));
 }
 
-export async function integrationInput(req: NextRequest): Promise<Record<string, unknown> | null> {
-  if (req.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return null;
+export async function integrationText(req: NextRequest, maxBytes: number): Promise<string | null> {
   // Bound input before parsing, including requests without Content-Length.
   const reader = req.body?.getReader();
   if (!reader) return null;
@@ -42,13 +45,24 @@ export async function integrationInput(req: NextRequest): Promise<Record<string,
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 512 * 1024) {
+      if (size > maxBytes) {
         await reader.cancel();
         return null;
       }
       text += decoder.decode(value, { stream: true });
     }
-    const value: unknown = JSON.parse(text + decoder.decode());
+    return text + decoder.decode();
+  } catch {
+    return null;
+  }
+}
+
+export async function integrationInput(req: NextRequest): Promise<Record<string, unknown> | null> {
+  if (req.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") return null;
+  const raw = await integrationText(req,512 * 1024);
+  if (raw === null) return null;
+  try {
+    const value: unknown = JSON.parse(raw);
     return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
   } catch {
     return null;

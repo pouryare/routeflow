@@ -1013,11 +1013,28 @@ export interface IdempotencyKeys {
   user_id: number;
 }
 
+export interface IntegrationCorrections {
+  created_at: string;
+  decided_at: string | null;
+  decided_by: number | null;
+  decision: string | null;
+  expires_at: string;
+  fingerprint: string;
+  id: string;
+  integration_key_id: string;
+  organization_id: number;
+  payload: Json;
+  preview: Json;
+  result: Json | null;
+  submitted_by: number;
+}
+
 export interface IntegrationKeys {
   created_at: string;
   expires_at: string;
   id: string;
   last_used_at: string | null;
+  mcp_resource: string | null;
   name: string;
   organization_id: number;
   revoked_at: string | null;
@@ -1275,6 +1292,21 @@ export interface ManagerCommissionPayments {
   paid_on: string;
   period_from: string | null;
   period_to: string | null;
+}
+
+export interface McpAuthorizationCodes {
+  challenge: string;
+  client_id: string;
+  code_hash: string;
+  consumed_at: string | null;
+  expires_at: string;
+  organization_id: number;
+  redirect_uri: string;
+  resource: string;
+  role: string;
+  scopes: string[];
+  token_version: number;
+  user_id: number;
 }
 
 export interface NotificationAttempts {
@@ -2678,6 +2710,7 @@ export interface DB {
   historical_supplier_quotes: HistoricalSupplierQuotes;
   holidays: Holidays;
   idempotency_keys: IdempotencyKeys;
+  integration_corrections: IntegrationCorrections;
   integration_keys: IntegrationKeys;
   journals: Journals;
   kpi_definitions: KpiDefinitions;
@@ -2700,6 +2733,7 @@ export interface DB {
   login_events: LoginEvents;
   manager_commission_overrides: ManagerCommissionOverrides;
   manager_commission_payments: ManagerCommissionPayments;
+  mcp_authorization_codes: McpAuthorizationCodes;
   notification_attempts: NotificationAttempts;
   notification_channels: NotificationChannels;
   notification_deliveries: NotificationDeliveries;

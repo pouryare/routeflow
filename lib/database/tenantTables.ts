@@ -43,6 +43,8 @@ export const TENANT_TABLES = [
   "contact_preferences",
   "idempotency_keys",
   "integration_keys",
+  "integration_corrections",
+  "mcp_authorization_codes",
   "private_categories",
   "problem_reports",
   "groups",
