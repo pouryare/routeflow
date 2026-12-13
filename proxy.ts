@@ -68,6 +68,12 @@ export function proxy(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "این یک نمونهٔ آموزشی است و ذخیره نمی‌شود" }, { status: 400 });
   }
 
+  // The versioned integration routes authenticate bearer keys inside their handlers.
+  if (pathname === "/api/v1/customers" || pathname === "/api/v1/historical-sales/preview" ||
+      /^\/api\/v1\/customers\/[^/]+\/historical-notes$/.test(pathname)) {
+    return NextResponse.next();
+  }
+
   const claims = parseSessionToken(req.cookies.get(COOKIE_NAME)?.value);
   const isApi = pathname.startsWith("/api");
 

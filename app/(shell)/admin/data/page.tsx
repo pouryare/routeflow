@@ -1,3 +1,5 @@
+import IntegrationKeysPanel from "@/components/IntegrationKeysPanel";
+import { integrationsEnabled, integrationKeys } from "@/lib/repo/integrationKeys";
 import HistoricalEntrySettings from "@/components/admin/HistoricalEntrySettings";
 import { historicalEntryPolicy } from "@/lib/repo/historicalEntry";
 import { cookies } from "next/headers";
@@ -25,6 +27,8 @@ export default async function DataPage() {
     <>
       <PageHeader route="/admin/data" />
       <HistoricalEntrySettings initial={await historicalEntryPolicy(session.organizationId)} />
+      {org !== null && session.actorId === undefined && <IntegrationKeysPanel owner
+        initialEnabled={await integrationsEnabled(org)} initialKeys={await integrationKeys(org, null)} />}
       <DataPanel groups={groups} />
     </>
   );

@@ -999,6 +999,22 @@ export interface IdempotencyKeys {
   user_id: number;
 }
 
+export interface IntegrationKeys {
+  created_at: string;
+  expires_at: string;
+  id: string;
+  last_used_at: string | null;
+  name: string;
+  organization_id: number;
+  revoked_at: string | null;
+  revoked_by: number | null;
+  role: string;
+  scopes: string[];
+  token_hash: string;
+  token_version: number;
+  user_id: number;
+}
+
 export interface Journals {
   bank_account_id: number | null;
   created_at: string;
@@ -1532,6 +1548,7 @@ export interface Organizations {
   historical_entry_policy: Json | null;
   id: Generated<number>;
   idle_signout_json: string | null;
+  integrations_enabled: Generated<boolean>;
   leftover_limit_toman: Generated<number>;
   legal_form: Generated<string>;
   loan_reminder_days: Generated<number>;
@@ -2646,6 +2663,7 @@ export interface DB {
   historical_supplier_quotes: HistoricalSupplierQuotes;
   holidays: Holidays;
   idempotency_keys: IdempotencyKeys;
+  integration_keys: IntegrationKeys;
   journals: Journals;
   kpi_definitions: KpiDefinitions;
   kpi_snapshots: KpiSnapshots;

@@ -1,0 +1,179 @@
+openapi: 3.1.0
+info:
+  title: RouteFlow Integrations
+  version: 1.0.0
+  description: >
+    Company owners enable and revoke API access under Data Administration.
+    Eligible users issue 30-day keys under Security Settings. Each key is tied
+    to one user, company, role and set of permissions.
+servers:
+  - url: /api/v1
+security:
+  - integrationKey: []
+paths:
+  /customers:
+    get:
+      operationId: findCustomers
+      description: Requires customers:read. Returns up to 25 visible customers per response.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 100 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, maximum: 20000, default: 0 }
+      responses:
+        '200':
+          description: Customer matches and the next offset, if any.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, customers, nextOffset]
+                properties:
+                  ok: { const: true }
+                  nextOffset: { type: [integer, 'null'] }
+                  customers:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, area, address]
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        area: { type: [string, 'null'] }
+                        address: { type: [string, 'null'] }
+        default: { $ref: '#/components/responses/Error' }
+  /customers/{id}/historical-notes:
+    post:
+      operationId: recordHistoricalNote
+      description: Requires history:notes and permission to backdate this note. Retry an identical request with the same requestId.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, date, dateBasis, note, source]
+              properties:
+                requestId: { type: string, format: uuid }
+                date: { type: string, format: date }
+                dateBasis: { enum: [observed, occurred] }
+                note: { type: string, minLength: 1, maxLength: 2000 }
+                source: { type: string, minLength: 1, maxLength: 500 }
+                kind: { const: note }
+      responses:
+        '201':
+          description: The saved activity ID.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, activityId]
+                properties:
+                  ok: { const: true }
+                  activityId: { type: integer }
+        default: { $ref: '#/components/responses/Error' }
+  /historical-sales/preview:
+    post:
+      operationId: previewHistoricalSales
+      description: Requires history:sales-preview. Validates historical permissions, references and stock without posting.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sales]
+              properties:
+                sales:
+                  type: array
+                  minItems: 1
+                  maxItems: 25
+                  items: { $ref: '#/components/schemas/HistoricalSale' }
+      responses:
+        '200':
+          description: Invoice, revenue, tax, cost, balance, and weight per sale, in delivery-date order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, outcomes]
+                properties:
+                  ok: { const: true }
+                  outcomes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        invoiceReference: { type: string }
+                        invoiceToman: { type: integer }
+                        revenueToman: { type: integer }
+                        taxToman: { type: integer }
+                        costToman: { type: [integer, 'null'] }
+                        outstandingToman: { type: integer }
+                        kg: { type: number }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    integrationKey:
+      type: http
+      scheme: bearer
+  responses:
+    Error:
+      description: Request refused. Use the machine-readable code to handle the error.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, code, error]
+            properties:
+              ok: { const: false }
+              code: { type: string }
+              error: { type: string }
+  schemas:
+    HistoricalSale:
+      type: object
+      required: [customerId, facilityId, salespersonId, driverId, orderDate, deliveryDate, source, invoiceReference, discountToman, lines, payment]
+      properties:
+        customerId: { type: integer, minimum: 1 }
+        facilityId: { type: integer, minimum: 1 }
+        salespersonId: { type: [integer, 'null'], minimum: 1 }
+        driverId: { type: [integer, 'null'], minimum: 1 }
+        orderDate: { type: string, format: date }
+        deliveryDate: { type: string, format: date }
+        source: { type: string, minLength: 1, maxLength: 500 }
+        invoiceReference: { type: string, minLength: 1, maxLength: 100 }
+        discountToman: { type: integer, minimum: 0 }
+        taxToman: { type: integer, minimum: 0 }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [productId, packagingId, packs, unitsPerPack, kgPerUnit, priceToman, costToman]
+            properties:
+              productId: { type: integer, minimum: 1 }
+              packagingId: { type: integer, minimum: 1 }
+              batchId: { type: [integer, 'null'], minimum: 1 }
+              packs: { type: number, exclusiveMinimum: 0 }
+              deliveredPacks: { type: number, minimum: 0 }
+              unitsPerPack: { type: number, exclusiveMinimum: 0 }
+              kgPerUnit: { type: number, exclusiveMinimum: 0 }
+              priceToman: { type: integer, minimum: 0 }
+              costToman: { type: [integer, 'null'], minimum: 0 }
+        payment:
+          type: [object, 'null']
+          required: [date, amountToman, method, reference]
+          properties:
+            date: { type: string, format: date }
+            amountToman: { type: integer, minimum: 1 }
+            method: { enum: [CASH, CARD_TO_CARD] }
+            reference: { type: string, minLength: 1, maxLength: 100 }

@@ -1,3 +1,6 @@
+import IntegrationKeysPanel from "@/components/IntegrationKeysPanel";
+import { integrationScopesFor } from "@/lib/integrationScopes";
+import { integrationsEnabled, integrationKeys } from "@/lib/repo/integrationKeys";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
@@ -33,6 +36,7 @@ export default async function SecuritySettingsPage({
   if (!session) redirect("/login");
   const { done, error } = await searchParams;
   const impersonating = session.actorId !== undefined;
+  const integrationScopes = integrationScopesFor(session.role);
   const logins = await myRecentLogins(session.organizationId, session.user.id, 10);
 
   return (
@@ -69,6 +73,9 @@ export default async function SecuritySettingsPage({
       </section>
       {!impersonating && <ChangePasswordSection />}
       {!impersonating && <SecondFactorSection />}
+      {!impersonating && integrationScopes.length > 0 && <IntegrationKeysPanel scopes={integrationScopes}
+        initialEnabled={await integrationsEnabled(session.organizationId)}
+        initialKeys={await integrationKeys(session.organizationId, session.user.id)} />}
       {!impersonating && isOwner(session.role) && <StepUpSwitch initial={await stepUpRequiredFor(session.organizationId)} />}
       <section className="card mt-[var(--space-4)] flex flex-col gap-[var(--space-3)] p-[var(--space-4)]" dir="rtl">
         <h2 className="sechead__title">ورودهای اخیر شما</h2>

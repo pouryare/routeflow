@@ -42,6 +42,7 @@ export const TENANT_TABLES = [
   "supplier_prices",
   "contact_preferences",
   "idempotency_keys",
+  "integration_keys",
   "private_categories",
   "problem_reports",
   "groups",
