@@ -31,7 +31,7 @@ export async function integrationKeys(org: number, userId: number | null) {
     ORDER BY k.created_at DESC`).all(...(userId === null ? [org] : [org, userId])) as unknown as IntegrationKeySummary[];
 }
 
-export async function issueIntegrationKey(session: Session, name: string, scopes: IntegrationScope[]) {
+export async function issueIntegrationKey(session: Session, name: string, scopes: IntegrationScope[], expiresInDays: number) {
   const db = getDb();
   return db.tx(async () => {
     const org = session.organizationId;
@@ -41,7 +41,7 @@ export async function issueIntegrationKey(session: Session, name: string, scopes
     const key = `rfk_${randomBytes(32).toString("base64url")}`;
     const id = randomUUID();
     const now = new Date().toISOString();
-    const expiresAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    const expiresAt = new Date(Date.now() + expiresInDays * 86_400_000).toISOString();
     await db.prepare(`INSERT INTO integration_keys
       (id,organization_id,user_id,name,token_hash,role,scopes,token_version,created_at,expires_at)
       VALUES (?::uuid,?,?,?,?,?,ARRAY(SELECT jsonb_array_elements_text(?::jsonb)),?,?,?)`)

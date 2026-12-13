@@ -100,6 +100,7 @@ export const TENANT_TABLES = [
   "batches",
   "stock_movements",
   "historical_returns",
+  "historical_sale_batch_approvals",
   "historical_staff_assignments",
   "historical_supplier_quotes",
   "delivery_line_batches",

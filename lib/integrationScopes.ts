@@ -1,5 +1,8 @@
 import type { Role } from "@/lib/roles";
 
+export const DEFAULT_INTEGRATION_KEY_DAYS = 30;
+export const MAX_INTEGRATION_KEY_DAYS = 365;
+
 export const INTEGRATION_ROLES: Role[] = ["owner", "group_manager", "rep_manager", "phone_sales"];
 export const INTEGRATION_SCOPES = {
   "customers:read": "جست‌وجوی مشتریان",

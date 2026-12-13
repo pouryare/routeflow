@@ -7,6 +7,7 @@ process.env.ROUTEFLOW_DB_PATH = `integration-api-${randomUUID()}`;
 process.env.SESSION_SECRET = "integration-test-secret";
 const { getDb } = await import("@/lib/db");
 const { COOKIE_NAME, createSessionToken } = await import("@/lib/auth");
+const { POST: approve } = await import("@/app/api/admin/historical-sale-batches/[id]/post/route");
 const { PUT: toggle, POST: ownerRevoke, GET: ownerKeys } = await import("@/app/api/admin/api-keys/route");
 const { POST: manageKey, GET: ownKeys } = await import("@/app/api/me/api-keys/route");
 const { GET: lookup } = await import("@/app/api/v1/customers/route");
@@ -38,7 +39,7 @@ function request(path: string, method: string, cookie?: string, key?: string, bo
   return new NextRequest(`http://localhost${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
 }
 
-it("uses scoped API keys for customer lookup, dated notes, and a sales preview without posting", async () => {
+it("uses scoped API keys for customer lookup, dated notes, and a owner approval and retry-safe posting", async () => {
   const db = getDb();
   const stamp = "2025-01-01T00:00:00.000Z";
   const id = async (sql: string, ...values: (number | string)[]) =>
@@ -66,21 +67,24 @@ it("uses scoped API keys for customer lookup, dated notes, and a sales preview w
   const ownerCookie = cookieFor(owner, "owner", 1);
   const sellerCookie = cookieFor(seller, "phone_sales", 1);
   const otherCookie = cookieFor(otherOwner, "owner", 2);
-  const grant = { action: "issue", name: "Staging pilot", scopes: ["customers:read", "history:notes"] };
+  const grant = { action: "issue", name: "Staging pilot", scopes: ["customers:read", "history:notes"], expiresInDays: 60 };
   const toggleRequest = (enabled: boolean) => request(adminPath, "PUT", ownerCookie, undefined, { enabled });
 
   expect((await manageKey(request(ownPath, "POST", sellerCookie, undefined, grant))).status).toBe(403);
   expect((await toggle(request(adminPath, "PUT", sellerCookie, undefined, { enabled: true }))).status).toBe(403);
   expect((await toggle(toggleRequest(true))).status).toBe(200);
   await saveHistoricalEntryPolicy(1, { enabled: true, roles: ["owner", "phone_sales"], from: null, through: null });
+  expect((await manageKey(request(ownPath, "POST", sellerCookie, undefined, { ...grant, expiresInDays: 366 }))).status).toBe(400);
   const sellerIssued = await manageKey(request(ownPath, "POST", sellerCookie, undefined, grant));
   expect(sellerIssued.status).toBe(201);
-  const sellerKey = await sellerIssued.json() as { key: string; id: string };
+  const sellerKey = await sellerIssued.json() as { key: string; id: string; expiresAt: string };
+  expect(Math.round((Date.parse(sellerKey.expiresAt) - Date.now()) / 86_400_000)).toBe(60);
   const ownerIssued = await manageKey(request(ownPath, "POST", ownerCookie, undefined, {
-    ...grant, scopes: ["customers:read", "history:sales-preview"],
+    ...grant, scopes: ["customers:read", "history:sales-preview"], expiresInDays: 120,
   }));
   expect(ownerIssued.status).toBe(201);
-  const ownerKey = await ownerIssued.json() as { key: string; id: string };
+  const ownerKey = await ownerIssued.json() as { key: string; id: string; expiresAt: string };
+  expect(Math.round((Date.parse(ownerKey.expiresAt) - Date.now()) / 86_400_000)).toBe(120);
   const query = `${lookupPath}?q=${encodeURIComponent(example.name)}`;
   expect((await lookup(request(query, "GET", ownerCookie))).status).toBe(401);
   expect(proxy(request(query, "GET", undefined, sellerKey.key)).headers.get("x-middleware-next")).toBe("1");
@@ -111,10 +115,51 @@ it("uses scoped API keys for customer lookup, dated notes, and a sales preview w
   expect((await preview(request(previewPath, "POST", undefined, sellerKey.key, { sales }))).status).toBe(403);
   const result = await preview(request(previewPath, "POST", undefined, ownerKey.key, { sales: [...sales].reverse() }));
   expect(result.status).toBe(200);
-  expect(await result.json()).toMatchObject({ ok: true, outcomes: example.sales.map(sale => ({
+  const draft = await result.json();
+  expect(draft).toMatchObject({ ok: true, batchId: expect.any(String), outcomes: example.sales.map(sale => ({
     invoiceReference: sale.reference, invoiceToman: sale.total,
   })) });
   expect(await db.prepare("SELECT count(*) AS n FROM orders WHERE customer_id=?").get(customer)).toMatchObject({ n: 0 });
+
+  const approveBatch = (batchId: string, cookie?: string, key?: string, confirmed = true) => approve(
+    request(`/api/admin/historical-sale-batches/${batchId}/post`, "POST", cookie, key, { approve: confirmed }),
+    { params: Promise.resolve({ id: batchId }) },
+  );
+  expect((await approveBatch(draft.batchId, undefined, ownerKey.key)).status).toBe(401);
+  expect((await approveBatch(draft.batchId, sellerCookie)).status).toBe(403);
+  expect((await approveBatch(draft.batchId, otherCookie)).status).toBe(404);
+  expect((await approveBatch(draft.batchId, ownerCookie, undefined, false)).status).toBe(400);
+  const expiring = await (await preview(request(previewPath, "POST", undefined, ownerKey.key, { sales }))).json();
+  await db.prepare("UPDATE historical_sale_batch_approvals SET expires_at=? WHERE id=?::uuid").run(stamp, expiring.batchId);
+  expect((await approveBatch(expiring.batchId, ownerCookie)).status).toBe(409);
+  const duplicate = await (await preview(request(previewPath, "POST", undefined, ownerKey.key, { sales }))).json();
+
+  await saveHistoricalEntryPolicy(1, { enabled: false, roles: [], from: null, through: null });
+  expect((await approveBatch(draft.batchId, ownerCookie)).status).toBe(409);
+  await saveHistoricalEntryPolicy(1, { enabled: true, roles: ["owner", "phone_sales"], from: null, through: null });
+  await db.prepare("UPDATE stock_movements SET base_qty=0.5 WHERE facility_id=? AND product_id=?").run(facility, product);
+  expect((await approveBatch(draft.batchId, ownerCookie)).status).toBe(409);
+  expect(await db.prepare("SELECT count(*) AS n FROM orders WHERE customer_id=?").get(customer)).toMatchObject({ n: 0 });
+  expect(await db.prepare("SELECT approved_by,posted_at FROM historical_sale_batch_approvals WHERE id=?::uuid").get(draft.batchId))
+    .toMatchObject({ approved_by: null, posted_at: null });
+  await db.prepare("UPDATE stock_movements SET base_qty=100 WHERE facility_id=? AND product_id=?").run(facility, product);
+
+  const racers = await Promise.all([approveBatch(draft.batchId, ownerCookie), approveBatch(draft.batchId, ownerCookie)]);
+  expect(racers.map(response => response.status).sort()).toEqual([200, 201]);
+  const posted = await racers.find(response => response.status === 201)!.json();
+  const replay = await racers.find(response => response.status === 200)!.json();
+  expect(replay).toEqual({ ...posted, replayed: true });
+  expect(posted.outcomes).toMatchObject(example.sales.map(sale => ({
+    invoiceToman: sale.total, invoiceReference: sale.reference, orderId: expect.any(Number), deliveryId: expect.any(Number),
+  })));
+  expect((await approveBatch(duplicate.batchId, ownerCookie)).status).toBe(409);
+  expect(await db.prepare("SELECT count(*) AS n FROM orders WHERE customer_id=?").get(customer)).toMatchObject({ n: sales.length });
+  expect(await db.prepare("SELECT count(*) AS n FROM stock_movements WHERE ref_type='historical_delivery' AND facility_id=?").get(facility))
+    .toMatchObject({ n: sales.length });
+  expect(await db.prepare("SELECT count(*) AS n FROM journals WHERE source_type='SALE' AND organization_id=1").get())
+    .toMatchObject({ n: sales.length });
+  expect(await db.prepare("SELECT approved_by,posted_at FROM historical_sale_batch_approvals WHERE id=?::uuid").get(draft.batchId))
+    .toMatchObject({ approved_by: owner, posted_at: expect.any(String) });
 
   const listed = await (await ownKeys(request(ownPath, "GET", sellerCookie))).json();
   expect(listed.keys).toHaveLength(1);

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import SectionHead from "@/components/meridian/SectionHead";
 import ToggleSwitch from "@/components/ToggleSwitch";
-import { INTEGRATION_SCOPES, type IntegrationScope } from "@/lib/integrationScopes";
+import { DEFAULT_INTEGRATION_KEY_DAYS, MAX_INTEGRATION_KEY_DAYS, INTEGRATION_SCOPES, type IntegrationScope } from "@/lib/integrationScopes";
 import type { IntegrationKeySummary } from "@/lib/repo/integrationKeys";
 import { faJalaliDate } from "@/lib/jalali";
 
@@ -15,7 +15,8 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
   const [keys, setKeys] = useState(initialKeys);
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<IntegrationScope[]>([]);
-  const [secret, setSecret] = useState("");
+  const [days, setDays] = useState(String(DEFAULT_INTEGRATION_KEY_DAYS));
+  const [secret, setSecret] = useState<{ key: string; expiresAt: string } | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const url = owner ? "/api/admin/api-keys" : "/api/me/api-keys";
@@ -28,7 +29,7 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       if (typeof data.key === "string") {
-        setSecret(data.key);
+        setSecret({ key: data.key, expiresAt: data.expiresAt });
         setName("");
         setSelected([]);
       }
@@ -48,7 +49,7 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
 
   function issue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void update("POST", { action: "issue", name, scopes: selected });
+    void update("POST", { action: "issue", name, scopes: selected, expiresInDays: Number(days) });
   }
 
   return <section className="card mb-3 grid gap-3 p-3">
@@ -59,6 +60,10 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
     </div>}
     {!owner && (enabled ? <form onSubmit={issue} className="grid gap-2">
       <label className="grid gap-1">نام کلید<input value={name} maxLength={80} onChange={event => setName(event.target.value)} required /></label>
+      <label className="grid gap-1">مدت اعتبار (روز)
+        <input type="number" inputMode="numeric" min={1} max={MAX_INTEGRATION_KEY_DAYS} required
+          value={days} onChange={event => setDays(event.target.value)} />
+      </label>
       <fieldset className="grid gap-1" disabled={busy}>
         <legend>دسترسی‌های کلید</legend>
         {scopes.map(scope => <label className="flex min-h-11 items-center gap-2" key={scope}>
@@ -73,9 +78,9 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
       </button>
     </form> : <p>دسترسی API شرکت خاموش است.</p>)}
     {secret && <div className="grid gap-2">
-      <p>کلید را ذخیره کنید. فقط همین بار نمایش داده می‌شود و ۳۰ روز اعتبار دارد.</p>
-      <code dir="ltr" className="select-all break-all">{secret}</code>
-      <button type="button" className="btn touch justify-self-start" onClick={() => setSecret("")}>
+      <p>کلید فقط همین بار نمایش داده می‌شود. تاریخ انقضا {faJalaliDate(secret.expiresAt)}.</p>
+      <code dir="ltr" className="select-all break-all">{secret.key}</code>
+      <button type="button" className="btn touch justify-self-start" onClick={() => setSecret(null)}>
         <Icon name="x" /> بستن نمایش کلید
       </button>
     </div>}

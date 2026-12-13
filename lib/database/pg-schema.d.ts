@@ -952,6 +952,20 @@ export interface HistoricalReturns {
   tax_toman: number;
 }
 
+export interface HistoricalSaleBatchApprovals {
+  approved_by: number | null;
+  created_at: string;
+  expires_at: string;
+  id: string;
+  integration_key_id: string;
+  organization_id: number;
+  posted_at: string | null;
+  posted_outcomes: Json | null;
+  preview: Json;
+  sales: Json;
+  submitted_by: number;
+}
+
 export interface HistoricalStaffAssignments {
   created_at: string;
   created_by: number;
@@ -2659,6 +2673,7 @@ export interface DB {
   hex_area_cells: HexAreaCells;
   hex_areas: HexAreas;
   historical_returns: HistoricalReturns;
+  historical_sale_batch_approvals: HistoricalSaleBatchApprovals;
   historical_staff_assignments: HistoricalStaffAssignments;
   historical_supplier_quotes: HistoricalSupplierQuotes;
   holidays: Holidays;

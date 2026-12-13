@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: >
     Company owners enable and revoke API access under Data Administration.
-    Eligible users issue 30-day keys under Security Settings. Each key is tied
+    Eligible users issue keys under Security Settings for 1–365 days (30 by default). Each key is tied
     to one user, company, role and set of permissions.
 servers:
   - url: /api/v1
@@ -83,7 +83,7 @@ paths:
   /historical-sales/preview:
     post:
       operationId: previewHistoricalSales
-      description: Requires history:sales-preview. Validates historical permissions, references and stock without posting.
+      description: Requires history:sales-preview. Validates historical permissions, references and stock without posting. A successful preview is saved for owner approval in Data Administration for up to seven days.
       requestBody:
         required: true
         content:
@@ -104,9 +104,11 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [ok, outcomes]
+                required: [ok, batchId, expiresAt, outcomes]
                 properties:
                   ok: { const: true }
+                  batchId: { type: string, format: uuid }
+                  expiresAt: { type: string, format: date-time }
                   outcomes:
                     type: array
                     items:

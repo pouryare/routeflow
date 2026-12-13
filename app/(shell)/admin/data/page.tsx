@@ -1,3 +1,5 @@
+import HistoricalSaleApprovals from "@/components/admin/HistoricalSaleApprovals";
+import { pendingSaleBatchApprovals, saleBatchApprovalOptions } from "@/lib/repo/historicalSaleBatchApprovals";
 import IntegrationKeysPanel from "@/components/IntegrationKeysPanel";
 import { integrationsEnabled, integrationKeys } from "@/lib/repo/integrationKeys";
 import HistoricalEntrySettings from "@/components/admin/HistoricalEntrySettings";
@@ -23,12 +25,15 @@ export default async function DataPage() {
   if (!session) redirect("/login");
   const org = orgScopeId(session);
   const groups = org === null ? [] : await groupsOf(org);
+  const batches = org === null || session.actorId !== undefined ? [] : await pendingSaleBatchApprovals(org);
+  const reviewOptions = org === null ? { customers: [], names: null } : await saleBatchApprovalOptions(org, batches);
   return (
     <>
       <PageHeader route="/admin/data" />
       <HistoricalEntrySettings initial={await historicalEntryPolicy(session.organizationId)} />
       {org !== null && session.actorId === undefined && <IntegrationKeysPanel owner
         initialEnabled={await integrationsEnabled(org)} initialKeys={await integrationKeys(org, null)} />}
+      {org !== null && session.actorId === undefined && <HistoricalSaleApprovals batches={batches} {...reviewOptions} />}
       <DataPanel groups={groups} />
     </>
   );
