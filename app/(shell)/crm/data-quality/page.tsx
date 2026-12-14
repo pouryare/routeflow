@@ -2,6 +2,7 @@ import HistoryReview from "@/components/crm/HistoryReview";
 import DuplicatesDeckEntry from "@/components/flows/DuplicatesDeckEntry";
 import { duplicatePairs } from "@/lib/repo/crm/duplicates";
 import { historyReview } from "@/lib/repo/crm/historyReview";
+import { Icon } from "@/components/meridian/Icon";
 import CardTable from "@/components/CardTable";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -36,7 +37,7 @@ export default async function DataQualityPage() {
       <PageHeader route="/crm/data-quality" />
       <div className="flex flex-col gap-[var(--space-4)]" dir="rtl">
         <div className="flex flex-wrap gap-2">
-          <Link href="/crm" className="btn ghost touch">بازگشت به فهرست مشتریان</Link>
+          <Link href="/crm" className="btn ghost touch"><Icon name="arrow-right" size="sm" /> بازگشت به فهرست مشتریان</Link>
           <DuplicatesDeckEntry pairs={pairs} />
         </div>
         <HistoryReview items={review} canQueueUnassigned={isOwner(session.role)} />

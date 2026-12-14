@@ -5,7 +5,7 @@ import FavouriteHeart from "@/components/FavouriteHeart";
 import StatusBadge from "@/components/StatusBadge";
 import { Icon } from "@/components/meridian/Icon";
 import type { BusinessRow } from "@/lib/repo/crm/businesses";
-import { faDate } from "@/lib/format";
+import { faJalaliDate, faJalaliDateTime } from "@/lib/jalali";
 import { outcomeLabel } from "@/lib/tasks/labels";
 import { labelDue } from "@/lib/crm/due";
 import { formatPhone } from "@/lib/crm/phone";
@@ -63,8 +63,8 @@ export default function BusinessCard({ row, mode, highlight, favourite, onFavour
         </span>
       </div>
       <div className="crm-card__history">
-        <span>آخرین خرید: {row.last_order_at ? faDate(row.last_order_at) : "تاریخ ثبت نشده"}</span>
-        <span>آخرین تماس: {row.last_call_at ? [faDate(row.last_call_at), row.last_call_outcome && outcomeLabel(row.last_call_outcome)].filter(Boolean).join(" · ") : "ثبت نشده"}</span>
+        <span>آخرین خرید: {row.last_order_at ? faJalaliDate(row.last_order_at) : "تاریخ ثبت نشده"}</span>
+        <span>آخرین تماس: {row.last_call_at ? [faJalaliDateTime(row.last_call_at), row.last_call_outcome && outcomeLabel(row.last_call_outcome)].filter(Boolean).join(" · ") : "ثبت نشده"}</span>
         {mode === "business" && row.next_title && <span>{nextLine}</span>}
       </div>
       <div className="acts">

@@ -45,7 +45,7 @@ export default function SegmentBar({ q, view, viewLabel, onQuery, segments, segm
     <div className="flex flex-wrap items-center gap-[var(--space-2)]" dir="rtl" data-tour="crm:segments">
       {QUICK_FILTERS.map(({ token, label }) => <button type="button" key={token} className={CHIP}
         aria-pressed={tokens.includes(token)} onClick={() => onQuery((tokens.includes(token)
-          ? tokens.filter((part) => part !== token) : [...tokens, token]).join(" "))}>{label}</button>)}
+          ? tokens.filter((part) => part !== token) : [...tokens, token]).join(" "))}><Icon name="filter" size="sm" /> {label}</button>)}
       {typed.map((c, i) => <span key={i} className={CHIP}><Icon name="filter" size="sm" />{condLabel(c, CUSTOMER_FILTER_MENU)}</span>)}
       {canSave && segmentId === null ? <button type="button" className={CHIP} onClick={() => setOpen(true)}><Icon name="save" size="sm" />ذخیره به‌عنوان بخش</button> : null}
       {segments.map((s) => (
@@ -59,6 +59,7 @@ export default function SegmentBar({ q, view, viewLabel, onQuery, segments, segm
             <p className="m-0 text-[length:var(--text-sm)]">{[viewLabel, rest, ...typed.map((c) => condLabel(c, CUSTOMER_FILTER_MENU))].filter(Boolean).join(" · ")}</p>
             <FieldInput value={name} onChange={(e) => setName(e.target.value)} aria-label="نام بخش" placeholder="نام بخش، مثلاً «تهرانی‌های ساکت»" />
             {canShare && <button type="button" className={CHIP} aria-pressed={share} onClick={() => setShare((value) => !value)}>
+              <Icon name={share ? "building" : "user"} size="sm" />
               {share ? "برای شرکت ذخیره می‌شود" : "برای من ذخیره می‌شود"}
             </button>}
             {error ? <p className="m-0 text-[length:var(--text-sm)]" style={{ color: "var(--danger)" }}>{error}</p> : null}

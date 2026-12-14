@@ -6,6 +6,7 @@ import { AnswerSearch } from "@/components/tapflow/Answer";
 import EmptyState from "@/components/EmptyState";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/meridian/Icon";
+import SectionHead from "@/components/meridian/SectionHead";
 import BusinessCard from "./BusinessCard";
 import AfterCallFlow from "./AfterCallFlow";
 import AddLeadFlow from "./AddLeadFlow";
@@ -241,9 +242,11 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
       <nav className="crm-workspace__views" aria-label="بخش‌های مشتریان">
         {[FOLLOW_UP_VIEWS, WIN_BACK_VIEWS, BROWSE_VIEWS].map((group) => (
           <Button key={group[0]} data-tour={group === WIN_BACK_VIEWS ? "crm:win-back" : undefined} className="touch" variant={family === group ? "primary" : "secondary"}
-            aria-pressed={family === group} onPress={() => selectView(group[0])}>{VIEW_LABEL[group[0]]}</Button>
+            aria-pressed={family === group} onPress={() => selectView(group[0])}>
+            <Icon name={group === BROWSE_VIEWS ? "list" : group === WIN_BACK_VIEWS ? "phone" : "calendar"} size="sm" />
+            {VIEW_LABEL[group[0]]}</Button>
         ))}
-        {canPlan && <Link href="/crm/data-quality" className="btn ghost touch" data-tour="crm:review">نیاز به بررسی</Link>}
+        {canPlan && <Link href="/crm/data-quality" className="btn ghost touch" data-tour="crm:review"><Icon name="clipboard" size="sm" /> نیاز به بررسی</Link>}
       </nav>
       {family === BROWSE_VIEWS && <div className="flex flex-wrap gap-2" role="group" aria-label="چیدمان مشتریان">
         <Button variant={layout === "list" ? "primary" : "secondary"} className="touch" aria-pressed={layout === "list"} onPress={() => setLayout("list")}>
@@ -296,10 +299,10 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
           ) : null}
           {selecting && shown.length > 0 && <>
             <Button variant="secondary" className="touch" onPress={() => setPicked(shown.map((row) => row.id))}>
-              انتخاب موارد نمایش‌داده‌شده
+              <Icon name="check" size="sm" /> انتخاب موارد نمایش‌داده‌شده
             </Button>
             {!onlyFavs && <Button variant="secondary" className="touch" isDisabled={checkingSelection || loading}
-              onPress={() => void pickAll()}>انتخاب همهٔ نتایج فیلتر</Button>}
+              onPress={() => void pickAll()}><Icon name="check" size="sm" /> انتخاب همهٔ نتایج فیلتر</Button>}
           </>}
         </div>
       ) : null}
@@ -326,7 +329,7 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
           const groups = [{ label: "عقب‌افتاده", items: overdue }, { label: "امروز", items: shown.filter((row) => !ids.has(row.id)) }];
           return groups.map(({ label, items }) =>
             items.length > 0 && <section className="crm-list" key={label}>
-              <h3 className="crm-workspace__section">{label}</h3>{items.map(renderCard)}
+              <SectionHead as="h3" title={label} className="crm-workspace__section" />{items.map(renderCard)}
             </section>);
         })()}
         {!failed && view !== "today" && !showPipeline && shown.map(renderCard)}

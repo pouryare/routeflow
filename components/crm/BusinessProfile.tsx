@@ -247,7 +247,7 @@ function CustomerHistory({ history, customerId, canWrite, canManagePhotos, canRe
       <h2>تاریخچه</h2>
       <div className="flex flex-wrap gap-2" role="group" aria-label="فیلتر تاریخچه" data-tour="crm:timeline-filter">
         {HISTORY_FILTERS.map((choice) => <button type="button" key={choice.value} className="touch btn ghost"
-          aria-pressed={choice.value === filter} disabled={busy} onClick={() => onFilter(choice.value)}>{choice.label}</button>)}
+          aria-pressed={choice.value === filter} disabled={busy} onClick={() => onFilter(choice.value)}><Icon name="filter" size="sm" /> {choice.label}</button>)}
       </div>
       {canWrite && <button type="button" className="btn ghost touch" onClick={onVisit}>
         <Icon name="clipboard" size="sm" /> ثبت نتیجهٔ بازدید

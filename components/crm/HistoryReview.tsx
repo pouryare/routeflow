@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Icon } from "@/components/meridian/Icon";
 import { Button } from "@heroui/react";
 import Link from "next/link";
 import { FieldInput } from "@/components/FieldInput";
@@ -23,14 +24,14 @@ export default function HistoryReview({ items, canQueueUnassigned }: { items: Hi
     <div className="bhead"><h2>بررسی سوابق تاریخی</h2></div>
     <div className="kblock__body grid gap-3">
       {canQueueUnassigned && <Button className="touch justify-self-start" variant="secondary"
-        aria-expanded={queue} onPress={() => setQueue(!queue)}>{queue ? "بستن فرم" : "ثبت مدرک بدون تطبیق"}</Button>}
+        aria-expanded={queue} onPress={() => setQueue(!queue)}><Icon name={queue ? "x" : "plus"} size="sm" /> {queue ? "بستن فرم" : "ثبت مدرک بدون تطبیق"}</Button>}
       {queue && <ReviewEditor key="new" onDone={() => { setQueue(false); router.refresh(); }} />}
       {row ? <>
         <div className="flex flex-wrap gap-2" role="group" aria-label="مدارک به تفکیک مشکل">
           {Object.entries(labels).map(([kind, label]) => {
             const first = items.find((item) => item.kind === kind);
             return <Button key={kind} className="touch" variant={row.kind === kind ? "primary" : "secondary"}
-              aria-pressed={row.kind === kind} isDisabled={!first} onPress={() => setActive(first!.id)}>{label}</Button>;
+              aria-pressed={row.kind === kind} isDisabled={!first} onPress={() => setActive(first!.id)}><Icon name="filter" size="sm" /> {label}</Button>;
           })}
         </div>
         <ReviewEditor key={row.id} item={row} onDone={() => {
@@ -39,7 +40,7 @@ export default function HistoryReview({ items, canQueueUnassigned }: { items: Hi
           router.refresh();
         }} />
         {items.length > 1 && <Button className="touch justify-self-start" variant="tertiary"
-          onPress={() => setActive(items[(items.indexOf(row) + 1) % items.length].id)}>بررسی بعداً</Button>}
+          onPress={() => setActive(items[(items.indexOf(row) + 1) % items.length].id)}><Icon name="clock" size="sm" /> بررسی بعداً</Button>}
       </> : <p className="text-text-muted">مدرکی در انتظار بررسی نیست.</p>}
     </div>
   </section>;
@@ -108,15 +109,15 @@ function ReviewEditor({ item, onDone }: { item?: HistoryReviewItem; onDone: () =
       {item.kind !== "date" && <>
         {customer ? <div className="flex flex-wrap items-center gap-2">
           <strong>{customer.name}</strong>
-          <Button className="touch" variant="tertiary" isDisabled={busy} onPress={() => { setCustomer(null); setQuery(""); }}>انتخاب مشتری دیگر</Button>
+          <Button className="touch" variant="tertiary" isDisabled={busy} onPress={() => { setCustomer(null); setQuery(""); }}><Icon name="user" size="sm" /> انتخاب مشتری دیگر</Button>
         </div> : <>
           <FieldInput aria-label="جستجوی مشتری برای تطبیق" placeholder="نام یا تلفن مشتری" value={query}
             onChange={(event) => { setResults([]); setQuery(event.target.value); setSearchState("idle"); }} />
           {searchState === "loading" && <p role="status">در حال جستجو…</p>}
-          {searchState === "error" && <Button className="touch" variant="secondary" onPress={() => setSearchRetry((attempt) => attempt + 1)}>جستجوی دوباره</Button>}
+          {searchState === "error" && <Button className="touch" variant="secondary" onPress={() => setSearchRetry((attempt) => attempt + 1)}><Icon name="search" size="sm" /> جستجوی دوباره</Button>}
           {searchState === "ready" && results.length === 0 && <p>مشتری پیدا نشد.</p>}
           <div className="flex flex-wrap gap-2">{results.map((match) => <Button className="touch" variant="secondary"
-            key={match.id} onPress={() => setCustomer(match)}>{match.name}</Button>)}</div>
+            key={match.id} onPress={() => setCustomer(match)}><Icon name="user" size="sm" /> {match.name}</Button>)}</div>
         </>}
       </>}
       {item.kind === "order" ? <FieldInput aria-label="شمارهٔ سفارش موجود" placeholder="شمارهٔ سفارش موجود در پرونده" value={orderNo}
@@ -124,11 +125,11 @@ function ReviewEditor({ item, onDone }: { item?: HistoryReviewItem; onDone: () =
         : <PersianDateField ariaLabel={observed ? "تاریخ مشاهده" : "تاریخ رویداد"} value={date}
           onChange={setDate} />}
       {item.kind === "note" && <Button className="touch justify-self-start" variant="secondary" aria-pressed={observed}
-        onPress={() => setObserved(!observed)}>فقط تاریخ مشاهده را می‌دانم</Button>}
+        onPress={() => setObserved(!observed)}><Icon name="calendar" size="sm" /> فقط تاریخ مشاهده را می‌دانم</Button>}
     </> : <>
       <div role="group" aria-label="نوع مدرک" className="flex flex-wrap gap-2">
-        <Button className="touch" variant={kind === "note" ? "primary" : "secondary"} aria-pressed={kind === "note"} onPress={() => setKind("note")}>یادداشت</Button>
-        <Button className="touch" variant={kind === "order" ? "primary" : "secondary"} aria-pressed={kind === "order"} onPress={() => setKind("order")}>سفارش</Button>
+        <Button className="touch" variant={kind === "note" ? "primary" : "secondary"} aria-pressed={kind === "note"} onPress={() => setKind("note")}><Icon name="clipboard" size="sm" /> یادداشت</Button>
+        <Button className="touch" variant={kind === "order" ? "primary" : "secondary"} aria-pressed={kind === "order"} onPress={() => setKind("order")}><Icon name="receipt" size="sm" /> سفارش</Button>
       </div>
       <FieldInput aria-label="منبع مدرک" placeholder="مثلاً فایل اکسل یا پیام تلگرام" value={source} onChange={(event) => setSource(event.target.value)} maxLength={500} />
       <textarea className="w-full rounded border border-border bg-transparent p-2" rows={4} aria-label="متن مدرک"
@@ -136,9 +137,9 @@ function ReviewEditor({ item, onDone }: { item?: HistoryReviewItem; onDone: () =
     </>}
     {error && <p role="alert" className="text-crit">{error}</p>}
     <div className="flex flex-wrap gap-2">
-      <Button className="touch" variant="primary" isDisabled={busy || !ready} onPress={() => void save()}>{item ? "ثبت نتیجهٔ بررسی" : "افزودن به صف"}</Button>
+      <Button className="touch" variant="primary" isDisabled={busy || !ready} onPress={() => void save()}><Icon name="check" size="sm" /> {item ? "ثبت نتیجهٔ بررسی" : "افزودن به صف"}</Button>
       {item?.kind === "date" && <Button className="touch" variant="secondary" isDisabled={busy}
-        onPress={() => void save(true)}>تاریخ نامشخص بماند</Button>}
+        onPress={() => void save(true)}><Icon name="clock" size="sm" /> تاریخ نامشخص بماند</Button>}
     </div>
   </div>;
 }

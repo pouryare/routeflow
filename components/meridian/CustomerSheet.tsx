@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/meridian/Icon";
+import SectionHead from "@/components/meridian/SectionHead";
 import Link from "next/link";
 import CustomerBento, { useCustomerSummary } from "./CustomerBento";
 import BottomSheet from "@/components/mobile/BottomSheet";
@@ -40,7 +41,7 @@ export default function CustomerSheet({
   const { role } = useSession();
   const narrow = useIsNarrow();
   const inline = placement === "crm" && !narrow;
-  const heading = useRef<HTMLHeadingElement>(null);
+  const heading = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!inline || customerId === null) return;
@@ -71,9 +72,8 @@ export default function CustomerSheet({
       <aside className="crm-customer-panel card" aria-labelledby="crm-selected-customer"
         onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
         <header>
-          <div className="min-w-0">
-            <h2 id="crm-selected-customer" ref={heading} tabIndex={-1} className="break-words">{title}</h2>
-            {subtitle && <p className="text-sm text-text-muted">{subtitle}</p>}
+          <div ref={heading} tabIndex={-1} className="min-w-0 break-words">
+            <SectionHead id="crm-selected-customer" title={title} sub={subtitle || undefined} />
           </div>
           <button type="button" className="btn ghost touch" aria-label="بستن مشخصات" onClick={onClose}>
             <Icon name="x" size="md" />
