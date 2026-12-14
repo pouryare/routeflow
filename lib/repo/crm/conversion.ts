@@ -3,6 +3,7 @@ import { getDb, type SavedLocationRow } from "@/lib/db";
 import { districtIdForPoint } from "@/lib/groups";
 import { findDuplicates, type DupMatch } from "./dedupe";
 import { recomputeState } from "./state";
+import { CUSTOMER_STAGES, isOneOf } from "@/lib/crm/vocab";
 import { tombstone } from "../tombstones";
 
 export class LeadPromotionError extends Error {
@@ -173,18 +174,25 @@ export async function unpromoteLead(orgId: number, promotion: Promotion): Promis
 }
 
 /** A delivered sale converts the same business row, inside the order transaction. */
-export async function convertOnDelivery(conn: Db, orgId: number, orderId: number, actorId: number | null): Promise<void> {
+export async function convertOnDelivery(conn: Db, orgId: number, orderId: number, actorId: number | null, historicalAt?: string): Promise<void> {
   const o = await conn.prepare("SELECT customer_id, COALESCE(order_type, 'SALE') AS order_type FROM orders WHERE id = ? AND organization_id = ?")
     .get(orderId, orgId) as { customer_id: number; order_type: string } | undefined;
   if (!o || o.order_type !== "SALE") return;
+  const customer = await conn.prepare("SELECT sales_stage FROM customers WHERE id = ? AND organization_id = ? FOR UPDATE")
+    .get(o.customer_id, orgId) as { sales_stage: string | null } | undefined;
+  if (!customer) return;
+  const converted = !isOneOf(CUSTOMER_STAGES, customer.sales_stage);
   const n = (await conn.prepare(`SELECT COUNT(*) n FROM orders WHERE customer_id = ? AND organization_id = ? AND COALESCE(order_type, 'SALE') = 'SALE'
                             AND status IN ('DELIVERED', 'PARTIALLY_DELIVERED', 'CLOSED')`).get(o.customer_id, orgId) as { n: number }).n;
   const at = new Date().toISOString();
-  await conn.prepare(`INSERT INTO activities (organization_id, customer_id, user_id, type, note, stage_to, verification_to, occurred_at, created_at)
-                VALUES (?, ?, ?, 'order', ?, ?, 'verified', ?, ?)`)
-    .run(orgId, o.customer_id, actorId, `سفارش ${orderId} تحویل شد`, n >= 2 ? "repeat_customer" : "first_order", at, at);
-  await conn.prepare("UPDATE customers SET first_order_at = COALESCE(first_order_at, ?) WHERE id = ? AND organization_id = ?").run(at, o.customer_id, orgId);
-  if (n === 1) await thankReferrer(conn, orgId, o.customer_id, at);
+  const occurredAt = historicalAt ? new Date(historicalAt).toISOString() : at;
+  await conn.prepare(`INSERT INTO activities (organization_id, customer_id, user_id, type, note, answers_json,
+                  stage_to, verification_to, occurred_at, created_at)
+                VALUES (?, ?, ?, 'order', ?, ?, ?, 'verified', ?, ?)`)
+    .run(orgId, o.customer_id, actorId, `سفارش ${orderId} تحویل شد`, JSON.stringify({ converted }),
+      n >= 2 ? "repeat_customer" : "first_order", occurredAt, at);
+  await conn.prepare("UPDATE customers SET first_order_at = LEAST(first_order_at, ?) WHERE id = ? AND organization_id = ?").run(occurredAt, o.customer_id, orgId);
+  if (n === 1 && !historicalAt) await thankReferrer(conn, orgId, o.customer_id, at);
   await recomputeState(conn, o.customer_id);
 }
 

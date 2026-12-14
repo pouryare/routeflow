@@ -7,6 +7,8 @@ import BottomSheet from "@/components/mobile/BottomSheet";
 import { faDigits } from "@/lib/format";
 import { useSession } from "@/lib/useSession";
 import { actionsFor } from "@/lib/actionList";
+import { useIsNarrow } from "@/lib/useIsNarrow";
+import { useEffect, useRef } from "react";
 import type { Role } from "@/lib/roles";
 
 /** پنجرهٔ مشتری — the artifact's bottom bento sheet.
@@ -23,53 +25,69 @@ export default function CustomerSheet({
   customerId,
   fallbackName,
   onClose,
+  placement,
+  onFollowUp,
 }: {
   /** null closes the sheet. */
   customerId: number | null;
   /** Shown while the figures are still in flight, so the sheet opens with a title. */
   fallbackName?: string;
   onClose: () => void;
+  placement?: "crm";
+  onFollowUp?: (id: number) => void;
 }) {
   const data = useCustomerSummary(customerId);
   const { role } = useSession();
-  const failed = false;
+  const narrow = useIsNarrow();
+  const inline = placement === "crm" && !narrow;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!inline || customerId === null) return;
+    previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    heading.current?.focus({ preventScroll: true });
+    return () => { previousFocus.current?.focus({ preventScroll: true }); };
+  }, [inline, customerId]);
   // T14: the buttons come from the shared action list, so a role never sees one that leads to a page it cannot open.
   const actions = role ? actionsFor(role as Role, "customer-record") : [];
   const button = (a: (typeof actions)[number], id: number) => (
     <Link key={a.id} className={`btn ${a.primary ? "solid" : "ghost"}`} style={{ minHeight: 44 }} href={a.href!([id])}><Icon name={a.icon} size="md" />{a.label}</Link>
   );
 
-  const open = customerId !== null;
-
+  const title = data?.business_name ?? fallbackName ?? "مشتری";
+  const subtitle = [data?.where, data?.district_code && faDigits(data.district_code), data?.status,
+    data?.salesperson && `فروشنده: ${data.salesperson}`].filter(Boolean).join(" · ");
+  const body = <>
+    <CustomerBento data={data} compact={inline} />
+    {customerId !== null && <div className="flex flex-wrap gap-2 px-4 py-3">
+      {actions.map((action) => button(action, customerId))}
+      {onFollowUp && <button type="button" className="btn ghost touch" onClick={() => onFollowUp(customerId)}>
+        <Icon name="calendar" size="sm" /> زمان‌بندی پیگیری
+      </button>}
+    </div>}
+  </>;
+  if (inline) {
+    return customerId === null ? null : (
+      <aside className="crm-customer-panel card" aria-labelledby="crm-selected-customer"
+        onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
+        <header>
+          <div className="min-w-0">
+            <h2 id="crm-selected-customer" ref={heading} tabIndex={-1} className="break-words">{title}</h2>
+            {subtitle && <p className="text-sm text-text-muted">{subtitle}</p>}
+          </div>
+          <button type="button" className="btn ghost touch" aria-label="بستن مشخصات" onClick={onClose}>
+            <Icon name="x" size="md" />
+          </button>
+        </header>
+        {body}
+      </aside>
+    );
+  }
   return (
-    <BottomSheet
-      expandable
-      open={open}
-      title={data?.business_name ?? fallbackName ?? "مشتری"}
-      subtitle={
-        data
-          ? [
-              data.where,
-              // The district code a rep can read out over the phone, right after the
-              // place name it belongs to. faDigits because it is stored ASCII.
-              data.district_code && faDigits(data.district_code),
-              data.status,
-              data.salesperson && `فروشنده: ${data.salesperson}`,
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : failed
-            ? "اطلاعات این مشتری خوانده نشد"
-            : "در حال خواندن…"
-      }
-      onClose={onClose}
-      closeLabel="بستن مشخصات"
-      bodyClassName="customer-sheet"
-    >
-      <CustomerBento data={data} />
-      {customerId !== null && <div style={{ padding: "16px 24px", display: "flex", flexWrap: "wrap", gap: 9 }}>
-        {actions.map((a) => button(a, customerId))}
-      </div>}
+    <BottomSheet expandable open={customerId !== null} title={title}
+      subtitle={subtitle || (data ? undefined : "در حال خواندن…")} onClose={onClose}
+      closeLabel="بستن مشخصات" bodyClassName="customer-sheet">
+      {body}
     </BottomSheet>
   );
 }

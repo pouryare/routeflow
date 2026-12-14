@@ -5295,6 +5295,8 @@ html[data-fx="off"] .tourhand { display: none; }
 @media (max-width: 767px) {
   .meridian .crm-board--selecting { padding-block-end: 160px; }
   .meridian .crm-selection.sticky-action { margin-inline: 8px; }
+  /* Resume tutorial offers when the mobile selection bar is dismissed. */
+  body:has(.crm-selection) .tourchip { display: none; }
 }
 
 /* ---- report cards: carousel + drill sheet (components/mobile/KpiCarousel, DrillSheet) ---------- */
@@ -6352,3 +6354,15 @@ html[data-toasts-paused] .app-toasts [data-slot="toast-close"]::before { animati
 
 .purchase-order-board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
 .purchase-order-board > section { min-inline-size: 0; }
+
+/* CRM list and customer details share the workspace without moving the list on selection. */
+.meridian .crm-workspace { min-inline-size: 0; }
+.meridian .crm-workspace__views { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.meridian .crm-workspace__section { margin: var(--space-2) 0 0; font-size: var(--text-sm); }
+.meridian .crm-card__history { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: var(--text-sm); }
+.meridian .crm-customer-panel { align-self: start; position: sticky; top: 76px; margin-inline-end: 16px; min-inline-size: 0; max-block-size: calc(100dvh - 96px); overflow: auto; }
+.meridian .crm-customer-panel > header { display: flex; align-items: start; justify-content: space-between; gap: 8px; padding: 12px 16px; }
+.meridian .crm-customer-panel h2 { margin: 0; font-size: var(--text-lg); }
+@media (min-width: 621px) and (pointer: fine) {
+  .meridian .crm-workspace--details { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 30%); }
+}

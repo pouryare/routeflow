@@ -14,7 +14,8 @@ export function chooseSurvivor(a: DupSide, b: DupSide): { keep: DupSide; drop: D
   return aWins ? { keep: a, drop: b } : { keep: b, drop: a };
 }
 
-export const DUP_REASON_LABEL: Record<"phone" | "instagram", string> = {
+export const DUP_REASON_LABEL: Record<"phone" | "instagram" | "name", string> = {
+  name: "نام مشابه در یک محله",
   phone: "شمارهٔ تماس یکسان",
   instagram: "صفحهٔ اینستاگرام یکسان",
 };

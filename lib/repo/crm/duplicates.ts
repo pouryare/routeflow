@@ -15,7 +15,7 @@ export interface DupSideCard {
   last_activity: string;
 }
 export interface DupPair {
-  reason: "phone" | "instagram";
+  reason: "phone" | "instagram" | "name";
   /** The record the merge would keep, and the one folded into it. */
   keep: DupSideCard;
   drop: DupSideCard;
@@ -57,7 +57,7 @@ const card = (r: Row): DupSideCard => ({
 const side = (c: DupSideCard): DupSide => ({ id: c.id, orders: c.orders, lastActivity: c.last_activity });
 
 /** Pairs of live customer records that share a phone number or an Instagram page and have not been
- *  marked «not the same». Only pairs the caller can see on BOTH sides. A branch and its head office,
+ *  marked «not the same». Similar names in the same neighborhood also qualify. Only pairs the caller can see on BOTH sides. A branch and its head office,
  *  or two branches of one head office, share a number on purpose (the add-lead step offers «شعبهٔ …»
  *  exactly when they match), so they are never offered for merging. */
 export async function duplicatePairs(session: Session, limit = 30): Promise<DupPair[]> {
@@ -65,19 +65,24 @@ export async function duplicatePairs(session: Session, limit = 30): Promise<DupP
   const pairs = await db
     .prepare(
       `SELECT a.id AS a_id, b.id AS b_id,
-              CASE WHEN a.phone_norm IS NOT NULL AND a.phone_norm = b.phone_norm THEN 'phone' ELSE 'instagram' END AS reason
+              CASE WHEN a.phone_norm IS NOT NULL AND a.phone_norm = b.phone_norm THEN 'phone'
+                   WHEN a.instagram IS NOT NULL AND a.instagram <> '' AND a.instagram = b.instagram THEN 'instagram'
+                   ELSE 'name' END AS reason
          FROM customers a JOIN customers b
            ON b.id > a.id AND b.organization_id = a.organization_id
         WHERE a.organization_id = ? AND a.merged_into_id IS NULL AND b.merged_into_id IS NULL
           AND ((a.phone_norm IS NOT NULL AND a.phone_norm = b.phone_norm)
-               OR (a.instagram IS NOT NULL AND a.instagram <> '' AND a.instagram = b.instagram))
+               OR (a.instagram IS NOT NULL AND a.instagram <> '' AND a.instagram = b.instagram)
+               OR (a.area_label IS NOT NULL AND a.area_label <> '' AND a.area_label = b.area_label
+                 AND char_length(a.business_name) >= 4 AND char_length(b.business_name) >= 4
+                 AND similarity(a.business_name, b.business_name) >= 0.8))
           AND a.id IS DISTINCT FROM b.parent_customer_id AND b.id IS DISTINCT FROM a.parent_customer_id
           AND (a.parent_customer_id IS NULL OR a.parent_customer_id IS DISTINCT FROM b.parent_customer_id)
           AND NOT EXISTS (SELECT 1 FROM crm_not_duplicates n
                            WHERE n.organization_id = a.organization_id AND n.low_id = a.id AND n.high_id = b.id)
         ORDER BY a.id, b.id LIMIT ?`
     )
-    .all(session.organizationId, limit * 4) as { a_id: number; b_id: number; reason: "phone" | "instagram" }[];
+    .all(session.organizationId, limit * 4) as { a_id: number; b_id: number; reason: "phone" | "instagram" | "name" }[];
 
   const one = db.prepare(`${CARD_SQL} WHERE c.id = ? AND c.organization_id = ?`);
   const out: DupPair[] = [];
@@ -100,17 +105,22 @@ export async function duplicatePairs(session: Session, limit = 30): Promise<DupP
 export async function markSeparate(session: Session, aId: number, bId: number): Promise<void> {
   const [low, high] = pairKey(aId, bId);
   const db = getDb();
-  for (const id of [low, high]) {
-    const r = await db.prepare(`${CARD_SQL} WHERE c.id = ? AND c.organization_id = ?`).get(id, session.organizationId) as unknown as Row | undefined;
-    if (!r || !canSeeBusiness(session, r)) throw new DuplicateError("پرونده پیدا نشد");
-  }
-  await db.prepare("INSERT INTO crm_not_duplicates (organization_id, low_id, high_id, decided_by, decided_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING").run(
-    session.organizationId,
-    low,
-    high,
-    session.user.id,
-    new Date().toISOString(),
-  );
+  if (low === high) throw new DuplicateError("دو پروندهٔ متفاوت را انتخاب کنید");
+  await db.tx(async () => {
+    await db.prepare("SELECT id FROM customers WHERE organization_id = ? AND id IN (?, ?) ORDER BY id FOR UPDATE")
+      .all(session.organizationId, low, high);
+    for (const id of [low, high]) {
+      const r = await db.prepare(`${CARD_SQL} WHERE c.id = ? AND c.organization_id = ? AND c.merged_into_id IS NULL`).get(id, session.organizationId) as unknown as Row | undefined;
+      if (!r || !canSeeBusiness(session, r)) throw new DuplicateError("پرونده پیدا نشد");
+    }
+    await db.prepare("INSERT INTO crm_not_duplicates (organization_id, low_id, high_id, decided_by, decided_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING").run(
+      session.organizationId,
+      low,
+      high,
+      session.user.id,
+      new Date().toISOString(),
+    );
+  });
 }
 
 /** Rows that point at a customer by `customer_id`, moved to the survivor. The accounting ledger is
@@ -131,11 +141,16 @@ export async function mergeBusinesses(session: Session, keepId: number, dropId: 
   if (keepId === dropId) throw new DuplicateError("یک پرونده را نمی‌توان با خودش ادغام کرد");
   const db = getDb();
   const get = async (id: number) => await db.prepare(`${CARD_SQL} WHERE c.id = ? AND c.organization_id = ? AND c.merged_into_id IS NULL`).get(id, session.organizationId) as unknown as Row | undefined;
-  const keep = await get(keepId);
-  const drop = await get(dropId);
-  if (!keep || !drop || !canSeeBusiness(session, keep) || !canSeeBusiness(session, drop)) throw new DuplicateError("پرونده پیدا نشد");
-
   await db.tx(async () => {
+    await db.prepare("SELECT id FROM customers WHERE organization_id = ? AND id IN (?, ?) ORDER BY id FOR UPDATE")
+      .all(session.organizationId, keepId, dropId);
+    const keep = await get(keepId);
+    const drop = await get(dropId);
+    if (!keep || !drop || !canSeeBusiness(session, keep) || !canSeeBusiness(session, drop)) throw new DuplicateError("پرونده پیدا نشد");
+    const [low, high] = pairKey(keepId, dropId);
+    if (await db.prepare("SELECT 1 FROM crm_not_duplicates WHERE organization_id = ? AND low_id = ? AND high_id = ?").get(session.organizationId, low, high)) {
+      throw new DuplicateError("این دو پرونده جدا ثبت شده‌اند");
+    }
     const rep = await db.prepare("SELECT COUNT(*) AS n FROM representative_profiles WHERE customer_id IN (?, ?)").get(keepId, dropId) as { n: number };
     if (rep.n > 1) throw new DuplicateError("هر دو پرونده نماینده هستند و ادغام نمی‌شوند");
     const branch = await db
@@ -155,6 +170,9 @@ export async function mergeBusinesses(session: Session, keepId: number, dropId: 
       .get(keepId, dropId);
     if (clash) throw new DuplicateError("هر دو پرونده چکی با شمارهٔ یکسان دارند؛ ابتدا یکی را اصلاح کنید");
 
+    await db.prepare("UPDATE customers SET merged_into_id = ? WHERE id = ?").run(keepId, dropId);
+    await db.prepare("UPDATE crm_history_review SET customer_id = ? WHERE organization_id = ? AND customer_id = ?")
+      .run(keepId, session.organizationId, dropId);
     for (const t of BY_CUSTOMER_ID) await db.prepare(`UPDATE ${t} SET customer_id = ? WHERE customer_id = ?`).run(keepId, dropId);
     await db.prepare("UPDATE cheques SET customer_id = ? WHERE customer_id = ?").run(keepId, dropId);
     await db.prepare("UPDATE representative_profiles SET customer_id = ? WHERE customer_id = ?").run(keepId, dropId);
@@ -180,7 +198,9 @@ export async function mergeBusinesses(session: Session, keepId: number, dropId: 
          lng = COALESCE(lng, (SELECT lng FROM customers WHERE id = ?))
        WHERE id = ?`
     ).run(dropId, dropId, dropId, dropId, dropId, dropId, keepId);
-    await db.prepare("UPDATE customers SET merged_into_id = ? WHERE id = ?").run(keepId, dropId);
+    await db.prepare(`UPDATE customers SET next_task_id = (
+      SELECT id FROM tasks WHERE organization_id = ? AND entity_type = 'customer' AND entity_id = ? AND status = 'open'
+      ORDER BY due_at ASC NULLS LAST, id LIMIT 1) WHERE id = ?`).run(session.organizationId, keepId, keepId);
     await logActivity(db, {
       entity_type: "customer",
       entity_id: keepId,

@@ -16,7 +16,8 @@ export async function listViews(organizationId: number, userId: number, scope = 
 export async function saveView(organizationId: number, userId: number, input: { id?: number; name?: string; query: string }, scope = "orders"): Promise<number> {
   // The map scope stores a JSON camera/layers payload, not a URL query;
   // canonicalQuery would mangle it. Validate JSON shape instead.
-  const query = scope === "map" ? canonicalMapView(input.query) : canonicalQuery(input.query);
+  const query = scope === "map" ? canonicalMapView(input.query)
+    : canonicalQuery(input.query, scope === "crm" ? ["view", "q"] : undefined);
   if (!query) throw new ViewError("اول یک فیلتر بگذارید");
   const db = getDb();
   if (input.id) {

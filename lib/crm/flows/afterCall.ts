@@ -25,10 +25,19 @@ export const afterCallFlow: FlowConfig = {
       options: [
         { id: "talked", label: "صحبت کردیم", next: (ctx) => (ctx.firstContact ? "verify" : "who"), set: { outcome: "TALKED" } },
         { id: "no_answer", label: "جواب نداد", next: "noans", set: { outcome: "NO_ANSWER" } },
+        { id: "callback", label: "تماس در زمان دیگر", sub: "زمان تماس بعدی را انتخاب کنید", next: "callback", set: { outcome: "CALL_BACK" } },
         { id: "busy", label: "مشغول بود", next: "noans", set: { outcome: "BUSY" } },
         { id: "unavailable", label: "خاموش / در دسترس نیست", next: "noans", set: { outcome: "UNAVAILABLE" } },
         { id: "wrong", label: "شماره اشتباه / قطع است", tone: "bad", next: "wrong", set: { outcome: "WRONG_NUMBER" } },
       ],
+    },
+    callback: {
+      id: "callback", kind: "choice", q: "کی دوباره تماس بگیریم؟",
+      options: timeOptions("تماس دوباره", "call", [
+        { id: "t10", label: "فردا ۱۰:۰۰", due: TOMORROW_10, rec: true },
+        { id: "h2", label: "۲ ساعت دیگر", due: { kind: "in_hours", hours: 2 } },
+        PICK(),
+      ]),
     },
     noans: {
       id: "noans", kind: "choice", q: "کی دوباره زنگ بزنیم؟", timeStep: true,

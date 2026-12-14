@@ -8,7 +8,7 @@ export type BulkPlan = { ids: number[]; field: BulkField; value: number | null }
 /** Above this many customers the change runs on the worker (E7) instead of in the request. */
 export const BULK_INLINE_MAX = 100;
 /** One request never names more than this many customers. */
-const BULK_MAX = 2000;
+export const BULK_MAX = 2000;
 
 export function bulkPlanProblem(p: { ids: unknown; field: unknown; value: unknown }): string | null {
   if (!Array.isArray(p.ids) || p.ids.length === 0) return "مشتری‌ای انتخاب نشده است";

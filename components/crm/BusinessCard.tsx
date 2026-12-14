@@ -5,6 +5,8 @@ import FavouriteHeart from "@/components/FavouriteHeart";
 import StatusBadge from "@/components/StatusBadge";
 import { Icon } from "@/components/meridian/Icon";
 import type { BusinessRow } from "@/lib/repo/crm/businesses";
+import { faDate } from "@/lib/format";
+import { outcomeLabel } from "@/lib/tasks/labels";
 import { labelDue } from "@/lib/crm/due";
 import { formatPhone } from "@/lib/crm/phone";
 import {
@@ -13,11 +15,13 @@ import {
 
 /** "next" mode is the pocket card (the task is the headline) for the follow-up views;
  *  "business" mode leads with the business, for browsing. Two buttons only: Call, Open. */
-export default function BusinessCard({ row, mode, highlight, favourite, onFavourite, selected, onSelect, onCall, onOpen, onNavigate, onLogVisit }: {
+export default function BusinessCard({ row, mode, highlight, favourite, onFavourite, selected, onSelect, onCall, onOpen, onNavigate, onLogVisit, workReason, onLogCall, onSchedule }: {
   row: BusinessRow; mode: "next" | "business"; highlight: boolean; favourite: boolean; onFavourite: (row: BusinessRow) => void;
   /** Set while the list is in «انتخاب» mode: the heart gives way to a tick box. */
   selected?: boolean; onSelect?: (row: BusinessRow) => void;
   onCall: (row: BusinessRow) => void; onOpen: (row: BusinessRow) => void; onNavigate: (row: BusinessRow) => void;
+  workReason?: string; onLogCall?: (row: BusinessRow) => void;
+  onSchedule?: (row: BusinessRow) => void;
   onLogVisit?: (row: BusinessRow) => void;
 }) {
   const now = new Date().toISOString();
@@ -32,6 +36,9 @@ export default function BusinessCard({ row, mode, highlight, favourite, onFavour
   if (row.phone_norm && row.lat !== null && row.lng !== null) actions.push({
     id: "navigate", label: "مسیریابی", icon: "navigation", run: () => onNavigate(row),
   });
+  if (onSchedule && row.phone_norm) actions.push({
+    id: "follow-up", label: "زمان‌بندی پیگیری", icon: "calendar", run: () => onSchedule(row),
+  });
   if (onLogVisit && !row.closed_at) actions.push({
     id: "log-visit", label: "ثبت نتیجهٔ بازدید", icon: "clipboard", run: () => onLogVisit(row),
   });
@@ -45,17 +52,21 @@ export default function BusinessCard({ row, mode, highlight, favourite, onFavour
       ) : (
         <FavouriteHeart on={favourite} name={row.business_name} onToggle={() => onFavourite(row)} />
       )}
-      <div className={`due${overdue ? " over" : ""}`}>{mode === "next" ? nextLine : [type, row.area_label].filter(Boolean).join(" · ")}</div>
-      <p className="title">{mode === "next" ? (row.next_title?.split(" · ")[0] ?? row.business_name) : row.business_name}</p>
+      <div className={`due${overdue ? " over" : ""}`}>{workReason ?? (mode === "next" ? nextLine : [type, row.area_label].filter(Boolean).join(" · "))}</div>
+      <p className="title">{row.business_name}</p>
       <div className="meta">
-        <span><span className={`dot ${row.temperature ?? "cold"}`} />{mode === "next" ? row.business_name : contact}</span>
+        <span><span className={`dot ${row.temperature ?? "cold"}`} />{contact}</span>
         <span className="pills">
           {unverified ? <span className="pill warn">اطلاعات تأییدنشده</span> : null}
           {!row.phone_norm ? <span className="pill warn">بدون تلفن</span> : null}
           <StatusBadge tone={row.closed_at || row.sales_stage === "lost" ? "neutral" : "info"}>{stage}</StatusBadge>
         </span>
       </div>
-      {mode === "business" && row.next_title ? <div className="due">{nextLine}</div> : null}
+      <div className="crm-card__history">
+        <span>آخرین خرید: {row.last_order_at ? faDate(row.last_order_at) : "تاریخ ثبت نشده"}</span>
+        <span>آخرین تماس: {row.last_call_at ? [faDate(row.last_call_at), row.last_call_outcome && outcomeLabel(row.last_call_outcome)].filter(Boolean).join(" · ") : "ثبت نشده"}</span>
+        {mode === "business" && row.next_title && <span>{nextLine}</span>}
+      </div>
       <div className="acts">
         {row.phone_norm ? (
           <button data-tour="crm:call" type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" onClick={() => onCall(row)} aria-label={`تماس با ${formatPhone(row.phone_norm)}`}>
@@ -66,6 +77,9 @@ export default function BusinessCard({ row, mode, highlight, favourite, onFavour
             <Icon name="navigation" size="sm" /> مسیریابی
           </button>
         )}
+        {row.phone_norm && onLogCall && <button type="button" className="touch btn ghost" onClick={() => onLogCall(row)}>
+          <Icon name="clipboard" size="sm" /> ثبت نتیجهٔ تماس
+        </button>}
         <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" onClick={() => onOpen(row)}>
         <Icon name="edit" size="md" />
         مشاهده و ویرایش</button>
