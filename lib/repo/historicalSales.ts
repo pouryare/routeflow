@@ -1,3 +1,4 @@
+import { convertOnDelivery } from "@/lib/repo/crm/conversion";
 import { nextOrderNo } from "@/lib/orders";
 import { getDb } from "@/lib/db";
 import type { Db } from "@/lib/database/client";
@@ -166,6 +167,7 @@ async function postSale(db: Db, session: Session, sale: HistoricalSale, groupId:
     received_at: `${sale.payment.date}T23:59:59.000+03:30`, received_by: actor, reference: sale.payment.reference,
     note: sale.source, allocations: [{ order_id: order.id, amount_toman: sale.payment.amountToman }],
   }, { historical: true }) : null;
+  await convertOnDelivery(db, org, order.id, actor, deliveredAt);
   return { orderId: order.id, deliveryId: delivery.id, paymentId };
 }
 

@@ -133,3 +133,59 @@ describe("findDuplicates", () => {
     expect(await findDuplicates(sess(mgr, "group_manager"), { name: "کافه لمیز", lat: 35.7, lng: 51.3 })).toEqual([]);
   });
 });
+
+describe("CRM workspace", () => {
+  it("separates six-month customers from unknown dates and never-purchased leads", async () => {
+    const recent = await cust("خرید تازه", repA, { sales_stage: "customer" });
+    const record = db.prepare(`INSERT INTO orders
+      (order_no,customer_id,status,order_type,order_date,created_at,updated_at,created_by,organization_id)
+      VALUES (?,?,?,?,?,?,?,?,1)`);
+    await record.run("old-sale", custA, "DELIVERED", "SALE", "2026-03-11", NOW, NOW, mgr);
+    await record.run("new-sale", recent, "DELIVERED", "SALE", "2026-03-12", NOW, NOW, mgr);
+    await record.run("new-sample", custA, "DELIVERED", "SAMPLE", "2026-08-20", NOW, NOW, mgr);
+    const unknown = await cust("خرید نامشخص", repA, { lifecycle: "active" });
+    expect(ids(await listBusinesses(A, { view: "win_back", nowIso: NOW }))).toEqual([custA]);
+    expect(ids(await listBusinesses(A, { view: "purchase_unknown", nowIso: NOW }))).toEqual([unknown]);
+    expect(ids(await listBusinesses(A, { view: "never_purchased", nowIso: NOW }))).toEqual([hotLead, pool]);
+    const { matchingBusinessIds } = await import("@/lib/repo/crm/businesses");
+    expect(await matchingBusinessIds(A, { view: "win_back", q: "مشتری", nowIso: NOW }, 5)).toEqual([custA]);
+  });
+
+  it("previews scoped follow-ups and refuses stale previews without duplicating tasks", async () => {
+    const { scheduleFollowUps } = await import("@/lib/repo/crm/followUps");
+    const due = "2027-03-01T06:30:00.000Z";
+    const selected = [hotLead, custA, bLead];
+    const preview = await scheduleFollowUps(A, selected, due, true);
+    expect(preview).toEqual({ eligible: [custA], alreadyScheduled: 1, unavailable: 1 });
+    await scheduleFollowUps(A, selected, due, false, preview.eligible);
+    await expect(scheduleFollowUps(A, selected, due, false, preview.eligible)).rejects.toMatchObject({ status: 409 });
+    const current = await getBusiness(A, custA);
+    expect(current).toMatchObject({ next_kind: "call", next_due_at: due });
+  });
+
+  it("keeps source details and applies a reviewed event day without altering the original note", async () => {
+    const { recordHistoricalNote } = await import("@/lib/repo/crm/historicalNote");
+    const { historyReview, resolveHistoryReview, queueHistoryReview } = await import("@/lib/repo/crm/historyReview");
+    const { timelineFor } = await import("@/lib/repo/crm/profile");
+    const owner = sess(mgr, "owner");
+    await db.prepare("UPDATE organizations SET historical_entry_policy=?::jsonb WHERE id=1")
+      .run(JSON.stringify({ enabled: true, roles: ["owner"], from: null, through: null }));
+    const activity = await recordHistoricalNote(owner, custA, {
+      date: "2025-06-04", note: "تماس تاریخی", kind: "call", dateBasis: "observed",
+      source: "Telegram", requestId: crypto.randomUUID(),
+    });
+    expect(await historyReview(owner)).toEqual([expect.objectContaining({ id: -activity, kind: "date", source: "Telegram" })]);
+    expect((await timelineFor(owner, custA, { kind: "activity", activityType: "call" }))?.items)
+      .toEqual([expect.objectContaining({ id: activity, dateBasis: "observed", source: "Telegram" })]);
+    await resolveHistoryReview(owner, -activity, { date: "2025-05-20" });
+    expect((await timelineFor(owner, custA, { kind: "activity", activityType: "call" }))?.items)
+      .toEqual([expect.objectContaining({ id: activity, dateBasis: "occurred", at: "2025-05-20" })]);
+    expect(await db.prepare("SELECT occurred_at FROM activities WHERE id = ?").get(activity))
+      .toMatchObject({ occurred_at: "2025-06-04T00:00:00.000Z" });
+    await queueHistoryReview(owner, { kind: "order", source: "Excel", detail: "مدرک شمارهٔ old-sale" });
+    const [item] = await historyReview(owner);
+    await expect(resolveHistoryReview(owner, item.id, { customerId: bLead, orderNo: "old-sale" })).rejects.toMatchObject({ status: 422 });
+    await resolveHistoryReview(owner, item.id, { customerId: custA, orderNo: "old-sale" });
+    expect(await historyReview(owner)).toEqual([]);
+  });
+});

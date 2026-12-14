@@ -45,3 +45,23 @@ describe("customer segments and typed filters", () => {
     expect(await listSegments(1)).toEqual([]);
   });
 });
+
+it("keeps the saved view and search text and accepts the missing-phone filter", async () => {
+  expect(await saveSegment(1, owner, "تماس مجدد", null, "win_back", "نانوایی")).toBeNull();
+  expect(await listSegments(1)).toEqual([expect.objectContaining({
+    name: "تماس مجدد", crmView: "win_back", crmSearch: "نانوایی", spec: null,
+  })]);
+  expect((await listBusinesses(session(), { view: "all", q: "تلفن:خالی" })).rows).toHaveLength(3);
+});
+
+it("keeps personal CRM worklists separate from shared segments and other views", async () => {
+  const { saveView, listViews } = await import("@/lib/repo/savedViews");
+  const query = new URLSearchParams({ view: "win_back", q: "تلفن:خالی" }).toString();
+  await saveView(1, owner, { name: "پیگیری‌های من", query }, "crm");
+  expect(await listViews(1, owner, "crm")).toEqual([expect.objectContaining({
+    name: "پیگیری‌های من", query: new URLSearchParams({ q: "تلفن:خالی", view: "win_back" }).toString(),
+  })]);
+  expect(await listViews(1, owner + 1, "crm")).toEqual([]);
+  expect(await listViews(1, owner, "orders")).toEqual([]);
+  expect(await listSegments(1)).not.toContainEqual(expect.objectContaining({ name: "پیگیری‌های من" }));
+});

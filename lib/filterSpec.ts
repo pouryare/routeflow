@@ -5,7 +5,7 @@
 type FilterOp = "eq" | "ne" | "gt" | "gte" | "lt" | "lte" | "contains";
 export type Cond = { field: string; op: FilterOp; value: string | number };
 export type FilterNode = Cond | { op: "and" | "or"; items: FilterNode[] };
-type FieldKind = "text" | "number" | "days_since" | "me";
+type FieldKind = "text" | "number" | "days_since" | "me" | "presence";
 interface FieldDef { key: string; label: string; kind: FieldKind; column: string }
 export type FilterMenu = readonly FieldDef[];
 export interface FilterCtx { today: string; userId: number }
@@ -33,6 +33,7 @@ export function filterProblem(node: unknown, menu: FilterMenu, depth = 0, count 
   const def = menu.find((f) => f.key === n.field);
   if (!def) return "این فیلد در این فهرست نیست";
   if (!OPS.includes(n.op as FilterOp)) return "این عملگر پذیرفته نیست";
+  if (def.kind === "presence") return n.value === "خالی" && (n.op === "eq" || n.op === "ne") ? null : "برای این فیلد «خالی» را انتخاب کنید";
   if (def.kind === "me") return n.value === "من" && (n.op === "eq" || n.op === "ne") ? null : "برای «من» فقط مساوی یا نامساوی";
   if (def.kind === "text") return typeof n.value === "string" && n.value.trim() !== "" && n.value.length <= 80 && (n.op === "eq" || n.op === "ne" || n.op === "contains") ? null : "مقدار متن نامعتبر است";
   return typeof n.value === "number" && Number.isFinite(n.value) && n.op !== "contains" ? null : "مقدار عددی نامعتبر است";
@@ -42,6 +43,7 @@ function compileNode(node: FilterNode, menu: FilterMenu, ctx: FilterCtx, alias: 
   if ("items" in node) return `(${node.items.map((i) => compileNode(i, menu, ctx, alias, params)).join(node.op === "or" ? " OR " : " AND ")})`;
   const def = menu.find((f) => f.key === node.field)!;
   const col = `${alias}.${def.column}`;
+  if (def.kind === "presence") return `NULLIF(${col}, '') IS ${node.op === "ne" ? "NOT " : ""}NULL`;
   if (def.kind === "me") { params.push(ctx.userId); return `${col} ${node.op === "ne" ? "<>" : "="} ?`; }
   if (def.kind === "text") {
     if (node.op === "contains") { params.push(`%${String(node.value).replace(/[\\%_]/g, "\\$&")}%`); return `${col} LIKE ? ESCAPE '\\'`; }
@@ -91,8 +93,8 @@ export function parseTyped(text: string, menu: FilterMenu): { conds: Cond[]; res
       const n = Number(foldDigits(raw));
       if (!Number.isFinite(n) || op === "contains") { rest.push(token); continue; }
       value = n;
-    } else if (def.kind === "me") {
-      if (raw !== "من") { rest.push(token); continue; }
+    } else if (def.kind === "me" || def.kind === "presence") {
+      if (raw !== (def.kind === "me" ? "من" : "خالی")) { rest.push(token); continue; }
       op = op === "ne" ? "ne" : "eq";
     } else if (op !== "contains" && op !== "eq" && op !== "ne") { rest.push(token); continue; }
     conds.push({ field: def.key, op, value });

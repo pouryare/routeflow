@@ -9,5 +9,6 @@ export const CUSTOMER_FILTER_MENU: FilterMenu = [
   { key: "lifecycle", label: "چرخه", kind: "text", column: "lifecycle" },
   { key: "limit", label: "سقف اعتبار", kind: "number", column: "credit_limit_toman" },
   { key: "since_purchase", label: "روز از خرید", kind: "days_since", column: "last_purchase_date" },
+  { key: "phone", label: "تلفن", kind: "presence", column: "phone_norm" },
   { key: "owner", label: "مسئول", kind: "me", column: "owner_user_id" },
 ];

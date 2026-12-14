@@ -11,7 +11,7 @@ import { normPhone } from "@/lib/crm/phone";
 import { normalisePersian } from "@/lib/persian";
 import { CONTACT_ROLES, CONTACT_ROLE_LABEL, LEAD_SOURCE_LABEL, LEAD_SOURCES, isOneOf, type ContactRole } from "@/lib/crm/vocab";
 
-export const CRM_VIEWS = ["today", "hot", "my_leads", "my_customers", "unassigned", "at_risk", "all"] as const;
+export const CRM_VIEWS = ["today", "upcoming", "first_calls", "win_back", "purchase_unknown", "never_purchased", "hot", "my_leads", "my_customers", "unassigned", "at_risk", "all"] as const;
 export type CrmView = (typeof CRM_VIEWS)[number];
 
 export interface BusinessRow {
@@ -22,13 +22,16 @@ export interface BusinessRow {
   owner_user_id: number | null; owner_name: string | null; group_id: number | null; organization_id: number;
   attempt_count: number; last_activity_at: string | null; next_task_id: number | null;
   next_title: string | null; next_kind: string | null; next_due_at: string | null;
+  last_call_at?: string | null; last_call_outcome?: string | null;
   contact_name: string | null; contact_role: string | null; last_order_at: string | null; closed_at: string | null;
 }
 
 const CUSTOMER_STAGES_SQL = "('first_order', 'customer', 'repeat_customer')";
 const STAGE = "COALESCE(c.sales_stage, 'unknown')";
+const KNOWN_CUSTOMER = `(${STAGE} IN ${CUSTOMER_STAGES_SQL} OR c.lifecycle IN ('active', 'dormant'))`;
 const LAST_ORDER = `(SELECT MAX(o.order_date) FROM orders o WHERE o.customer_id = c.id
-  AND o.status IN ('DELIVERED', 'CLOSED') AND COALESCE(o.order_type, 'SALE') = 'SALE')`;
+  AND o.order_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+  AND o.organization_id = c.organization_id AND o.status IN ('DELIVERED', 'PARTIALLY_DELIVERED', 'CLOSED') AND COALESCE(o.order_type, 'SALE') = 'SALE')`;
 const PRIMARY = (col: string) => `(SELECT k.${col} FROM contacts k WHERE k.customer_id = c.id AND k.active = 1 ORDER BY k.is_primary DESC, k.id LIMIT 1)`;
 
 const SELECT = `
@@ -38,10 +41,14 @@ const SELECT = `
          c.group_id, c.organization_id, COALESCE(c.attempt_count, 0) AS attempt_count, c.last_activity_at,
          c.next_task_id, t.title AS next_title, t.kind AS next_kind, t.due_at AS next_due_at,
          ${PRIMARY("name")} AS contact_name, ${PRIMARY("role")} AS contact_role,
+         last_call.occurred_at AS last_call_at, last_call.outcome_code AS last_call_outcome,
          ${LAST_ORDER} AS last_order_at, c.closed_at
     FROM customers c
     LEFT JOIN users u ON u.id = c.owner_user_id
-    LEFT JOIN tasks t ON t.id = c.next_task_id AND t.status = 'open'`;
+    LEFT JOIN tasks t ON t.id = c.next_task_id AND t.organization_id = c.organization_id AND t.status = 'open'
+    LEFT JOIN LATERAL (SELECT a.occurred_at, a.outcome_code FROM activities a
+      WHERE a.organization_id = c.organization_id AND a.customer_id = c.id AND a.type = 'call'
+      ORDER BY a.occurred_at DESC, a.id DESC LIMIT 1) last_call ON TRUE`;
 
 /** The next Tehran midnight. */
 export const endOfTodayIso = (nowIso: string): string => resolveDue({ kind: "tomorrow", hour: 0 }, nowIso) as string;
@@ -49,6 +56,17 @@ export const endOfTodayIso = (nowIso: string): string => resolveDue({ kind: "tom
 function viewSql(view: CrmView, session: Session, nowIso: string): { sql: string; params: (string | number)[] } {
   const open = " AND c.closed_at IS NULL";
   switch (view) {
+    case "win_back":
+      return { sql: `${open} AND LEFT(${LAST_ORDER}, 10) <= to_char(CAST(? AS date) - INTERVAL '6 months', 'YYYY-MM-DD')`, params: [tehranTodayIso(new Date(nowIso))] };
+    case "purchase_unknown":
+      return { sql: `${open} AND ${KNOWN_CUSTOMER} AND ${LAST_ORDER} IS NULL`, params: [] };
+    case "never_purchased":
+      return { sql: `${open} AND NOT ${KNOWN_CUSTOMER} AND ${LAST_ORDER} IS NULL`, params: [] };
+    case "upcoming":
+      return { sql: `${open} AND t.due_at >= ?`, params: [endOfTodayIso(nowIso)] };
+    case "first_calls":
+      return { sql: `${open} AND NOT ${KNOWN_CUSTOMER} AND ${LAST_ORDER} IS NULL
+        AND t.id IS NULL AND c.phone_norm IS NOT NULL AND COALESCE(c.attempt_count, 0) = 0`, params: [] };
     case "today":
       return { sql: `${open} AND t.id IS NOT NULL AND t.due_at < ?`, params: [endOfTodayIso(nowIso)] };
     case "hot":
@@ -69,27 +87,42 @@ function viewSql(view: CrmView, session: Session, nowIso: string): { sql: string
   }
 }
 
-export async function listBusinesses(
-  session: Session,
-  opts: { view: CrmView; q?: string; segment?: FilterNode | null; offset?: number; limit?: number; nowIso?: string }
-): Promise<{ rows: BusinessRow[]; nextOffset: number | null }> {
+type ListFilters = { view: CrmView; q?: string; segment?: FilterNode | null; nowIso?: string };
+
+function listWhere(session: Session, opts: ListFilters) {
   const now = opts.nowIso ?? new Date().toISOString();
-  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
-  const offset = Math.max(opts.offset ?? 0, 0);
   const f = crmFilter(session, "c");
   const v = viewSql(opts.view, session, now);
-  // A17 + T1: «شهر:تهران روز_از_خرید>30» typed in the search box, and a saved segment, are one filter on top of the view.
   const typed = parseTyped(opts.q ?? "", CUSTOMER_FILTER_MENU);
   const nodes: FilterNode[] = [...(opts.segment ? [opts.segment] : []), ...typed.conds];
-  const filter = compileFilter(nodes.length ? { op: "and", items: nodes } : null, CUSTOMER_FILTER_MENU, { today: tehranTodayIso(), userId: session.user.id });
+  const filter = compileFilter(nodes.length ? { op: "and", items: nodes } : null, CUSTOMER_FILTER_MENU, { today: tehranTodayIso(new Date(now)), userId: session.user.id });
   const s = searchSql(typed.rest);
-  const order = opts.view === "today"
+  return { where: `WHERE c.merged_into_id IS NULL${f.sql}${v.sql}${filter.sql}${s.sql}`, params: [...f.params, ...v.params, ...filter.params, ...s.params] };
+}
+
+export async function listBusinesses(
+  session: Session,
+  opts: ListFilters & { offset?: number; limit?: number },
+): Promise<{ rows: BusinessRow[]; nextOffset: number | null }> {
+  const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
+  const offset = Math.max(opts.offset ?? 0, 0);
+  const { where, params } = listWhere(session, opts);
+  const order = opts.view === "today" || opts.view === "upcoming"
     ? "t.due_at ASC, c.id"
     : "CASE WHEN t.due_at IS NULL THEN 1 ELSE 0 END, t.due_at ASC, c.last_activity_at DESC, c.id";
   const rows = await getDb()
-    .prepare(`${SELECT} WHERE c.merged_into_id IS NULL${f.sql}${v.sql}${filter.sql}${s.sql} ORDER BY ${order} LIMIT ? OFFSET ?`)
-    .all(...(f.params as never[]), ...(v.params as never[]), ...(filter.params as never[]), ...(s.params as never[]), limit + 1, offset) as unknown as BusinessRow[];
+    .prepare(`${SELECT} ${where} ORDER BY ${order} LIMIT ? OFFSET ?`)
+    .all(...params, limit + 1, offset) as unknown as BusinessRow[];
   return { rows: rows.slice(0, limit), nextOffset: rows.length > limit ? offset + limit : null };
+}
+
+/** Select exactly the same scope and filters as the list, including records beyond the loaded page. */
+export async function matchingBusinessIds(session: Session, opts: ListFilters, limit: number): Promise<number[]> {
+  const { where, params } = listWhere(session, opts);
+  const rows = await getDb().prepare(`SELECT c.id FROM customers c
+    LEFT JOIN tasks t ON t.id = c.next_task_id AND t.organization_id = c.organization_id AND t.status = 'open'
+    ${where} ORDER BY c.id LIMIT ?`).all(...params, limit) as { id: number }[];
+  return rows.map(({ id }) => id);
 }
 
 export async function viewCounts(session: Session, nowIso: string = new Date().toISOString()): Promise<Record<CrmView, number>> {
@@ -105,7 +138,7 @@ export async function viewCounts(session: Session, nowIso: string = new Date().t
   });
   const row = await getDb()
     .prepare(`SELECT ${columns.join(", ")}
-                FROM customers c LEFT JOIN tasks t ON t.id = c.next_task_id AND t.status = 'open'
+                FROM customers c LEFT JOIN tasks t ON t.id = c.next_task_id AND t.organization_id = c.organization_id AND t.status = 'open'
                WHERE c.merged_into_id IS NULL${f.sql}`)
     .get(...(params as never[]), ...(f.params as never[])) as Record<string, number>;
   const out = {} as Record<CrmView, number>;

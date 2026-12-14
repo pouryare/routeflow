@@ -6,7 +6,7 @@ import { AnswerButton, GoButton } from "@/components/tapflow/Answer";
 import { friendlyError } from "@/lib/userMessage";
 import { Icon } from "@/components/meridian/Icon";
 import BottomSheet from "@/components/mobile/BottomSheet";
-import TapFlow, { type CustomStepApi } from "@/components/tapflow/TapFlow";
+import { TapFlowBody, type CustomStepApi } from "@/components/tapflow/TapFlow";
 import FlowDone from "@/components/tapflow/FlowDone";
 import { useToast } from "@/components/ToastProvider";
 import { useMyPosition } from "@/components/MyPositionProvider";
@@ -16,7 +16,7 @@ import LinkStep from "./LinkStep";
 import BasicsStep from "./BasicsStep";
 import HoursPicker from "./HoursPicker";
 import type { FlowHostProps } from "./flowHost";
-import { addLeadFlow, basicsOf, hasPhone, hoursOf, pinOf } from "@/lib/crm/flows/addLead";
+import { crmIntakeFlow, basicsOf, hasPhone, hoursOf, pinOf } from "@/lib/crm/flows/addLead";
 import { backStep, interpolate, startFlow } from "@/lib/crm/flows/machine";
 import type { FlowContext, FlowState } from "@/lib/crm/flows/types";
 import { labelDue, resolveDue } from "@/lib/crm/due";
@@ -87,7 +87,7 @@ export default function AddLeadFlow({
       .then((r) => r.json())
       .then((j: { ok: boolean; ctx?: FlowContext }) => {
         if (!j.ok || !j.ctx) throw new Error("Could not load the CRM flow");
-        if (alive) { setCtx(j.ctx); setState(startFlow(addLeadFlow, j.ctx)); }
+        if (alive) { setCtx(j.ctx); setState(startFlow(crmIntakeFlow, j.ctx)); }
       })
       .catch(() => { if (alive) setContextFailed(true); });
     return () => { alive = false; };
@@ -127,13 +127,13 @@ export default function AddLeadFlow({
     hold(() => persist(st, uuid));
     toast("در انتظار ثبت پرونده", "info", {
       label: "بازگردانی ثبت",
-      onClick: () => { if (cancel() && ctx) { setState(backStep(addLeadFlow, ctx, st)); onReopen(); } },
+      onClick: () => { if (cancel() && ctx) { setState(backStep(crmIntakeFlow, ctx, st)); onReopen(); } },
     });
   };
 
   if (!ctx || !state) {
     return (
-      <BottomSheet open={open} title={TITLE} onClose={onHide} closeLabel="بستن فرم" live>
+      <BottomSheet open={open} title={TITLE} onClose={onHide} closeLabel="بستن فرم" scrollKey="loading" live>
         {contextFailed ? (
           <>
             <p role="alert">فرم باز نشد. اتصال را بررسی کنید.</p>
@@ -148,6 +148,7 @@ export default function AddLeadFlow({
   }
   const v = state.values;
   const acc = state.acc;
+  const title = acc.current_customer === undefined ? TITLE : acc.current_customer ? "افزودن مشتری فعلی" : "افزودن سرنخ تازه";
   const basics = basicsOf(v);
   const phone = normPhone(basics?.phone) ?? normPhone(basics?.extraPhones?.find(normPhone));
   const after = (then: (id: number) => void) => {
@@ -177,32 +178,31 @@ export default function AddLeadFlow({
   };
 
   return (
-    <TapFlow
-      open={open}
-      title={TITLE}
-      subtitle={basicsOf(v)?.name}
-      config={addLeadFlow}
-      ctx={ctx}
-      state={state}
-      onState={setState}
-      onSaved={onSaved}
-      onClose={onHide}
-      hours={hoursOf(v)}
-      renderCustom={renderCustom}
-      done={created !== null ? (
-        <FlowDone key={created} chips={summaryChips(state)} next={nextLabelFor(ctx, state)} actions={actions} onReturn={onHide}
-          onAnother={() => { setCreated(null); setState(startFlow(addLeadFlow, ctx)); }} />
-      ) : failed ? (
-        <>
-          <p role="alert">پرونده ذخیره نشد.</p>
-          <GoButton icon="refresh" onPress={() => {
-            if (!saveId.current) return;
-            setFailed(false);
-            void persist(state, saveId.current);
-          }}>تلاش دوباره</GoButton>
-          <AnswerButton onPress={() => setState(backStep(addLeadFlow, ctx, state))}>بازگشت به فرم</AnswerButton>
-        </>
-      ) : <p role="status">در حال ثبت پرونده…</p>}
-    />
+    // Keep the loading drawer mounted. Its browser-back entry belongs to the entire flow.
+    <BottomSheet open={open} title={title} subtitle={basics?.name} onClose={onHide} closeLabel="بستن فرم" scrollKey={state.saved ? "done" : state.stack.at(-1)} live>
+      <TapFlowBody
+        config={crmIntakeFlow}
+        ctx={ctx}
+        state={state}
+        onState={setState}
+        onSaved={onSaved}
+        hours={hoursOf(v)}
+        renderCustom={renderCustom}
+        done={created !== null ? (
+          <FlowDone key={created} chips={summaryChips(state)} next={nextLabelFor(ctx, state)} actions={actions} onReturn={onHide}
+            onAnother={() => { setCreated(null); setState(startFlow(crmIntakeFlow, ctx)); }} />
+        ) : failed ? (
+          <>
+            <p role="alert">پرونده ذخیره نشد.</p>
+            <GoButton icon="refresh" onPress={() => {
+              if (!saveId.current) return;
+              setFailed(false);
+              void persist(state, saveId.current);
+            }}>تلاش دوباره</GoButton>
+            <AnswerButton onPress={() => setState(backStep(crmIntakeFlow, ctx, state))}>بازگشت به فرم</AnswerButton>
+          </>
+        ) : <p role="status">در حال ثبت پرونده…</p>}
+      />
+    </BottomSheet>
   );
 }

@@ -4,7 +4,7 @@ import {
   BUSINESS_TYPES, BUSINESS_TYPE_LABEL, FOOD_APP_SOURCES, LEAD_SOURCES, LEAD_SOURCE_LABEL, PRICE_TIER_LABEL, SOURCE_KIND, faDigits,
 } from "../vocab";
 import { SKIP_STEP, TOMORROW_10 } from "./common";
-import type { FlowConfig, FlowContext, FlowOption, FlowSet } from "./types";
+import type { FlowConfig, FlowContext, FlowOption, FlowSet, NextFn } from "./types";
 
 export interface BasicsValue { name: string; phone: string | null; extraPhones?: string[]; branch_of: number | null; instagram: string | null }
 export interface PinValue { lat: number; lng: number; precision: "exact" | "approx"; address?: string | null }
@@ -51,6 +51,24 @@ export function hasPhone(values: Record<string, string>): boolean {
 const afterHours = (ctx: FlowContext) => (ctx.isManager ? "assign" : "relationship");
 const talkedNow: FlowOption = { id: "talked", label: "الان صحبت کردم", sub: "ثبت نتیجه", save: true, set: { handoff: "talked_now", verification: "verified", due: { kind: "none" } } };
 const visitSet = (title: string): FlowSet => ({ next_title: title, next_kind: "visit", due: { kind: "tomorrow", hour: 11 } });
+const typeOptions = (next: string | NextFn): FlowOption[] =>
+  BUSINESS_TYPES.map((t) => ({ id: t, label: BUSINESS_TYPE_LABEL[t], next, set: { business_type: t } }));
+const hoursOptions = (next: NextFn): FlowOption[] => [
+  { id: "ok", label: "ثبت ساعت‌ها", tone: "rec", next },
+  { id: "skip", label: "نمی‌دانم", next },
+];
+function assignmentOptions(ctx: FlowContext, next: string, customer = false): FlowOption[] {
+  const least = ctx.reps.length ? Math.min(...ctx.reps.map((r) => r.open)) : -1;
+  return [
+    { id: "me", label: "خودم", next, set: { owner: "me" } },
+    ...ctx.reps.map((r): FlowOption => ({
+      id: `u${r.id}`, label: r.name,
+      sub: customer ? undefined : `${faDigits(String(r.open))} سرنخ باز${r.open === least ? " · کم‌بارتر" : ""}`,
+      tone: !customer && r.open === least ? "rec" : undefined, next, set: { owner: r.id },
+    })),
+    { id: "pool", label: "بی‌صاحب — استخر گروه", sub: "فروشنده‌های گروه برش می‌دارند", next, set: { owner: "pool" } },
+  ];
+}
 
 export const addLeadFlow: FlowConfig = {
   id: "add_lead",
@@ -100,7 +118,7 @@ export const addLeadFlow: FlowConfig = {
     },
     type: {
       id: "type", kind: "choice", q: "چه نوع کسب‌وکاری است؟",
-      options: BUSINESS_TYPES.map((t) => ({ id: t, label: BUSINESS_TYPE_LABEL[t], next: "price", set: { business_type: t } })),
+      options: typeOptions("price"),
     },
     price: {
       id: "price", kind: "choice", q: "سطح قیمت منو؟",
@@ -114,21 +132,11 @@ export const addLeadFlow: FlowConfig = {
     },
     hours: {
       id: "hours", kind: "hours", q: "ساعت کاری", sub: "چند بازه در روز هم می‌شود؛ مثلاً ۱۲ تا ۱۶ و ۱۹ تا ۲۴",
-      options: [{ id: "ok", label: "ثبت ساعت‌ها", tone: "rec", next: afterHours }, { id: "skip", label: "نمی‌دانم", next: afterHours }],
+      options: hoursOptions(afterHours),
     },
     assign: {
       id: "assign", kind: "choice", q: "به چه کسی بسپاریم؟", sub: "عدد = سرنخ‌های باز هر فروشنده",
-      options: (ctx) => {
-        const least = ctx.reps.length ? Math.min(...ctx.reps.map((r) => r.open)) : -1;
-        return [
-          { id: "me", label: "خودم", next: "relationship", set: { owner: "me" } },
-          ...ctx.reps.map((r) => ({
-            id: `u${r.id}`, label: r.name, sub: `${faDigits(String(r.open))} سرنخ باز${r.open === least ? " · کم‌بارتر" : ""}`,
-            tone: r.open === least ? ("rec" as const) : undefined, next: "relationship", set: { owner: r.id },
-          })),
-          { id: "pool", label: "بی‌صاحب — استخر گروه", sub: "فروشنده‌های گروه برش می‌دارند", next: "relationship", set: { owner: "pool" } },
-        ];
-      },
+      options: (ctx) => assignmentOptions(ctx, "relationship"),
     },
     relationship: {
       id: "relationship", kind: "choice", q: "سرنخ تازه است یا مشتری فعلی؟",
@@ -161,5 +169,36 @@ export const addLeadFlow: FlowConfig = {
       },
     },
     skip: SKIP_STEP,
+  },
+};
+
+/** CRM starts with the relationship. The older answer sequence is still accepted from saved drafts and API clients. */
+export const crmIntakeFlow: FlowConfig = {
+  ...addLeadFlow,
+  start: () => "record_kind",
+  steps: {
+    ...addLeadFlow.steps,
+    record_kind: {
+      id: "record_kind", kind: "choice", q: "تا حالا از ما خرید کرده است؟",
+      options: [
+        { id: "lead", label: "سرنخ تازه", sub: "هنوز از ما خرید نکرده است", next: "src", set: { current_customer: false } },
+        { id: "customer", label: "مشتری فعلی", sub: "قبلاً از ما خرید کرده است", next: "basics", set: { current_customer: true, due: { kind: "none" } } },
+      ],
+    },
+    type: {
+      ...addLeadFlow.steps.type,
+      options: typeOptions((ctx, state) => state.acc.current_customer ? (ctx.isManager ? "assign_customer" : "save_customer") : "price"),
+    },
+    hours: { ...addLeadFlow.steps.hours, options: hoursOptions((ctx) => ctx.isManager ? "assign" : "first") },
+    assign: { ...addLeadFlow.steps.assign, options: (ctx) => assignmentOptions(ctx, "first") },
+    assign_customer: {
+      id: "assign_customer", kind: "choice", q: "مسئول این مشتری چه کسی است؟",
+      options: (ctx) => assignmentOptions(ctx, "save_customer", true),
+    },
+    save_customer: {
+      id: "save_customer", kind: "choice", q: "پروندهٔ مشتری آمادهٔ ثبت است",
+      sub: "برای این مشتری یادآوری تماس ساخته نمی‌شود",
+      options: [{ id: "save", label: "ثبت مشتری فعلی", tone: "rec", save: true }],
+    },
   },
 };

@@ -1,10 +1,15 @@
+import HistoryReview from "@/components/crm/HistoryReview";
+import DuplicatesDeckEntry from "@/components/flows/DuplicatesDeckEntry";
+import { duplicatePairs } from "@/lib/repo/crm/duplicates";
+import { historyReview } from "@/lib/repo/crm/historyReview";
+import { Icon } from "@/components/meridian/Icon";
 import CardTable from "@/components/CardTable";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { COOKIE_NAME } from "@/lib/auth";
 import { getSessionFromCookies } from "@/lib/session";
-import { MANAGE_ROLES } from "@/lib/roles";
+import { isOwner, MANAGE_ROLES } from "@/lib/roles";
 import { dataQuality, type Gap } from "@/lib/repo/dataQuality";
 import PageHeader from "@/components/meridian/PageHeader";
 import { faNum } from "@/lib/format";
@@ -25,12 +30,17 @@ export default async function DataQualityPage() {
   if (!session) redirect("/login");
   if (!MANAGE_ROLES.includes(session.role)) redirect("/reports/sales-summary");
 
-  const { groups, rows, total } = await dataQuality(session);
+  const [{ groups, rows, total }, pairs, review] = await Promise.all([dataQuality(session), duplicatePairs(session), historyReview(session)]);
 
   return (
     <>
       <PageHeader route="/crm/data-quality" />
       <div className="flex flex-col gap-[var(--space-4)]" dir="rtl">
+        <div className="flex flex-wrap gap-2">
+          <Link href="/crm" className="btn ghost touch"><Icon name="arrow-right" size="sm" /> بازگشت به فهرست مشتریان</Link>
+          <DuplicatesDeckEntry pairs={pairs} />
+        </div>
+        <HistoryReview items={review} canQueueUnassigned={isOwner(session.role)} />
         <section className="kblock">
           <div className="bhead">
             <h2>به تفکیک گروه</h2>

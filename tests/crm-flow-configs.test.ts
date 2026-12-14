@@ -3,7 +3,7 @@ import { EMPTY_CONTEXT, type FlowConfig, type FlowContext } from "@/lib/crm/flow
 import { checkFlow, type FlowVariant } from "@/lib/crm/flows/validate";
 import { startFlow, answerStep, viewStep } from "@/lib/crm/flows/machine";
 import { afterCallFlow } from "@/lib/crm/flows/afterCall";
-import { addLeadFlow, pinOf, basicsOf, hasPhone } from "@/lib/crm/flows/addLead";
+import { addLeadFlow, crmIntakeFlow, pinOf, basicsOf, hasPhone } from "@/lib/crm/flows/addLead";
 import { driverVisitFlow } from "@/lib/crm/flows/driverVisit";
 import type { ResolvedOption } from "@/lib/crm/flows/types";
 
@@ -63,6 +63,13 @@ describe("add-lead flow", () => {
     basics: JSON.stringify({ name: "کافه نو", phone: "", branch_of: null }), here: "" };
   it("has no dead ends and stays inside its budget", () => {
     assertBudget(addLeadFlow, [
+      { ctx: { ...base, entry: "add_lead" }, values: withPhone },
+      { ctx: { ...base, entry: "add_lead", isManager: true }, values: withPhone },
+      { ctx: { ...base, entry: "add_lead" }, values: noPhoneNoPin },
+    ]);
+  });
+  it("keeps both intake paths inside the budget", () => {
+    assertBudget(crmIntakeFlow, [
       { ctx: { ...base, entry: "add_lead" }, values: withPhone },
       { ctx: { ...base, entry: "add_lead", isManager: true }, values: withPhone },
       { ctx: { ...base, entry: "add_lead" }, values: noPhoneNoPin },

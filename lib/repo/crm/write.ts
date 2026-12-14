@@ -15,7 +15,7 @@ import { customerTypeFor, isDecider, isInvalid, type Verification } from "@/lib/
 import { FlowError, interpolate, replayAnswers } from "@/lib/crm/flows/machine";
 import type { FlowAnswer, FlowConfig, FlowContext, FlowSet, FlowState } from "@/lib/crm/flows/types";
 import { afterCallFlow } from "@/lib/crm/flows/afterCall";
-import { addLeadFlow, basicsOf, hoursOf, linkOf, pinOf, type PinValue } from "@/lib/crm/flows/addLead";
+import { addLeadFlow, crmIntakeFlow, basicsOf, hoursOf, linkOf, pinOf, type PinValue } from "@/lib/crm/flows/addLead";
 import { leadVisitContext, leadVisitFlow } from "@/lib/crm/flows/leadVisit";
 import { ratingTagsFor } from "@/lib/repo/ratingTags";
 import type { CustomerLifecycle } from "@/lib/types";
@@ -391,11 +391,14 @@ export async function createLead(session: Session, input: { answers: FlowAnswer[
   const org = session.organizationId;
   const ctx = await addLeadContext(session);
   const answers = Array.isArray(input.answers) ? [...input.answers] : [];
-  const first = answers.findIndex((answer) => answer?.step === "first");
-  if (first >= 0 && answers[first - 1]?.step !== "relationship") {
-    answers.splice(first, 0, { step: "relationship", option: "lead" });
+  const startsWithKind = answers[0]?.step === "record_kind";
+  if (!startsWithKind) {
+    const first = answers.findIndex((answer) => answer?.step === "first");
+    if (first >= 0 && answers[first - 1]?.step !== "relationship") {
+      answers.splice(first, 0, { step: "relationship", option: "lead" });
+    }
   }
-  const st = replayOr400(addLeadFlow, ctx, answers);
+  const st = replayOr400(startsWithKind ? crmIntakeFlow : addLeadFlow, ctx, answers);
   const acc = st.acc;
 
   if (input.clientUuid) {

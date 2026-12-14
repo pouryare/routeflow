@@ -6,6 +6,7 @@ import { AnswerSearch } from "@/components/tapflow/Answer";
 import EmptyState from "@/components/EmptyState";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/meridian/Icon";
+import SectionHead from "@/components/meridian/SectionHead";
 import BusinessCard from "./BusinessCard";
 import AfterCallFlow from "./AfterCallFlow";
 import AddLeadFlow from "./AddLeadFlow";
@@ -21,18 +22,25 @@ import { toggleFavourite as toggleId } from "@/lib/favourites";
 import { useToast } from "@/components/ToastProvider";
 import { tehranTodayIso } from "@/lib/jalali";
 import Link from "next/link";
-import SegmentBar from "./SegmentBar";
+import SegmentBar, { type CrmSegmentOption } from "./SegmentBar";
 import BulkEditSheet from "./BulkEditSheet";
+import FollowUpSheet from "./FollowUpSheet";
+import { useHydrated } from "@/lib/useHydrated";
+import { useIsNarrow } from "@/lib/useIsNarrow";
+import { friendlyError } from "@/lib/userMessage";
 import { actionsFor } from "@/lib/actionList";
 import type { Role } from "@/lib/roles";
 import { CUSTOMER_STAGES, SALES_STAGES, isOneOf } from "@/lib/crm/vocab";
 
 const VIEW_LABEL: Record<CrmView, string> = {
-  today: "پیگیری امروز", hot: "داغ", my_leads: "سرنخ‌های من", my_customers: "مشتریان من",
-  at_risk: "در خطر", unassigned: "بی‌صاحب", all: "همه",
+  today: "پیگیری امروز", upcoming: "بعدی", first_calls: "در انتظار تماس اول",
+  win_back: "تماس مجدد", purchase_unknown: "تاریخ خرید نامشخص", never_purchased: "بدون خرید ثبت‌شده",
+  hot: "داغ", my_leads: "سرنخ‌های من", my_customers: "مشتریان من",
+  at_risk: "در خطر", unassigned: "بی‌صاحب", all: "همهٔ پرونده‌ها",
 };
-const VIEW_ORDER: CrmView[] = ["today", "hot", "my_leads", "my_customers", "at_risk", "unassigned", "all"];
-const NEXT_MODE: ReadonlySet<CrmView> = new Set<CrmView>(["today", "hot"]);
+const FOLLOW_UP_VIEWS: CrmView[] = ["today", "upcoming", "first_calls"];
+const WIN_BACK_VIEWS: CrmView[] = ["win_back", "purchase_unknown", "never_purchased"];
+const BROWSE_VIEWS: CrmView[] = ["all", "hot", "my_leads", "my_customers", "at_risk", "unassigned"];
 const PIPELINE_LABELS = ["سرنخ تازه", "در حال پیگیری", "مشتری", "بسته‌شده"] as const;
 
 function pipelineLane(row: BusinessRow) {
@@ -49,7 +57,7 @@ type LeadFlow = { key: string; open: boolean; prefillPhone: string | null };
 
 export default function CrmBoard({ initialRows, initialNextOffset, initialCounts, initialView, canPlan, role, bulk, segments = [] }: {
   /** FB36: the company's saved customer segments. */
-  segments?: { id: number; name: string }[];
+  segments?: CrmSegmentOption[];
   initialRows: BusinessRow[]; initialCounts: Record<CrmView, number>; initialView: CrmView;
   initialNextOffset: number | null;
   /** The roles whose API lets them add stops to the day plan (MANAGE_ROLES): only they get «انتخاب». */
@@ -58,7 +66,12 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
   /** T4: who and which groups the bulk-edit sheet may offer; empty for roles that may not bulk-edit. */
   bulk: { reps: { id: string; label: string }[]; groups: { id: string; label: string }[] };
 }) {
+  const narrow = useIsNarrow();
+  const hydrated = useHydrated();
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [followUps, setFollowUps] = useState<number[] | null>(null);
+  const [checkingSelection, setCheckingSelection] = useState(false);
+  const selectionRequest = useRef(0);
   const [view, setView] = useState<CrmView>(initialView);
   const [q, setQ] = useState("");
   const [segmentId, setSegmentId] = useState<number | null>(null);
@@ -82,7 +95,10 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
   const [picked, setPicked] = useState<number[]>([]);
   const [adding, setAdding] = useState(false);
   const toast = useToast();
-  const stopSelecting = () => { setSelecting(false); setPicked([]); };
+  const stopSelecting = () => {
+    selectionRequest.current += 1;
+    setCheckingSelection(false); setSelecting(false); setPicked([]);
+  };
   async function addPickedToPlan() {
     if (adding) return;
     setAdding(true);
@@ -108,21 +124,43 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
   const shown = loadedKey !== key ? [] : onlyFavs ? listed.filter((r) => favs.includes(r.id)) : listed;
   const filtered = view !== "all" || Boolean(q.trim() || segmentId || onlyFavs);
   const selectionOpen = selecting && picked.length > 0;
+  const family = FOLLOW_UP_VIEWS.includes(view) ? FOLLOW_UP_VIEWS : WIN_BACK_VIEWS.includes(view) ? WIN_BACK_VIEWS : BROWSE_VIEWS;
+  const showPipeline = family === BROWSE_VIEWS && layout === "board";
+  const selectView = (value: CrmView) => { stopSelecting(); setView(value); };
+  async function pickAll() {
+    const request = ++selectionRequest.current;
+    setCheckingSelection(true);
+    try {
+      const response = await fetch(`/api/crm/businesses?view=${view}&q=${encodeURIComponent(q)}&selection=all${segmentId ? `&segment=${segmentId}` : ""}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(friendlyError(data.error, "انتخاب همه انجام نشد"));
+      if (request === selectionRequest.current) setPicked(data.ids);
+    } catch (error) {
+      if (request === selectionRequest.current) toast(error instanceof Error ? error.message : "انتخاب همه انجام نشد", "error");
+    } finally {
+      if (request === selectionRequest.current) setCheckingSelection(false);
+    }
+  }
 
-  const load = useCallback(async (v: CrmView, query: string, segment: number | null, signal?: AbortSignal, offset = 0) => {
+  const load = useCallback(async (v: CrmView, query: string, segment: number | null, signal?: AbortSignal, offset = 0, pageCount = 1) => {
     const request = ++latestRequest.current;
     const requestedKey = listKey(v, query, segment);
     setErrorKey((current) => current === requestedKey ? null : current);
     setMorePending(offset > 0);
     setMoreFailed(false);
     try {
-      const response = await fetch(`/api/crm/businesses?view=${v}&q=${encodeURIComponent(query)}&offset=${offset}${segment ? `&segment=${segment}` : ""}`, { signal });
-      const data = await response.json() as { ok?: boolean; rows?: BusinessRow[]; counts?: Record<CrmView, number>; next_offset?: number | null };
-      if (!response.ok || !data.ok) throw new Error("CRM list unavailable");
+      const base = `/api/crm/businesses?view=${v}&q=${encodeURIComponent(query)}${segment ? `&segment=${segment}` : ""}`;
+      const pages = await Promise.all(Array.from({ length: pageCount }, async (_, page) => {
+        const response = await fetch(`${base}&offset=${offset + page * 50}${page > 0 ? "&counts=skip" : ""}`, { signal });
+        const data = await response.json() as { ok?: boolean; rows?: BusinessRow[]; counts?: Record<CrmView, number>; next_offset?: number | null };
+        if (!response.ok || !data.ok) throw new Error("CRM list unavailable");
+        return data;
+      }));
+      const data = pages[0];
       if (signal?.aborted || request !== latestRequest.current) return;
-      const next = data.rows ?? [];
+      const next = pages.flatMap((page) => page.rows ?? []);
       setRows((current) => offset ? [...current, ...next.filter((row) => !current.some((previous) => previous.id === row.id))] : next);
-      setNextOffset(data.next_offset ?? null);
+      setNextOffset(pages.at(-1)?.next_offset ?? null);
       setCounts(data.counts ?? initialCounts);
       setLoadedKey(requestedKey);
     } catch {
@@ -148,11 +186,16 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
     };
   }, [view, q, segmentId, load, initialView]);
 
-  const startCall = useCallReturn((customerId) => setCall({ kind: "call", customerId, entry: "call", open: true }));
+  function logCall(customerId: number) {
+    setHighlight(customerId);
+    setCall((current) => current?.customerId === customerId && current.entry === "call"
+      ? { ...current, open: true } : { kind: "call", customerId, entry: "call", open: true });
+  }
+  const startCall = useCallReturn(logCall);
   const refreshBusiness = useCallback((id: number) => {
     setHighlight(id);
-    void load(view, q, segmentId);
-  }, [load, view, q, segmentId]);
+    void load(view, q, segmentId, undefined, 0, Math.max(1, Math.ceil(rows.length / 50)));
+  }, [load, view, q, segmentId, rows.length]);
 
   const finished = (id: number) => {
     setCall(null);
@@ -170,52 +213,74 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
     <BusinessCard key={row.id} row={row} favourite={favs.includes(row.id)} onFavourite={(r) => toggleFav(r.id)}
       selected={selecting ? picked.includes(row.id) : undefined} onSelect={selecting ? (r) => {
         if (!adding) setPicked((cur) => toggleId(cur, r.id));
-      } : undefined} mode={layout === "list" && NEXT_MODE.has(view) ? "next" : "business"} highlight={highlight === row.id}
+      } : undefined} mode={view === "today" || view === "upcoming" ? "next" : "business"}
+      workReason={view === "first_calls" ? "تماس اول" : view === "win_back" ? "حداقل شش ماه از آخرین خرید" : undefined}
+      onLogCall={row.closed_at || selecting ? undefined : (r) => logCall(r.id)}
+      onSchedule={row.closed_at || selecting ? undefined : (r) => setFollowUps([r.id])} highlight={highlight === row.id}
       onCall={onCall} onOpen={(r) => setSheet({ id: r.id, name: r.business_name })} onNavigate={onNavigate}
-      onLogVisit={layout === "board" ? (r) => setCall({ kind: "call", customerId: r.id, entry: "talked_now", open: true }) : undefined} />
+      onLogVisit={showPipeline ? (r) => setCall({ kind: "call", customerId: r.id, entry: "talked_now", open: true }) : undefined} />
   );
 
   return (
-    <div className={`crm-board${selectionOpen ? " crm-board--selecting" : ""}`} data-preline-demo>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <div className="min-w-0 flex-1" data-tour="crm:search">
+    <div className={`crm-workspace${sheet ? " crm-workspace--details" : ""}`} data-preline-demo>
+    <div className={`crm-board${selectionOpen ? " crm-board--selecting" : ""}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-[1_1_16rem]" data-tour="crm:search">
           <AnswerSearch
             value={q}
-            onChange={setQ}
+            onChange={(value) => { stopSelecting(); setQ(value); }}
             label="جستجوی مشتری"
             placeholder="جستجو نام، تلفن، محله… یا شهر:تهران"
           />
         </div>
+        <Button data-tour="open:add_lead" type="button" variant="primary" className="touch crm-create"
+          aria-haspopup="dialog" isDisabled={!hydrated} onPress={() => setLead({ key: crypto.randomUUID(), open: true, prefillPhone: null })}>
+          <Icon name="plus" size="md" />
+          افزودن سرنخ یا مشتری
+        </Button>
       </div>
-      <button data-tour="open:add_lead" type="button" className="qa-fab crm-create"
-        aria-label="افزودن سرنخ یا مشتری" aria-haspopup="dialog"
-        onClick={() => setLead({ key: crypto.randomUUID(), open: true, prefillPhone: null })}>
-        <Icon name="plus" size="md" />
-        ثبت
-      </button>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="چیدمان مشتریان">
+      <nav className="crm-workspace__views" aria-label="بخش‌های مشتریان">
+        {[FOLLOW_UP_VIEWS, WIN_BACK_VIEWS, BROWSE_VIEWS].map((group) => (
+          <Button key={group[0]} data-tour={group === WIN_BACK_VIEWS ? "crm:win-back" : undefined} className="touch" variant={family === group ? "primary" : "secondary"}
+            aria-pressed={family === group} onPress={() => selectView(group[0])}>
+            <Icon name={group === BROWSE_VIEWS ? "list" : group === WIN_BACK_VIEWS ? "phone" : "calendar"} size="sm" />
+            {VIEW_LABEL[group[0]]}</Button>
+        ))}
+        {canPlan && <Link href="/crm/data-quality" className="btn ghost touch" data-tour="crm:review"><Icon name="clipboard" size="sm" /> نیاز به بررسی</Link>}
+      </nav>
+      {family === BROWSE_VIEWS && <div className="flex flex-wrap gap-2" role="group" aria-label="چیدمان مشتریان">
         <Button variant={layout === "list" ? "primary" : "secondary"} className="touch" aria-pressed={layout === "list"} onPress={() => setLayout("list")}>
           <Icon name="list" size="sm" /> فهرست
         </Button>
         <Button variant={layout === "board" ? "primary" : "secondary"} className="touch" aria-pressed={layout === "board"} onPress={() => setLayout("board")}>
           <Icon name="grid" size="sm" /> تابلو
         </Button>
-      </div>
+      </div>}
       <details className="card crm-filters p-2" open>
       <summary className="touch cursor-pointer"><Icon name="filter" size="sm" /> فیلترهای مشتریان</summary>
       <ScrollFade className="crm-views" role="group" aria-label="نمای فهرست" tour="crm:views">
-        {VIEW_ORDER.map((v) => (
-          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+        {family.map((v) => (
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => selectView(v)}>
             <Icon name="user" size="md" />
             {VIEW_LABEL[v]}<i>{faDigits(String(counts[v] ?? 0))}</i>
           </button>
         ))}
-        <button type="button" aria-pressed={onlyFavs} onClick={() => setOnlyFavs((v) => !v)}>
+        <button type="button" aria-pressed={onlyFavs} onClick={() => { stopSelecting(); setOnlyFavs((v) => !v); }}>
           <Icon name="heart" size="md" filled={onlyFavs} />
           دلخواه‌ها<i>{faDigits(String(favs.length))}</i>
         </button>
       </ScrollFade>
-      <SegmentBar q={q} segments={segments} segmentId={segmentId} onSegment={setSegmentId} canSave={canPlan} />
+      {family === WIN_BACK_VIEWS && <p className="m-2 text-sm text-text-muted">
+        {view === "win_back" ? "مشتریانی که آخرین خرید تحویل‌شدهٔ آن‌ها دست‌کم شش ماه پیش بوده است." : view === "purchase_unknown"
+          ? "مشتریان فعلی که تاریخ خرید ثبت‌شده ندارند." : "سرنخ‌هایی که خرید تحویل‌شده‌ای برایشان ثبت نشده است."}
+      </p>}
+      <SegmentBar q={q} view={view} viewLabel={VIEW_LABEL[view]} segments={segments} segmentId={segmentId}
+        onQuery={(value) => { stopSelecting(); setQ(value); }}
+        onSegment={(segment) => {
+          stopSelecting();
+          setSegmentId(segment?.id ?? null);
+          if (segment?.crmView) { setView(segment.crmView); setQ(segment.crmSearch ?? ""); }
+        }} canSave={!onlyFavs} canShare={canPlan} />
       </details>
       {(canPlan || (shown.length > 0 && mapAction && !selectionOpen)) ? (
         <div className="flex flex-wrap gap-2" role="group" aria-label="عملیات فهرست مشتریان">
@@ -232,6 +297,13 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
               {selecting ? "لغو انتخاب" : "انتخاب"}
             </Button>
           ) : null}
+          {selecting && shown.length > 0 && <>
+            <Button variant="secondary" className="touch" onPress={() => setPicked(shown.map((row) => row.id))}>
+              <Icon name="check" size="sm" /> انتخاب موارد نمایش‌داده‌شده
+            </Button>
+            {!onlyFavs && <Button variant="secondary" className="touch" isDisabled={checkingSelection || loading}
+              onPress={() => void pickAll()}><Icon name="check" size="sm" /> انتخاب همهٔ نتایج فیلتر</Button>}
+          </>}
         </div>
       ) : null}
       <div className="crm-list" data-tour="crm:list" aria-busy={loading}>
@@ -243,15 +315,25 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
         ) : loading ? (
           <p className="tf-sub p-4" role="status">در حال بارگذاری فهرست مشتریان…</p>
         ) : shown.length === 0 ? (
-          <EmptyState icon={filtered ? "filter" : "users"} title={filtered ? "مشتری مطابق فیلترها پیدا نشد" : "هنوز مشتری ثبت نشده است"}
+          <EmptyState icon={filtered ? "filter" : "users"} title={view === "today" && !q && !segmentId && !onlyFavs ? "برای امروز کار پیگیری ندارید" : filtered ? "مشتری مطابق فیلترها پیدا نشد" : "هنوز مشتری ثبت نشده است"}
             action={filtered ? <Button variant="secondary" className="touch" onPress={() => {
               setView("all"); setQ(""); setSegmentId(null); setOnlyFavs(false); stopSelecting();
             }}>
               <Icon name="x" size="sm" /> پاک کردن فیلترها
             </Button> : undefined} />
         ) : null}
-        {!failed && layout === "list" && shown.map(renderCard)}
-        {!failed && layout === "board" && shown.length > 0 && <div className="crm-pipeline">
+        {!failed && view === "today" && shown.length > 0 && (() => {
+          const now = new Date().toISOString();
+          const overdue = shown.filter((row) => row.next_due_at && row.next_due_at < now);
+          const ids = new Set(overdue.map((row) => row.id));
+          const groups = [{ label: "عقب‌افتاده", items: overdue }, { label: "امروز", items: shown.filter((row) => !ids.has(row.id)) }];
+          return groups.map(({ label, items }) =>
+            items.length > 0 && <section className="crm-list" key={label}>
+              <SectionHead as="h3" title={label} className="crm-workspace__section" />{items.map(renderCard)}
+            </section>);
+        })()}
+        {!failed && view !== "today" && !showPipeline && shown.map(renderCard)}
+        {!failed && showPipeline && shown.length > 0 && <div className="crm-pipeline">
           {PIPELINE_LABELS.map((label, index) => {
             const lane = shown.filter((row) => pipelineLane(row) === index);
             return <section key={label} className="crm-pipeline__lane" aria-label={label}>
@@ -274,6 +356,7 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
         <AfterCallFlow
           key={`${call.customerId}-${call.entry}`}
           customerId={call.customerId}
+          taskId={rows.find((row) => row.id === call.customerId && row.next_kind === "call")?.next_task_id}
           entry={call.entry}
           open={call.open}
           onHide={() => setCall((c) => (c ? { ...c, open: false } : c))}
@@ -304,7 +387,10 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
             <button type="button" className="touch" disabled={adding} onClick={() => void addPickedToPlan()}>
               <Icon name="calendar-plus" size="sm" /> {adding ? "در حال افزودن…" : "افزودن به برنامهٔ امروز"}
             </button>
-            {bulk.reps.length > 0 && (
+            <button type="button" className="touch" disabled={adding} onClick={() => setFollowUps(picked)} data-tour="crm:follow-up">
+              <Icon name="phone" size="sm" /> زمان‌بندی پیگیری
+            </button>
+            {(bulk.reps.length > 0 || bulk.groups.length > 0) && (
               <button type="button" className="touch" disabled={adding} onClick={() => setBulkOpen(true)} data-tour="crm:bulk">
                 <Icon name="user" size="sm" /> تغییر گروهی
               </button>
@@ -318,7 +404,11 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
         </div>
       ) : null}
       <BulkEditSheet open={bulkOpen} ids={picked} reps={bulk.reps} groups={bulk.groups} onClose={() => setBulkOpen(false)} onDone={() => { setBulkOpen(false); stopSelecting(); void load(view, q, segmentId); }} />
-      <CustomerSheet customerId={sheet?.id ?? null} fallbackName={sheet?.name} onClose={() => setSheet(null)} />
+      {followUps && <FollowUpSheet ids={followUps} onClose={() => setFollowUps(null)} onDone={() => {
+        setFollowUps(null); stopSelecting(); toast("زمان پیگیری ثبت شد", "success"); void load(view, q, segmentId);
+      }} />}
+    </div>
+      <CustomerSheet customerId={sheet?.id ?? null} fallbackName={sheet?.name} onClose={() => setSheet(null)} placement="crm" onFollowUp={narrow ? undefined : (id) => setFollowUps([id])} />
     </div>
   );
 }

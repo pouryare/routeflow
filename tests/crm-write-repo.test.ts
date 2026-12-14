@@ -180,6 +180,27 @@ describe("createLead", () => {
     expect(r.nextTaskId).toBeNull();
     expect(await row(r.id)).toMatchObject({ lifecycle: "lead", lat: null, lng: null, referred_by_customer_id: null });
   });
+
+  it("saves an existing customer through the short intake without a task", async () => {
+    const r = await createLead(A, { answers: [
+      { step: "record_kind", option: "customer" }, { step: "basics", option: "ok", value: basics("09129990015") },
+      { step: "loc", option: "unknown" }, { step: "type", option: "CAFE" }, { step: "save_customer", option: "save" },
+    ], nowIso: NOW });
+    expect(r.nextTaskId).toBeNull();
+    expect(await row(r.id)).toMatchObject({ lifecycle: "active", sales_stage: "customer", next_task_id: null });
+  });
+
+  it("keeps first-call scheduling on the new lead intake", async () => {
+    const r = await createLead(A, { answers: [
+      { step: "record_kind", option: "lead" }, { step: "src", option: "EXISTING_CUSTOMER" },
+      { step: "basics", option: "ok", value: basics("09129990016") }, { step: "loc", option: "unknown" },
+      { step: "type", option: "CAFE" }, { step: "price", option: "unknown" }, { step: "hours", option: "skip" },
+      { step: "first", option: "call_t10" },
+    ], nowIso: NOW });
+    expect(r.nextTaskId).not.toBeNull();
+    expect(await row(r.id)).toMatchObject({ lifecycle: "lead", next_task_id: r.nextTaskId });
+    expect(await task(r.nextTaskId!)).toMatchObject({ kind: "call" });
+  });
 });
 
 describe("claimBusiness", () => {
