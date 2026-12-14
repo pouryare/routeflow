@@ -57,8 +57,8 @@ class AtomicRefusal {
   constructor(readonly response: NextResponse) {}
 }
 
-export async function onceAtomic(req: NextRequest, run: () => Promise<NextResponse>): Promise<NextResponse> {
-  const key = req.headers.get("idempotency-key");
+export async function onceAtomic(req: NextRequest, run: () => Promise<NextResponse>, binding?: { key: string; fingerprint: string }): Promise<NextResponse> {
+  const key = binding?.key ?? req.headers.get("idempotency-key");
   if (!key || !KEY.test(key)) return await run();
   const session = await getSession(req);
   if (!session) return await run();
@@ -68,11 +68,14 @@ export async function onceAtomic(req: NextRequest, run: () => Promise<NextRespon
       const claimed = await db.prepare(
         `INSERT INTO idempotency_keys (organization_id, key, user_id, path, created_at) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (organization_id, key) DO NOTHING`,
-      ).run(session.organizationId, key, session.user.id, req.nextUrl.pathname, new Date().toISOString());
+      ).run(session.organizationId, key, session.user.id, binding?.fingerprint ?? req.nextUrl.pathname, new Date().toISOString());
       if (!claimed.changes) {
         const prior = await db.prepare(
-          "SELECT status, response_json FROM idempotency_keys WHERE organization_id = ? AND key = ?",
-        ).get(session.organizationId, key) as { status: number | null; response_json: string | null } | undefined;
+          "SELECT status, response_json, path FROM idempotency_keys WHERE organization_id = ? AND key = ?",
+        ).get(session.organizationId, key) as { status: number | null; response_json: string | null; path: string } | undefined;
+        if (binding && prior?.path !== binding.fingerprint) {
+          return NextResponse.json({ ok: false, code: "idempotency_conflict", error: "این شناسه قبلاً برای درخواست دیگری ثبت شده است" }, { status: 409 });
+        }
         if (prior?.status != null && prior.response_json != null) {
           return new NextResponse(prior.response_json, { status: prior.status, headers: { "Content-Type": "application/json", "Idempotent-Replay": "1" } });
         }

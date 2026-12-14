@@ -12,6 +12,7 @@ import { PgBoss } from "pg-boss";
 import type { ConstructorOptions } from "pg-boss";
 import { withDbScope } from "@/lib/database/scope";
 import { allOrgIds } from "@/lib/repo/organizations";
+import { drainWorkflowWebhooks } from "@/lib/repo/workflowWebhooks";
 import { drainEvents } from "@/lib/repo/events";
 import { sweepCompanyRules } from "@/lib/repo/rulesSweep";
 import { purgeLogs } from "@/lib/repo/logRetention";
@@ -70,7 +71,7 @@ export async function startWorker(connectionString = process.env.DATABASE_URL): 
     for (const j of jobs) await withDbScope("system", () => runExportJob((j.data as { id: number }).id));
   });
   await b.work(QUEUES.eventsDrain, async () => {
-    await eachCompany((id) => drainEvents(id));
+    await eachCompany(async (id) => { await drainEvents(id); await drainWorkflowWebhooks(id); });
   });
   await b.work(QUEUES.rulesSweep, async () => {
     await eachCompany((id) => sweepCompanyRules(id));

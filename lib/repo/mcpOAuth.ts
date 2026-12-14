@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { withDbScope } from "@/lib/database/scope";
 import { getDb, type UserRow } from "@/lib/db";
-import { integrationScopesFor, type IntegrationScope } from "@/lib/integrationScopes";
+import { mcpScopesFor, type IntegrationScope } from "@/lib/integrationScopes";
 import { MCP_ACCESS_SECONDS, pkceChallenge, type AuthorizationRequest, type refreshRequest, type tokenRequest } from "@/lib/mcp/oauth";
 import type { Role } from "@/lib/roles";
 import { scopedUserSession, type Session } from "@/lib/session";
@@ -38,7 +38,7 @@ export async function redeemMcpCode(input: NonNullable<ReturnType<typeof tokenRe
     if (!row) return null;
     const { grant_role,grant_scopes,held_roles,...user } = row;
     const roles = held_roles.length ? held_roles : [user.role as Role];
-    const allowed = integrationScopesFor(grant_role);
+    const allowed = mcpScopesFor(grant_role);
     if (!roles.includes(grant_role) || !grant_scopes.every(scope => allowed.includes(scope))) return null;
     const session = await scopedUserSession(user,grant_role,roles);
     const issued = await issueIntegrationKey(session,`MCP · ${input.clientName}`,grant_scopes,MCP_ACCESS_SECONDS/86_400,input.resource);
@@ -71,7 +71,7 @@ export async function rotateMcpToken(input: NonNullable<ReturnType<typeof refres
         AND u.active=1 AND u.must_change_password=0 AND o.active=1 AND o.integrations_enabled
       FOR UPDATE OF k FOR SHARE OF u,o`).get(input.keyId,input.clientId,input.resource,digest(input.refreshToken),new Date(now).toISOString()) as
       { organization_id:number; role:Role; scopes:IntegrationScope[]; mcp_refresh_until:string; held_roles:Role[] } | undefined;
-    if (!grant || !grant.held_roles.includes(grant.role) || !grant.scopes.every(scope => integrationScopesFor(grant.role).includes(scope))) return null;
+    if (!grant || !grant.held_roles.includes(grant.role) || !grant.scopes.every(scope => mcpScopesFor(grant.role).includes(scope))) return null;
     const access = `rfk_${randomSecret()}`, refresh = newRefreshToken(input.keyId);
     const expires = new Date(Math.min(Date.parse(grant.mcp_refresh_until),now + MCP_ACCESS_SECONDS*1000));
     await db.prepare(`UPDATE integration_keys SET token_hash=?,expires_at=?,mcp_refresh_hash=?

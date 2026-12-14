@@ -25,6 +25,8 @@ export const STEP_UP_ACTIONS = {
   order_change_delivered: { label: "لغو یا ویرایش سفارش تحویل‌شده", critical: false },
   payment_edit: { label: "ویرایش یا حذف پرداخت ثبت‌شده", critical: false },
   reopen_period: { label: "بازکردن ماه بسته‌شده", critical: false },
+  api_key_rotate: { label: "جایگزینی کلید API", critical: true, always: true },
+  api_purge_key: { label: "صدور کلید حذف همیشگی", critical: true, always: true },
   hard_delete: { label: "حذف همیشگی", critical: true },
   owner_settings: { label: "تغییر تنظیمات مالک", critical: false },
   second_factor_off: { label: "غیرفعال یا بازنشانی برنامهٔ احراز هویت", critical: true },
@@ -45,7 +47,7 @@ export const alwaysAsked = (action: StepUpAction): boolean => "always" in STEP_U
 /** Whether `role` is asked for a code before `action`. */
 export function needsStepUp(role: string, action: StepUpAction): boolean {
   if ((MANAGE_ROLES as readonly string[]).includes(role) || role === "rep_manager") return true;
-  return action === "payment_edit";
+  return action === "payment_edit" || action === "api_key_rotate";
 }
 
 export interface Trust {

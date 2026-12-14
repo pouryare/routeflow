@@ -1,3 +1,4 @@
+import { tombstone } from "@/lib/repo/tombstones";
 /** Recording an order.
  *
  *  This is the module that replaces the paper slips. Everything it does that looks
@@ -293,16 +294,18 @@ export async function createOrder(
 
   const customer = await db
     .prepare(
-      "SELECT id, group_id, hard_credit_block, credit_limit_toman FROM customers WHERE id = ?"
+      "SELECT id, group_id, hard_credit_block, credit_limit_toman, closed_at FROM customers WHERE id = ?"
     )
     .get(input.customer_id) as
     | {
         group_id: number | null;
         hard_credit_block: number;
         credit_limit_toman: number | null;
+        closed_at: string | null;
       }
     | undefined;
   if (!customer) throw new OrderError("مشتری پیدا نشد");
+  if (customer.closed_at) throw new OrderError("مشتری بایگانی شده است");
 
   // A representative settles in cash or bank cheque and is outside credit control.
   const isRepresentative = !!await db
@@ -786,4 +789,31 @@ export async function productMixFor(
   }
 
   return [...byProduct.values()].sort((a, b) => b.total_toman - a.total_toman);
+}
+
+/** Replace the editable parts of an ordinary draft while holding its state row. */
+export async function editOrderDraft(
+  db: Db, org: number, id: number, input: { notes?: string | null; lines?: LineInput[] },
+) {
+  if (input.notes != null && input.notes.length > MAX_NOTES_LENGTH) throw new OrderError("یادداشت سفارش بیش از حد طولانی است");
+  if (input.lines) assertValidLines(input.lines);
+  return db.tx(async () => {
+    const order = await db.prepare("SELECT status,order_date FROM orders WHERE organization_id=? AND id=? FOR UPDATE")
+      .get(org,id) as { status:string; order_date:string } | undefined;
+    if (!order) return "missing";
+    if (order.status !== "DRAFT") return "not_draft";
+    const stamp = new Date().toISOString();
+    if (input.lines) {
+      const existing = await db.prepare("SELECT id FROM order_lines WHERE order_id=?").all(id);
+      await db.prepare("DELETE FROM order_lines WHERE order_id=?").run(id);
+      for (const line of existing) await tombstone(org,"order_lines",Number(line.id),db);
+      for (const line of input.lines) await insertLine(db,id,order.order_date,line,stamp);
+    }
+    if (input.notes === undefined) {
+      await db.prepare("UPDATE orders SET updated_at=? WHERE organization_id=? AND id=?").run(stamp,org,id);
+    } else {
+      await db.prepare("UPDATE orders SET notes=?,updated_at=? WHERE organization_id=? AND id=?").run(input.notes,stamp,org,id);
+    }
+    return "saved";
+  });
 }

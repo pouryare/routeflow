@@ -80,6 +80,7 @@ export function proxy(req: NextRequest) {
   if (pathname === "/api/mcp" || pathname === "/api/mcp/oauth/token" ||
       pathname === "/.well-known/oauth-protected-resource/api/mcp" || pathname === "/.well-known/oauth-authorization-server" ||
       pathname === "/api/v1/customers" || pathname === "/api/v1/historical-sales/preview" ||
+      pathname === "/api/v1/workflows" || pathname.startsWith("/api/v1/workflows/") ||
       /^\/api\/v1\/customers\/[^/]+\/historical-notes$/.test(pathname)) {
     return NextResponse.next();
   }

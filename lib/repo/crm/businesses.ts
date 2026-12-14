@@ -74,12 +74,12 @@ function viewSql(view: CrmView, session: Session, nowIso: string): { sql: string
     case "my_leads":
       return { sql: `${open} AND c.owner_user_id = ? AND ${STAGE} NOT IN ${CUSTOMER_STAGES_SQL}`, params: [session.user.id] };
     case "my_customers":
-      return { sql: ` AND c.owner_user_id = ? AND ${STAGE} IN ${CUSTOMER_STAGES_SQL}`, params: [session.user.id] };
+      return { sql: `${open} AND c.owner_user_id = ? AND ${STAGE} IN ${CUSTOMER_STAGES_SQL}`, params: [session.user.id] };
     case "unassigned":
       return { sql: `${open} AND c.owner_user_id IS NULL`, params: [] };
     case "at_risk":
       return {
-        sql: ` AND ${STAGE} IN ${CUSTOMER_STAGES_SQL} AND COALESCE(${LAST_ORDER}, '') < ?`,
+        sql: `${open} AND ${STAGE} IN ${CUSTOMER_STAGES_SQL} AND COALESCE(${LAST_ORDER}, '') < ?`,
         params: [new Date(Date.parse(nowIso) - 30 * 86_400_000).toISOString().slice(0, 10)],
       };
     default:

@@ -1,5 +1,6 @@
 import type { Db } from "@/lib/database/client";
 import { getDb } from "@/lib/db";
+import { queueWorkflowWebhooks } from "./workflowWebhooks";
 import { runEventRules } from "./rules";
 
 export interface EventInput {
@@ -43,27 +44,32 @@ export const MAX_EVENT_ATTEMPTS = 6;
 export async function emitEvent(organizationId: number, input: EventInput, db?: Db): Promise<number> {
   const d = db ?? getDb();
   const now = new Date().toISOString();
-  const id = Number(
-    (await d
-      .prepare(
-        `INSERT INTO events
-           (organization_id, kind, entity_type, entity_id, actor_user_id, impersonated_by,
-            metadata_json, occurred_at, created_at, pending)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`
-      )
-      .run(
-        organizationId,
-        input.kind,
-        input.entity_type ?? null,
-        input.entity_id ?? null,
-        input.actor_user_id ?? null,
-        /* Who was really driving, when this happened under Login-As. NULL by default. */
-        input.impersonated_by ?? null,
-        input.metadata ? JSON.stringify(input.metadata) : null,
-        input.occurred_at ?? now,
-        now
-      )).lastInsertRowid
-  );
+  const id = await d.tx(async () => {
+    const id = Number(
+      (await d
+        .prepare(
+          `INSERT INTO events
+             (organization_id, kind, entity_type, entity_id, actor_user_id, impersonated_by,
+              metadata_json, occurred_at, created_at, pending)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, TRUE)`
+        )
+        .run(
+          organizationId,
+          input.kind,
+          input.entity_type ?? null,
+          input.entity_id ?? null,
+          input.actor_user_id ?? null,
+          /* Who was really driving, when this happened under Login-As. NULL by default. */
+          input.impersonated_by ?? null,
+          input.metadata ? JSON.stringify(input.metadata) : null,
+          input.occurred_at ?? now,
+          now
+        )).lastInsertRowid
+    );
+    await queueWorkflowWebhooks(d,organizationId,{ id, kind:input.kind, entityType:input.entity_type ?? null,
+      entityId:input.entity_id ?? null, occurredAt:input.occurred_at ?? now });
+    return id;
+  });
   await react(organizationId, id, d);
   return id;
 }

@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { deriveKey } from "@/lib/auth";
-import { INTEGRATION_SCOPES, integrationScopesFor, type IntegrationScope } from "@/lib/integrationScopes";
+import { MCP_SCOPES, mcpScopesFor, type IntegrationScope } from "@/lib/integrationScopes";
 import type { Session } from "@/lib/session";
 
 export const MCP_ACCESS_SECONDS = 3600;
@@ -34,7 +34,7 @@ function clientFor(clientId: string) {
     const redirectUris = row.redirectUris.filter((uri: unknown): uri is string => typeof uri === "string" && !!validHttpUrl(uri));
     const defaultScopes = row.defaultScopes ?? ["customers:read","orders:read"];
     if (!Array.isArray(defaultScopes) || !defaultScopes.length ||
-      !defaultScopes.every(scope => typeof scope === "string" && Object.hasOwn(INTEGRATION_SCOPES,scope))) return null;
+      !defaultScopes.every(scope => typeof scope === "string" && MCP_SCOPES.includes(scope as IntegrationScope))) return null;
     return { id:clientId, name:row.name as string, redirectUris, defaultScopes:defaultScopes as IntegrationScope[] };
   } catch { return null; }
 }
@@ -55,14 +55,14 @@ export function mcpAuthorizationParameters(params: URLSearchParams): Authorizati
       !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !state || state.length > 200) return null;
   const supplied = params.get("scope");
   const requested = [...new Set(supplied ? supplied.split(/\s+/).filter(Boolean) : client.defaultScopes)];
-  if (!requested.length || !requested.every(scope => Object.hasOwn(INTEGRATION_SCOPES,scope))) return null;
+  if (!requested.length || !requested.every(scope => MCP_SCOPES.includes(scope as IntegrationScope))) return null;
   return { clientId: client.id, clientName: client.name, redirectUri: callback, resource, challenge,
     scopes: requested as IntegrationScope[], state };
 }
 
 export function authorizationRequest(params: URLSearchParams, session: Session): AuthorizationRequest | null {
   const request = mcpAuthorizationParameters(params);
-  const allowed = integrationScopesFor(session.role);
+  const allowed = mcpScopesFor(session.role);
   return request && request.scopes.every(scope => allowed.includes(scope)) ? request : null;
 }
 

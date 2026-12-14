@@ -33,13 +33,11 @@ export async function withIntegration(
     }));
 }
 
-export async function integrationText(req: NextRequest, maxBytes: number): Promise<string | null> {
-  // Bound input before parsing, including requests without Content-Length.
+export async function integrationBytes(req: NextRequest, maxBytes: number): Promise<Buffer | null> {
   const reader = req.body?.getReader();
   if (!reader) return null;
-  const decoder = new TextDecoder();
+  const chunks: Uint8Array[] = [];
   let size = 0;
-  let text = "";
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -49,12 +47,17 @@ export async function integrationText(req: NextRequest, maxBytes: number): Promi
         await reader.cancel();
         return null;
       }
-      text += decoder.decode(value, { stream: true });
+      chunks.push(value);
     }
-    return text + decoder.decode();
+    return Buffer.concat(chunks,size);
   } catch {
     return null;
   }
+}
+
+export async function integrationText(req: NextRequest, maxBytes: number): Promise<string | null> {
+  const body = await integrationBytes(req,maxBytes);
+  return body === null ? null : new TextDecoder().decode(body);
 }
 
 export async function integrationInput(req: NextRequest): Promise<Record<string, unknown> | null> {
