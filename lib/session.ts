@@ -49,8 +49,15 @@ export type Guard = { ok: true; session: Session } | { ok: false; response: Next
  *  SQLite is local and this is a primary-key lookup, so the cost is microseconds. That is
  *  also why this cannot live in proxy.ts: middleware has no safe route to the database.
  */
+// Only a server-created request dispatched by the versioned API can carry this binding.
+const workflowSessions = new WeakMap<NextRequest, Session>();
+
+export function bindWorkflowSession(request: NextRequest, session: Session) {
+  workflowSessions.set(request, session);
+}
+
 export async function getSession(req: NextRequest): Promise<Session | null> {
-  return await getSessionFromCookies(req.cookies.get(COOKIE_NAME)?.value);
+  return workflowSessions.get(req) ?? await getSessionFromCookies(req.cookies.get(COOKIE_NAME)?.value);
 }
 
 /** The same resolution, entered from a raw cookie value rather than a NextRequest.

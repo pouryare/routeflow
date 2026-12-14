@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { integrationError, integrationInput, integrationJson, isIntegrationKeyId } from "@/lib/integrationHttp";
-import { DEFAULT_INTEGRATION_KEY_DAYS, MAX_INTEGRATION_KEY_DAYS, integrationScopesFor, INTEGRATION_ROLES, type IntegrationScope } from "@/lib/integrationScopes";
-import { integrationKeys, integrationsEnabled, issueIntegrationKey, revokeIntegrationKey } from "@/lib/repo/integrationKeys";
+import { DEFAULT_INTEGRATION_KEY_DAYS, MAX_INTEGRATION_KEY_DAYS, PERMANENT_DELETE_SCOPE, integrationScopesFor, INTEGRATION_ROLES, type IntegrationScope } from "@/lib/integrationScopes";
+import { integrationKeys, integrationsEnabled, issueIntegrationKey, renameIntegrationKey, revokeIntegrationKey, rotateIntegrationKey } from "@/lib/repo/integrationKeys";
 import { guardStepUp } from "@/lib/repo/stepUp";
 import { requireRole, type Session } from "@/lib/session";
 import { withDbActor, withDbScope } from "@/lib/database/scope";
@@ -30,6 +30,18 @@ export const POST = (req: NextRequest) => self(req, async session => {
       : integrationError(404, "key_not_found", "کلید پیدا نشد");
   }
   const name = typeof data?.name === "string" ? data.name.trim() : "";
+  if (data?.action === "rename" && isIntegrationKeyId(data.id) && name && name.length <= 80) {
+    return await renameIntegrationKey(session,data.id,name)
+      ? integrationJson({ ok:true })
+      : integrationError(404,"key_not_found","کلید پیدا نشد");
+  }
+  if (data?.action === "rotate" && isIntegrationKeyId(data.id)) {
+    const stepUp = await guardStepUp(req,session,"api_key_rotate");
+    if (stepUp) return stepUp;
+    const replacement = await rotateIntegrationKey(session,data.id);
+    return replacement ? integrationJson({ ok:true,...replacement },201)
+      : integrationError(409,"key_rotation_failed","کلید قابل جایگزینی نیست");
+  }
   const allowed = integrationScopesFor(session.role);
   const scopes = data?.scopes;
   const days = data?.expiresInDays === undefined ? DEFAULT_INTEGRATION_KEY_DAYS : data.expiresInDays;
@@ -38,7 +50,7 @@ export const POST = (req: NextRequest) => self(req, async session => {
       scopes.length > allowed.length || !scopes.every(scope => allowed.includes(scope)) || new Set(scopes).size !== scopes.length) {
     return integrationError(400, "invalid_key_request", "نام، مدت اعتبار و دسترسی‌های کلید را بررسی کنید");
   }
-  const stepUp = await guardStepUp(req, session, "owner_settings");
+  const stepUp = await guardStepUp(req, session, scopes.includes(PERMANENT_DELETE_SCOPE) ? "api_purge_key" : "owner_settings");
   if (stepUp) return stepUp;
   const created = await issueIntegrationKey(session, name, scopes as IntegrationScope[], days);
   return created ? integrationJson({ ok: true, ...created }, 201)

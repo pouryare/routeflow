@@ -8,7 +8,7 @@ import { OrderError, snapshotLine } from "@/lib/orders";
 import { isValidPacks } from "@/lib/orderLimits";
 import { INTEGRATION_ROLES } from "@/lib/integrationScopes";
 import { isPhoneSales, type Role } from "@/lib/roles";
-import { scopedUserSession, type Session } from "@/lib/session";
+import { isCrmManager, scopedUserSession, type Session } from "@/lib/session";
 import { findUserById } from "@/lib/users";
 import { getBusiness } from "./crm/businesses";
 import { createLead } from "./crm/write";
@@ -43,8 +43,7 @@ export async function quoteMcpOrderLine(org: number, on: string, line: { product
   }
 }
 
-async function postContact(session: Session, proposal: Review, draftId: string): Promise<DraftResult> {
-  const data = object(proposal.draft);
+export async function createContactFromEvidence(session: Session, data: Record<string, unknown>, source: string, clientId?: string, asCustomer = false) {
   const name = text(data.name,"business name",200);
   const phone = data.phone == null ? null : text(data.phone,"phone",60);
   const address = data.address == null ? null : text(data.address,"address",400);
@@ -54,15 +53,20 @@ async function postContact(session: Session, proposal: Review, draftId: string):
   // Reuse the CRM activity, generated customer code and duplicate-phone validation.
   // The approval does not imply the owner already contacted this lead.
   const answers: FlowAnswer[] = [
-    { step:"src",option:"OTHER" }, { step:"other",option:"ok",value:proposal.source },
+    { step:"src",option:"OTHER" }, { step:"other",option:"ok",value:source },
     { step:"basics",option:"ok",value:JSON.stringify({ name,phone }) },
     { step:"loc",option:pinned ? "map" : "unknown" },
     ...(pinned ? [{ step:"pin",option:"ok",value:JSON.stringify({lat,lng,address,precision:"approx"}) }] : []),
     { step:"type",option:"OTHER" }, { step:"price",option:"unknown" }, { step:"hours",option:"skip" },
-    { step:"assign",option:"me" }, { step:"relationship",option:"lead" },
-    { step:"first",option:phone ? "call_today" : pinned ? "driver" : "no_followup" },
+    ...(isCrmManager(session.role) ? [{ step:"assign",option:"me" }] : []),
+    { step:"relationship",option:asCustomer ? "customer" : "lead" },
+    ...(asCustomer ? [] : [{ step:"first",option:phone ? "call_today" : pinned ? "driver" : "no_followup" }]),
   ];
-  const saved = await createLead(session,{ answers,clientUuid:draftId,approvedDraft:{address} });
+  return createLead(session,{ answers,clientUuid:clientId,approvedDraft:{address} });
+}
+
+async function postContact(session: Session, proposal: Review, draftId: string): Promise<DraftResult> {
+  const saved = await createContactFromEvidence(session,object(proposal.draft),proposal.source,draftId);
   return { ids:[saved.id],recordType:"lead" };
 }
 

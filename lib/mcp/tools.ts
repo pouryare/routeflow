@@ -1,4 +1,4 @@
-import { INTEGRATION_SCOPES, type IntegrationScope } from "@/lib/integrationScopes";
+import { MCP_SCOPES, type IntegrationScope } from "@/lib/integrationScopes";
 import { isIntegrationKeyId } from "@/lib/integrationHttp";
 import { parseHistoricalSale } from "@/lib/historicalSale";
 import { draftContact, draftOrder, draftPurchase } from "@/lib/repo/mcpDrafts";
@@ -57,7 +57,7 @@ function tool(scope: IntegrationScope | readonly IntegrationScope[], description
 
 const salesDraftScopes = ["drafts:sales", "history:proposals"] as const;
 const tools: Record<string, Tool> = {
-  get_my_profile: tool(Object.keys(INTEGRATION_SCOPES) as IntegrationScope[], "Verify which RouteFlow staff account and company this connection is using.",
+  get_my_profile: tool(MCP_SCOPES, "Verify which RouteFlow staff account and company this connection is using.",
     {}, [], async s => ({ userId:s.user.id, name:s.user.display_name, role:s.role, companyId:s.organizationId })),
   find_products: tool(["drafts:sales", "operations:read", "history:proposals"], "Find active products and packaging by name or SKU, with the catalogue price on a date. Order drafts calculate quantity-dependent pricing.",
     { query:str, on:date }, [], (s,a) => findMcpProducts(s,a.query === undefined ? "" : text(a.query,"product query",100),a.on === undefined ? tehranTodayIso() : day(a.on))),

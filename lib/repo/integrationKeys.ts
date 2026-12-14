@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { getDb, type UserRow } from "@/lib/db";
 import { withDbScope } from "@/lib/database/scope";
-import { integrationScopesFor, type IntegrationScope } from "@/lib/integrationScopes";
+import { integrationScopesFor, mcpScopesFor, type IntegrationScope } from "@/lib/integrationScopes";
 import { scopedUserSession, type Session } from "@/lib/session";
 import type { Role } from "@/lib/roles";
 
@@ -32,6 +32,8 @@ export async function integrationKeys(org: number, userId: number | null) {
 }
 
 export async function issueIntegrationKey(session: Session, name: string, scopes: IntegrationScope[], expiresInDays: number, mcpResource: string | null = null) {
+  const admitted = mcpResource ? mcpScopesFor(session.role) : integrationScopesFor(session.role);
+  if (!scopes.length || !scopes.every(scope => admitted.includes(scope))) return null;
   const db = getDb();
   return db.tx(async () => {
     const org = session.organizationId;
@@ -56,6 +58,32 @@ export async function revokeIntegrationKey(session: Session, id: string, company
     WHERE organization_id=? AND id=?::uuid AND revoked_at IS NULL ${companyWide ? "" : "AND user_id=?"}`)
     .run(...(companyWide ? values : [...values, session.user.id]));
   return result.changes === 1;
+}
+
+export async function renameIntegrationKey(session: Session, id: string, name: string) {
+  const result = await getDb().prepare(`UPDATE integration_keys SET name=? WHERE organization_id=? AND user_id=?
+    AND id=?::uuid AND revoked_at IS NULL AND mcp_resource IS NULL`).run(name,session.organizationId,session.user.id,id);
+  return result.changes === 1;
+}
+
+export async function rotateIntegrationKey(session: Session, id: string) {
+  const db = getDb();
+  return db.tx(async () => {
+    const existing = await db.prepare(`SELECT name,role,scopes,expires_at FROM integration_keys
+      WHERE organization_id=? AND user_id=? AND id=?::uuid AND revoked_at IS NULL AND mcp_resource IS NULL
+        AND expires_at>? AND token_version=? FOR UPDATE`)
+      .get(session.organizationId,session.user.id,id,new Date().toISOString(),session.user.token_version) as
+      { name:string; role:Role; scopes:IntegrationScope[]; expires_at:string } | undefined;
+    if (!existing || existing.role !== session.role) return null;
+    const remainingDays = (Date.parse(existing.expires_at) - Date.now()) / 86_400_000;
+    if (remainingDays <= 0) return null;
+    const replacement = await issueIntegrationKey(session,existing.name,existing.scopes,remainingDays);
+    if (!replacement) return null;
+    await db.prepare("UPDATE integration_keys SET expires_at=? WHERE id=?::uuid AND organization_id=?")
+      .run(existing.expires_at,replacement.id,session.organizationId);
+    await revokeIntegrationKey(session,id,false);
+    return { ...replacement,expiresAt:existing.expires_at };
+  });
 }
 
 export async function authenticateIntegrationKey(key: string) {

@@ -2630,6 +2630,26 @@ export interface WeatherSnapshots {
   wind_kmh: number | null;
 }
 
+export interface WorkflowWebhookDeliveries {
+  attempts: Generated<number>;
+  body: string;
+  delivered_at: string | null;
+  event_id: number;
+  id: Generated<number>;
+  next_attempt_at: string;
+  organization_id: number;
+  webhook_id: string;
+}
+
+export interface WorkflowWebhooks {
+  created_at: string;
+  destination: string;
+  id: string;
+  kinds: string[];
+  organization_id: number;
+  revoked_at: string | null;
+}
+
 export interface YearCloses {
   closed_at: string;
   closed_by: number;
@@ -2833,5 +2853,7 @@ export interface DB {
   vehicles: Vehicles;
   visit_plans: VisitPlans;
   weather_snapshots: WeatherSnapshots;
+  workflow_webhook_deliveries: WorkflowWebhookDeliveries;
+  workflow_webhooks: WorkflowWebhooks;
   year_closes: YearCloses;
 }

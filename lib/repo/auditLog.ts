@@ -62,6 +62,11 @@ export async function recordUserAccessChange(input: {
     input.actorId, input.impersonatorId ?? null, new Date().toISOString());
 }
 
+export async function recordPermanentDeletion(org: number, actor: number, table: string, id: number, reason: string) {
+  await getDb().prepare(`INSERT INTO audit_log (organization_id,table_name,row_id,op,changes_json,actor_user_id,created_at)
+    VALUES (?,?,?,'delete',?,?,?)`).run(org,table,id,JSON.stringify({ reason: { new: reason } }),actor,new Date().toISOString());
+}
+
 const NAME_SQL = {
   user: "SELECT id, display_name AS name FROM users WHERE organization_id = ? AND id IN",
   group: "SELECT id, name FROM groups WHERE organization_id = ? AND id IN",

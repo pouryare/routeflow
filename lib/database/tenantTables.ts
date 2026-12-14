@@ -45,6 +45,8 @@ export const TENANT_TABLES = [
   "integration_keys",
   "integration_corrections",
   "mcp_authorization_codes",
+  "workflow_webhooks",
+  "workflow_webhook_deliveries",
   "private_categories",
   "problem_reports",
   "groups",
