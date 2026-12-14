@@ -37,6 +37,8 @@ Run the applicable checks together after implementation when the task is a batch
 
 When the Skeletons workflow pushes a capture commit, fetch the PR branch and incorporate the bot commit before pushing a fix. Compare the failed job's head SHA with the current PR head when diagnosing results. The capture and ordinary CI jobs have separate results. Evaluate CI on the final head before merging when merge is in scope.
 
+Before tagging, confirm which requested changes this version ships. Check that the intended implementation commits or their merged changes are present in the exact commit being tagged. A local or pushed feature branch alone does not place its changes in a release. State any requested work that is deferred or excluded before publishing.
+
 ## Preline migration
 
 Use the selected Preline blocks and demo background and accent colors on migrated routes. Use native elements first, and consult the [WAI-ARIA 1.3 Working Draft](https://www.w3.org/TR/wai-aria-1.3/) and [ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/patterns/) for semantics and keyboard behavior. Verify focus and announcements in the running app.
