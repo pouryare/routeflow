@@ -1034,6 +1034,9 @@ export interface IntegrationKeys {
   expires_at: string;
   id: string;
   last_used_at: string | null;
+  mcp_client_id: string | null;
+  mcp_refresh_hash: string | null;
+  mcp_refresh_until: string | null;
   mcp_resource: string | null;
   name: string;
   organization_id: number;

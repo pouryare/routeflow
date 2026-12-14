@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { namesDemoRecord } from "@/lib/tutorials/pretend";
+import { isMcpGateway } from "@/lib/mcp/gateway";
 import { COOKIE_NAME, parseSessionToken } from "./lib/auth";
 import { isAccountantPath, isShareholderPath, isVanRole, MANAGE_ROLES, OWNER_ROLES } from "@/lib/roles";
 
@@ -39,6 +40,13 @@ function isPasswordChangePath(pathname: string): boolean {
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  if (isMcpGateway(req.headers)) {
+    if (pathname === "/mcp/authorize" || pathname === "/api/mcp" || pathname === "/api/mcp/oauth/token" ||
+      pathname === "/.well-known/oauth-protected-resource/api/mcp" || pathname === "/.well-known/oauth-authorization-server" ||
+      pathname.startsWith("/_next/static/") || pathname.startsWith("/fonts/")) return NextResponse.next();
+    return new NextResponse(null, { status: 404 });
+  }
 
   // Map tiles are OpenStreetMap's open data; served without a session so the CDN can cache them.
   if (PUBLIC_PATHS.some((p) => pathname === p) || pathname.startsWith("/_next") || pathname.startsWith("/api/map/tiles/")) {

@@ -7,6 +7,7 @@ process.env.ROUTEFLOW_DB_PATH = `mcp-${randomUUID()}`;
 process.env.SESSION_SECRET = "mcp-staging-test-secret";
 process.env.ROUTEFLOW_MCP_ORIGIN = "https://routeflow.test";
 process.env.ROUTEFLOW_MCP_CLIENTS = JSON.stringify([{ id: "fixture", name: "Fixture client", redirectUris: ["https://client.test/callback"] }]);
+const { proxy } = await import("@/proxy");
 const { getDb } = await import("@/lib/db");
 const { POST: mcp } = await import("@/app/api/mcp/route");
 const { POST: consent } = await import("@/app/api/mcp/oauth/consent/route");
@@ -75,7 +76,7 @@ it("authorizes an audience-bound MCP client and revalidates a receipt through th
   expect((await token(formReq("/api/mcp/oauth/token",wrong))).status).toBe(400);
   const tokenResponse = await token(formReq("/api/mcp/oauth/token",exchange));
   expect(tokenResponse.status).toBe(200);
-  const { access_token:key } = await tokenResponse.json();
+  const { access_token:key, refresh_token:refreshToken } = await tokenResponse.json();
   expect((await token(formReq("/api/mcp/oauth/token",exchange))).status).toBe(400);
   expect((await lookup(jsonReq("/api/v1/customers?q=MCP","GET",{authorization:`Bearer ${key}`}))).status).toBe(401);
   expect((await rpc("tools/list",{},undefined)).status).toBe(401);
@@ -137,9 +138,37 @@ it("authorizes an audience-bound MCP client and revalidates a receipt through th
   expect((await call("confirmed_source_currency",{sourceKey:"sales-workbook-1"},key)).structuredContent)
     .toMatchObject({confirmed:{currency:"rial",source:"Sales workbook"}});
 
+  const refresh = new URLSearchParams({grant_type:"refresh_token",client_id:"fixture",resource,refresh_token:refreshToken});
+  const renew = () => token(formReq("/api/mcp/oauth/token",refresh));
+  const renewals = await Promise.all([renew(),renew()]);
+  expect(renewals.map(r => r.status).sort()).toEqual([200,400]);
+  const renewed = await renewals.find(r => r.ok)!.json();
+  expect(renewed.refresh_token).not.toBe(refreshToken);
+  expect((await rpc("tools/list",{},key)).status).toBe(401);
+  expect((await rpc("tools/list",{},renewed.access_token)).status).toBe(200);
+
   const row = await db.prepare("SELECT id FROM integration_keys WHERE organization_id=1 AND mcp_resource IS NOT NULL").get();
   expect((await manageKey(jsonReq("/api/me/api-keys","POST",browser,{action:"revoke",id:row?.id}))).status).toBe(200);
-  expect((await rpc("tools/list",{},key)).status).toBe(401);
+  expect((await rpc("tools/list",{},renewed.access_token)).status).toBe(401);
+  refresh.set("refresh_token",renewed.refresh_token);
+  expect((await renew()).status).toBe(400);
+
+  try {
+    process.env.ROUTEFLOW_MCP_COMPANY_SIGN_IN = "1";
+    process.env.MAIN_HOST = "admin.routeflow.test";
+    const gatewayRequest = (path:string) => new NextRequest(`https://routeflow.test${path}`,{headers:{host:"routeflow.test"}});
+    expect(proxy(gatewayRequest("/mcp/authorize")).status).toBe(200);
+    expect(proxy(gatewayRequest("/login")).status).toBe(404);
+    const tenant = new NextRequest(`https://company.routeflow.test/mcp/authorize?${authz}`,{headers:{host:"company.routeflow.test"}});
+    expect(new URL(proxy(tenant).headers.get("location")!).searchParams.get("next")).toContain("client_id=fixture");
+    await db.prepare("INSERT INTO company_domains (organization_id,hostname,status,created_at) VALUES (1,'company.routeflow.test','active',?)").run(stamp);
+    const tenantConsent = (host:string) => consent(formReq("/api/mcp/oauth/consent",authz,{cookie,host,origin:`https://${host}`}));
+    expect((await tenantConsent("admin.routeflow.test")).status).toBe(403);
+    expect((await tenantConsent("company.routeflow.test")).status).toBe(303);
+  } finally {
+    delete process.env.ROUTEFLOW_MCP_COMPANY_SIGN_IN;
+    delete process.env.MAIN_HOST;
+  }
 });
 
 
@@ -173,6 +202,7 @@ async function exerciseDraftApprovals({ customer, product, key, browser, stamp }
     VALUES (?,'Box',1,?) RETURNING id`).get(product,stamp))?.id);
   const price = Number((await db.prepare(`INSERT INTO product_prices (product_id,packaging_id,price_toman,valid_from,created_at)
     VALUES (?,?,500000,?,?) RETURNING id`).get(product,packaging,on,stamp))?.id);
+  expect((await call("find_products",{query:"MCP-P",on},key)).structuredContent.products).toMatchObject([{id:product,packagings:[{id:packaging,basePriceToman:500_000}]}]);
   const orderInput = {customerId:customer,on,source:"Order conversation",lines:[{productId:product,packagingId:packaging,packs:2}]};
   const orderDraft = (await call("draft_order",orderInput,key)).structuredContent;
   expect(orderDraft.payload.draft.lines).toMatchObject([{unitPriceToman:500_000}]);
@@ -181,11 +211,27 @@ async function exerciseDraftApprovals({ customer, product, key, browser, stamp }
   await db.prepare("UPDATE product_prices SET price_toman=600000 WHERE id=?").run(price);
   expect((await approve(orderDraft.id)).status).toBe(409);
   expect(await orders()).toEqual([]);
-  const fresh = (await call("draft_order",orderInput,key)).structuredContent;
+  const salesperson = Number((await db.prepare(`INSERT INTO users (organization_id,username,password_hash,display_name,role,created_at)
+    VALUES (1,'mcp-rep','x','Sales rep','phone_sales',?) RETURNING id`).get(stamp))?.id);
+  await db.prepare("UPDATE customers SET owner_user_id=? WHERE id=?").run(salesperson,customer);
+  const repCookie = createSessionToken({uid:salesperson,role:"phone_sales",gid:null,oid:1,tv:0,name:"Sales rep"});
+  const repHeaders = {...browser,cookie:`${COOKIE_NAME}=${repCookie}`};
+  const keyResponse = await manageKey(jsonReq("/api/me/api-keys","POST",repHeaders,
+    {action:"issue",name:"Staff connector",scopes:["drafts:sales","orders:read"],expiresInDays:60}));
+  expect(keyResponse.status).toBe(201);
+  const { key:repKey } = await keyResponse.json();
+  const available = (await (await rpc("tools/list",{},repKey)).json()).result.tools.map((tool:{name:string})=>tool.name);
+  expect(available).toContain("draft_order");
+  expect(available).not.toContain("draft_purchase");
+  expect((await call("get_my_profile",{},repKey)).structuredContent).toMatchObject({userId:salesperson,companyId:1,role:"phone_sales"});
+  expect((await call("sales_draft_status",{proposalId:orderDraft.id},repKey)).isError).toBe(true);
+  const fresh = (await call("draft_order",orderInput,repKey)).structuredContent;
   expect(fresh.id).not.toBe(orderDraft.id);
   const order = await approveTwice(fresh.id);
   expect(order).toMatchObject({recordType:"order",status:"DRAFT"});
   expect(await orders()).toEqual([{id:order.ids[0],status:"DRAFT"}]);
+  expect((await call("recent_orders",{customerId:customer},repKey)).structuredContent.orders).toMatchObject([{id:order.ids[0],status:"DRAFT"}]);
+  expect((await call("sales_draft_status",{proposalId:fresh.id},repKey)).structuredContent).toMatchObject({decision:"posted",result:{ids:order.ids}});
   expect(await db.prepare("SELECT unit_price_toman FROM order_lines WHERE order_id=?").get(order.ids[0]))
     .toMatchObject({unit_price_toman:600_000});
 
@@ -200,6 +246,7 @@ async function exerciseDraftApprovals({ customer, product, key, browser, stamp }
   expect(await purchases()).toEqual([]);
   const purchase = await approveTwice(purchaseDraft.id);
   expect(purchase).toMatchObject({recordType:"purchase"});
+  expect(await db.prepare("SELECT count(*) AS n FROM journals WHERE source_type='PURCHASE' AND source_id=?").get(purchase.ids[0])).toMatchObject({n:1});
   expect(await purchases()).toEqual([{id:purchase.ids[0]}]);
   expect(await db.prepare("SELECT base_qty FROM stock_movements WHERE product_id=? AND kind='PURCHASE_IN'").all(product))
     .toEqual([{base_qty:3}]);

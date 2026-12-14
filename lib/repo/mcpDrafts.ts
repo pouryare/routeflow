@@ -28,7 +28,8 @@ export async function draftContact(session: Session, key: string, args: Record<s
   const lat = typeof args.lat === "number" && Number.isFinite(args.lat) && args.lat > 24 && args.lat < 40 ? args.lat : null;
   const lng = typeof args.lng === "number" && Number.isFinite(args.lng) && args.lng > 44 && args.lng < 64 ? args.lng : null;
   if ((args.lat !== undefined || args.lng !== undefined) && (lat === null || lng === null)) throw new ToolInputError("Invalid coordinates.");
-  const duplicates = (await findDuplicates(session,{ name,phone,lat,lng })).slice(0,25);
+  const duplicates = (await findDuplicates(session,{ name,phone,lat,lng })).slice(0,25)
+    .map(match => match.reachable ? match : { kind:match.kind,reachable:false });
   return stageCorrection(session,key,{ kind:"review_question",subject:"new_contact",date:tehranTodayIso(),
     source:text(args.source,"contact evidence",500),question:"Review possible duplicates before approving creation of a CRM lead.",
     draft:{ name,phone,address,lat,lng,duplicates } });

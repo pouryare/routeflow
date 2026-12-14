@@ -10,6 +10,7 @@ export const INTEGRATION_SCOPES = {
   "finance:reconcile": "تطبیق حساب مشتریان",
   "operations:read": "مشاهدهٔ موجودی و نرخ‌ها",
   "payroll:read": "مشاهدهٔ سوابق و پورسانت",
+  "drafts:sales": "پیشنهاد مخاطب و سفارش",
   "history:proposals": "پیشنهاد اصلاح تاریخی",
   "history:notes": "ثبت یادداشت تاریخی",
   "history:sales-preview": "پیش‌نمایش فروش تاریخی",
@@ -19,6 +20,6 @@ export type IntegrationScope = keyof typeof INTEGRATION_SCOPES;
 export function integrationScopesFor(role: Role): IntegrationScope[] {
   if (!INTEGRATION_ROLES.includes(role)) return [];
   return role === "owner"
-    ? ["customers:read", "orders:read", "finance:reconcile", "operations:read", "payroll:read", "history:proposals", "history:notes", "history:sales-preview"]
-    : ["customers:read", "orders:read", "history:notes"];
+    ? ["customers:read", "orders:read", "finance:reconcile", "operations:read", "payroll:read", "drafts:sales", "history:proposals", "history:notes", "history:sales-preview"]
+    : ["customers:read", "orders:read", "drafts:sales", "history:notes"];
 }

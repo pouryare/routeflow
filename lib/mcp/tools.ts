@@ -1,13 +1,13 @@
-import type { IntegrationScope } from "@/lib/integrationScopes";
+import { INTEGRATION_SCOPES, type IntegrationScope } from "@/lib/integrationScopes";
 import { isIntegrationKeyId } from "@/lib/integrationHttp";
 import { parseHistoricalSale } from "@/lib/historicalSale";
 import { draftContact, draftOrder, draftPurchase } from "@/lib/repo/mcpDrafts";
 import { timelineFor } from "@/lib/repo/crm/profile";
 import { recordHistoricalNote } from "@/lib/repo/crm/historicalNote";
 import { previewSaleBatchForApproval } from "@/lib/repo/historicalSaleBatchApprovals";
-import { confirmedSourceCurrency, correctionStatus, salesBatchStatus, stageCorrection } from "@/lib/repo/integrationCorrections";
+import { confirmedSourceCurrency, correctionStatus, ownSalesDraftStatus, salesBatchStatus, stageCorrection } from "@/lib/repo/integrationCorrections";
 import {
-  customerReconciliation, findMcpCustomers, historicalStaffFor, historicalSupplierQuotes,
+  customerReconciliation, findMcpCustomers, findMcpProducts, findMcpSuppliers, recentMcpOrders, historicalStaffFor, historicalSupplierQuotes,
   mcpCommission, mcpExceptions, mcpFollowUps, mcpPriceOnDay, orderEvidence, receiptAllocationContext, traceMcpStock,
 } from "@/lib/repo/mcpReads";
 import type { Session } from "@/lib/session";
@@ -19,7 +19,7 @@ type Schema = Record<string, unknown>;
 type Args = Record<string, unknown>;
 type Run = (session: Session, input: Args, credentialId: string) => Promise<unknown>;
 type Tool = {
-  scope: IntegrationScope;
+  scopes: readonly IntegrationScope[];
   description: string;
   inputSchema: Schema;
   annotations: { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: boolean };
@@ -50,12 +50,29 @@ const sale = { type: "object", required: ["customerId", "facilityId", "salespers
       required: ["date", "amountToman", "method", "reference"] },
   },
 };
-function tool(scope: IntegrationScope, description: string, properties: Record<string, Schema>, required: string[], run: Run, readOnly = true): Tool {
-  return { scope, description, inputSchema: { type: "object", properties, required, additionalProperties: false },
+function tool(scope: IntegrationScope | readonly IntegrationScope[], description: string, properties: Record<string, Schema>, required: string[], run: Run, readOnly = true): Tool {
+  return { scopes: typeof scope === "string" ? [scope] : scope, description, inputSchema: { type: "object", properties, required, additionalProperties: false },
     annotations: { readOnlyHint: readOnly, destructiveHint: false, openWorldHint: false }, run };
 }
 
+const salesDraftScopes = ["drafts:sales", "history:proposals"] as const;
 const tools: Record<string, Tool> = {
+  get_my_profile: tool(Object.keys(INTEGRATION_SCOPES) as IntegrationScope[], "Verify which RouteFlow staff account and company this connection is using.",
+    {}, [], async s => ({ userId:s.user.id, name:s.user.display_name, role:s.role, companyId:s.organizationId })),
+  find_products: tool(["drafts:sales", "operations:read", "history:proposals"], "Find active products and packaging by name or SKU, with the catalogue price on a date. Order drafts calculate quantity-dependent pricing.",
+    { query:str, on:date }, [], (s,a) => findMcpProducts(s,a.query === undefined ? "" : text(a.query,"product query",100),a.on === undefined ? tehranTodayIso() : day(a.on))),
+  find_suppliers: tool(["operations:read", "history:proposals"], "Find active suppliers by name before drafting a purchase.",
+    { query:str }, [], (s,a) => findMcpSuppliers(s,a.query === undefined ? "" : text(a.query,"supplier query",100))),
+  recent_orders: tool("orders:read", "List up to 20 recent visible orders, optionally for one customer.",
+    { customerId:integer }, [], (s,a) => recentMcpOrders(s,a.customerId === undefined ? undefined : id(a.customerId,"customer ID"))),
+  sales_draft_status: tool(salesDraftScopes, "Read the decision and resulting IDs for a contact or order draft you submitted.",
+    { proposalId:uuid }, ["proposalId"], async (s,a) => {
+      if (!isIntegrationKeyId(a.proposalId)) throw new ToolInputError("Invalid proposal ID.");
+      const result = await ownSalesDraftStatus(s,a.proposalId);
+      if (!result) throw new ToolInputError("Proposal not found.");
+      return result;
+    }),
+
   find_customer: tool("customers:read", "Find visible RouteFlow customers by name, phone, area or address. Use returned application IDs.", { query: str }, ["query"],
     (s, a) => findMcpCustomers(s, text(a.query, "query", 100))),
   customer_notes: tool("customers:read", "Read dated CRM activities for a visible customer.", { customerId: integer, before: str }, ["customerId"],
@@ -112,10 +129,10 @@ const tools: Record<string, Tool> = {
       if (!batch) throw new ToolInputError("Batch not found.");
       return batch;
     }),
-  draft_contact: tool("history:proposals", "Prepare a contact for owner approval. RouteFlow checks possible duplicates and creates a lead with a generated ID on approval.",
+  draft_contact: tool(salesDraftScopes, "Prepare a contact for owner approval. RouteFlow checks possible duplicates and creates a lead with a generated ID on approval.",
     { name: str, phone: str, address: str, lat: { type: "number" }, lng: { type: "number" }, source: str },
     ["name", "source"], (s, a, key) => draftContact(s, key, a), false),
-  draft_order: tool("history:proposals", "Prepare an order for owner approval using catalogue prices for the selected date. Approval creates an ordinary draft order.",
+  draft_order: tool(salesDraftScopes, "Prepare an order for owner approval using catalogue prices for the selected date. Approval creates an ordinary draft order.",
     { customerId: integer, on: date, source: str, lines: { type: "array", items: { type: "object",
       required: ["productId", "packagingId", "packs"], properties: { productId: integer, packagingId: integer, packs: { type: "number" } },
     } } }, ["customerId", "on", "source", "lines"], (s, a, key) => draftOrder(s, key, a), false),
@@ -149,12 +166,12 @@ const tools: Record<string, Tool> = {
 };
 
 export function availableMcpTools(scopes: IntegrationScope[]) {
-  return Object.entries(tools).filter(([, tool]) => scopes.includes(tool.scope)).map(([name, item]) => ({
+  return Object.entries(tools).filter(([, tool]) => tool.scopes.some(scope => scopes.includes(scope))).map(([name, item]) => ({
     name, description: item.description, inputSchema: item.inputSchema, annotations: item.annotations,
   }));
 }
 
 export function mcpTool(name: unknown, scopes: IntegrationScope[]) {
   if (typeof name !== "string" || !Object.hasOwn(tools, name)) return null;
-  return scopes.includes(tools[name].scope) ? tools[name] : null;
+  return tools[name].scopes.some(scope => scopes.includes(scope)) ? tools[name] : null;
 }

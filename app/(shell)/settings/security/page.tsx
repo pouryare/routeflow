@@ -1,3 +1,4 @@
+import { mcpResource } from "@/lib/mcp/oauth";
 import IntegrationKeysPanel from "@/components/IntegrationKeysPanel";
 import { integrationScopesFor } from "@/lib/integrationScopes";
 import { integrationsEnabled, integrationKeys } from "@/lib/repo/integrationKeys";
@@ -74,7 +75,7 @@ export default async function SecuritySettingsPage({
       {!impersonating && <ChangePasswordSection />}
       {!impersonating && <SecondFactorSection />}
       {!impersonating && integrationScopes.length > 0 && <IntegrationKeysPanel scopes={integrationScopes}
-        initialEnabled={await integrationsEnabled(session.organizationId)}
+        mcpUrl={mcpResource()} initialEnabled={await integrationsEnabled(session.organizationId)}
         initialKeys={await integrationKeys(session.organizationId, session.user.id)} />}
       {!impersonating && isOwner(session.role) && <StepUpSwitch initial={await stepUpRequiredFor(session.organizationId)} />}
       <section className="card mt-[var(--space-4)] flex flex-col gap-[var(--space-3)] p-[var(--space-4)]" dir="rtl">

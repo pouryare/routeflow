@@ -2,15 +2,18 @@ import { createHash, randomBytes } from "node:crypto";
 import { withDbScope } from "@/lib/database/scope";
 import { getDb, type UserRow } from "@/lib/db";
 import { integrationScopesFor, type IntegrationScope } from "@/lib/integrationScopes";
-import { MCP_ACCESS_SECONDS, pkceChallenge, type AuthorizationRequest, type tokenRequest } from "@/lib/mcp/oauth";
+import { MCP_ACCESS_SECONDS, pkceChallenge, type AuthorizationRequest, type refreshRequest, type tokenRequest } from "@/lib/mcp/oauth";
 import type { Role } from "@/lib/roles";
 import { scopedUserSession, type Session } from "@/lib/session";
 import { issueIntegrationKey } from "./integrationKeys";
 
+const REFRESH_MILLIS = 30 * 86_400_000;
+const randomSecret = () => randomBytes(32).toString("base64url");
+const newRefreshToken = (id: string) => `rfr_${id}.${randomSecret()}`;
 const digest = (code: string) => createHash("sha256").update(code).digest("hex");
 
 export async function createMcpCode(session: Session, request: AuthorizationRequest) {
-  const code = randomBytes(32).toString("base64url");
+  const code = randomSecret();
   await getDb().prepare(`INSERT INTO mcp_authorization_codes
     (code_hash,organization_id,user_id,role,token_version,client_id,redirect_uri,resource,challenge,scopes,expires_at)
     VALUES (?,?,?,?,?,?,?,?,?,ARRAY(SELECT jsonb_array_elements_text(?::jsonb)),?)`).run(
@@ -42,6 +45,37 @@ export async function redeemMcpCode(input: NonNullable<ReturnType<typeof tokenRe
     if (!issued) return null;
     await db.prepare("UPDATE mcp_authorization_codes SET consumed_at=? WHERE code_hash=?")
       .run(new Date().toISOString(),digest(input.code));
-    return { access_token: issued.key, token_type: "Bearer", expires_in: MCP_ACCESS_SECONDS, scope: grant_scopes.join(" ") };
+    const refreshToken = newRefreshToken(issued.id);
+    await db.prepare(`UPDATE integration_keys SET mcp_client_id=?,mcp_refresh_hash=?,mcp_refresh_until=?
+      WHERE id=?::uuid AND organization_id=?`).run(input.clientId,digest(refreshToken),
+        new Date(Date.now()+REFRESH_MILLIS).toISOString(),issued.id,session.organizationId);
+    return oauthTokens(issued.key,refreshToken,grant_scopes);
+  }));
+}
+
+
+function oauthTokens(access: string, refresh: string, scopes: IntegrationScope[]) {
+  return { access_token:access, refresh_token:refresh, token_type:"Bearer", expires_in:MCP_ACCESS_SECONDS, scope:scopes.join(" ") };
+}
+
+export async function rotateMcpToken(input: NonNullable<ReturnType<typeof refreshRequest>>) {
+  const db = getDb();
+  return withDbScope("system", () => db.tx(async () => {
+    const now = Date.now();
+    const grant = await db.prepare(`SELECT k.organization_id,k.role,k.scopes,k.mcp_refresh_until,
+        COALESCE((SELECT array_agg(role) FROM active_user_roles WHERE user_id=u.id),ARRAY[u.role]) AS held_roles
+      FROM integration_keys k JOIN users u ON u.id=k.user_id AND u.organization_id=k.organization_id
+      JOIN organizations o ON o.id=k.organization_id
+      WHERE k.id=?::uuid AND k.mcp_client_id=? AND k.mcp_resource=? AND k.mcp_refresh_hash=?
+        AND k.mcp_refresh_until>? AND k.revoked_at IS NULL AND k.token_version=u.token_version
+        AND u.active=1 AND u.must_change_password=0 AND o.active=1 AND o.integrations_enabled
+      FOR UPDATE OF k FOR SHARE OF u,o`).get(input.keyId,input.clientId,input.resource,digest(input.refreshToken),new Date(now).toISOString()) as
+      { organization_id:number; role:Role; scopes:IntegrationScope[]; mcp_refresh_until:string; held_roles:Role[] } | undefined;
+    if (!grant || !grant.held_roles.includes(grant.role) || !grant.scopes.every(scope => integrationScopesFor(grant.role).includes(scope))) return null;
+    const access = `rfk_${randomSecret()}`, refresh = newRefreshToken(input.keyId);
+    const expires = new Date(Math.min(Date.parse(grant.mcp_refresh_until),now + MCP_ACCESS_SECONDS*1000));
+    await db.prepare(`UPDATE integration_keys SET token_hash=?,expires_at=?,mcp_refresh_hash=?
+      WHERE id=?::uuid AND organization_id=?`).run(digest(access),expires.toISOString(),digest(refresh),input.keyId,grant.organization_id);
+    return { ...oauthTokens(access,refresh,grant.scopes), expires_in:Math.floor((expires.getTime()-now)/1000) };
   }));
 }

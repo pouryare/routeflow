@@ -32,7 +32,10 @@ function clientFor(clientId: string) {
     const row = list.find(client => client?.id === clientId);
     if (!row || typeof row.name !== "string" || !row.name.trim() || row.name.length > 80 || !Array.isArray(row.redirectUris)) return null;
     const redirectUris = row.redirectUris.filter((uri: unknown): uri is string => typeof uri === "string" && !!validHttpUrl(uri));
-    return { id: clientId, name: row.name as string, redirectUris };
+    const defaultScopes = row.defaultScopes ?? ["customers:read","orders:read"];
+    if (!Array.isArray(defaultScopes) || !defaultScopes.length ||
+      !defaultScopes.every(scope => typeof scope === "string" && Object.hasOwn(INTEGRATION_SCOPES,scope))) return null;
+    return { id:clientId, name:row.name as string, redirectUris, defaultScopes:defaultScopes as IntegrationScope[] };
   } catch { return null; }
 }
 
@@ -41,7 +44,7 @@ export type AuthorizationRequest = {
   scopes: IntegrationScope[]; state: string;
 };
 
-export function authorizationRequest(params: URLSearchParams, session: Session): AuthorizationRequest | null {
+export function mcpAuthorizationParameters(params: URLSearchParams): AuthorizationRequest | null {
   const client = clientFor(params.get("client_id") ?? "");
   const callback = params.get("redirect_uri") ?? "";
   const resource = mcpResource();
@@ -50,12 +53,20 @@ export function authorizationRequest(params: URLSearchParams, session: Session):
   if (!client || !client.redirectUris.includes(callback) || !resource || params.get("resource") !== resource ||
       params.get("response_type") !== "code" || params.get("code_challenge_method") !== "S256" ||
       !/^[A-Za-z0-9_-]{43}$/.test(challenge) || !state || state.length > 200) return null;
-  const allowed = integrationScopesFor(session.role);
-  const requested = [...new Set((params.get("scope") ?? "").split(/\s+/).filter(Boolean))];
-  if (!requested.length || !requested.every(scope => Object.hasOwn(INTEGRATION_SCOPES,scope) && allowed.includes(scope as IntegrationScope))) return null;
+  const supplied = params.get("scope");
+  const requested = [...new Set(supplied ? supplied.split(/\s+/).filter(Boolean) : client.defaultScopes)];
+  if (!requested.length || !requested.every(scope => Object.hasOwn(INTEGRATION_SCOPES,scope))) return null;
   return { clientId: client.id, clientName: client.name, redirectUri: callback, resource, challenge,
     scopes: requested as IntegrationScope[], state };
 }
+
+export function authorizationRequest(params: URLSearchParams, session: Session): AuthorizationRequest | null {
+  const request = mcpAuthorizationParameters(params);
+  const allowed = integrationScopesFor(session.role);
+  return request && request.scopes.every(scope => allowed.includes(scope)) ? request : null;
+}
+
+export const MCP_AUTHORIZATION_FIELDS = ["client_id","redirect_uri","resource","response_type","code_challenge_method","code_challenge","scope","state"];
 
 export function tokenRequest(params: URLSearchParams) {
   const client = clientFor(params.get("client_id") ?? "");
@@ -65,6 +76,15 @@ export function tokenRequest(params: URLSearchParams) {
       params.get("grant_type") !== "authorization_code" || !/^[A-Za-z0-9_-]{43}$/.test(code) ||
       !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return null;
   return { clientId: client.id, clientName: client.name, redirectUri, resource, code, verifier };
+}
+
+export function refreshRequest(params: URLSearchParams) {
+  const client = clientFor(params.get("client_id") ?? "");
+  const resource = mcpResource();
+  const token = /^rfr_([0-9a-f-]{36})\.[A-Za-z0-9_-]{43}$/.exec(params.get("refresh_token") ?? "");
+  if (!client || !resource || (params.has("resource") && params.get("resource") !== resource) ||
+      params.has("scope") || !token || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(token[1])) return null;
+  return { clientId:client.id, resource, keyId:token[1], refreshToken:token[0] };
 }
 
 const consentSignature = (session: Session, request: AuthorizationRequest, expires: string) =>

@@ -8,8 +8,8 @@ import { DEFAULT_INTEGRATION_KEY_DAYS, MAX_INTEGRATION_KEY_DAYS, INTEGRATION_SCO
 import type { IntegrationKeySummary } from "@/lib/repo/integrationKeys";
 import { faJalaliDate } from "@/lib/jalali";
 
-export default function IntegrationKeysPanel({ owner = false, initialEnabled, initialKeys, scopes = [] }: {
-  owner?: boolean; initialEnabled: boolean; initialKeys: IntegrationKeySummary[]; scopes?: IntegrationScope[];
+export default function IntegrationKeysPanel({ owner = false, initialEnabled, initialKeys, scopes = [], mcpUrl }: {
+  owner?: boolean; initialEnabled: boolean; initialKeys: IntegrationKeySummary[]; scopes?: IntegrationScope[]; mcpUrl?: string | null;
 }) {
   const [enabled, setEnabled] = useState(initialEnabled);
   const [keys, setKeys] = useState(initialKeys);
@@ -47,6 +47,16 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
     }
   }
 
+  async function copyMcpUrl() {
+    if (!mcpUrl) return;
+    try {
+      await navigator.clipboard.writeText(mcpUrl);
+      setMessage("نشانی اتصال کپی شد");
+    } catch {
+      setMessage("نشانی را انتخاب و کپی کنید");
+    }
+  }
+
   function issue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void update("POST", { action: "issue", name, scopes: selected, expiresInDays: Number(days) });
@@ -57,6 +67,14 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
     {owner && <div className="flex items-center gap-2">
       <ToggleSwitch on={enabled} onChange={() => void update("PUT", { enabled: !enabled })} label="دسترسی API شرکت" disabled={busy} />
       <span>دسترسی API شرکت</span>
+    </div>}
+    {!owner && enabled && mcpUrl && <div className="grid gap-2">
+      <h3 className="m-0">اتصال دستیار هوش مصنوعی</h3>
+      <p className="m-0">این نشانی را در اتصال‌دهندهٔ دستیار وارد کنید و با حساب RouteFlow شرکت وارد شوید.</p>
+      <code dir="ltr" className="select-all break-all">{mcpUrl}</code>
+      <button type="button" className="btn touch justify-self-start" onClick={() => void copyMcpUrl()}>
+        <Icon name="copy" /> کپی نشانی اتصال
+      </button>
     </div>}
     {!owner && (enabled ? <form onSubmit={issue} className="grid gap-2">
       <label className="grid gap-1">نام کلید<input value={name} maxLength={80} onChange={event => setName(event.target.value)} required /></label>

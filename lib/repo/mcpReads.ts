@@ -1,18 +1,44 @@
-import { resolvePrice } from "@/lib/catalogue";
+import { readCatalogue, resolvePrice } from "@/lib/catalogue";
 import { getDb } from "@/lib/db";
 import { tehranTodayIso } from "@/lib/jalali";
 import { ToolInputError } from "@/lib/mcp/inputs";
+import { matchesQuery } from "@/lib/persian";
 import { orderFilter, type Session } from "@/lib/session";
 import { expiringBatches } from "./batches";
 import { listBusinesses, getBusiness } from "./crm/businesses";
 import { historicalCommissionReview, historicalDriverCommissionReview } from "./historicalCommission";
 import { historicalStaffFor } from "./historicalStaff";
 import { allocationsOfPayment, deliveredOrdersForCustomer } from "./payments";
+import { listSuppliers } from "./suppliers";
 import { historicalSupplierQuotes } from "./supplierPrices";
 
 export async function findMcpCustomers(session: Session, q: string) {
   const { rows, nextOffset } = await listBusinesses(session, { view: "all", q, limit: 20 });
   return { customers: rows.map(c => ({ id: c.id, name: c.business_name, area: c.area_label, address: c.address })), truncated: nextOffset !== null };
+}
+
+export async function findMcpProducts(session: Session, query: string, on: string) {
+  const catalogue = await readCatalogue(getDb(), session.organizationId, { onDate:on });
+  const products = catalogue.filter(p => matchesQuery(`${p.name} ${p.sku ?? ""}`,query)).slice(0,20)
+    .map(p => ({ id:p.id, name:p.name, sku:p.sku, baseUnit:p.base_unit,
+      packagings:p.packagings.map(pk => ({ id:pk.id, name:pk.name, unitsPerPack:pk.qty_per_pack,
+        basePriceToman:pk.price_toman, smallOrderThreshold:pk.small_packs, smallOrderUpliftPercent:pk.small_uplift_percent })) }));
+  return { on, products };
+}
+
+export async function findMcpSuppliers(session: Session, query: string) {
+  const suppliers = await listSuppliers(session.organizationId);
+  return { suppliers:suppliers.filter(s => matchesQuery(s.name,query)).slice(0,20).map(s => ({ id:s.id, name:s.name })) };
+}
+
+export async function recentMcpOrders(session: Session, customerId?: number) {
+  if (customerId !== undefined && !await getBusiness(session,customerId)) throw new ToolInputError("Customer not found.");
+  const scope = orderFilter(session,"o");
+  const filter = customerId === undefined ? [] : [customerId];
+  const orders = await getDb().prepare(`SELECT o.id,o.order_no,o.customer_id,o.status,o.order_date,o.total_toman
+    FROM orders o WHERE o.organization_id=?${scope.sql}${filter.length ? " AND o.customer_id=?" : ""}
+    ORDER BY o.order_date DESC,o.id DESC LIMIT 20`).all(session.organizationId,...scope.params,...filter);
+  return { orders };
 }
 
 export async function customerReconciliation(session: Session, customerId: number, asOf: string, comparison?: {

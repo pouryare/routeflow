@@ -6,10 +6,14 @@ import { id, object, text, toman, ToolInputError } from "@/lib/mcp/inputs";
 import { isToman } from "@/lib/money";
 import { OrderError, snapshotLine } from "@/lib/orders";
 import { isValidPacks } from "@/lib/orderLimits";
-import type { Session } from "@/lib/session";
+import { INTEGRATION_ROLES } from "@/lib/integrationScopes";
+import { isPhoneSales, type Role } from "@/lib/roles";
+import { scopedUserSession, type Session } from "@/lib/session";
+import { findUserById } from "@/lib/users";
 import { getBusiness } from "./crm/businesses";
 import { createLead } from "./crm/write";
 import { checkHistoricalPeriod, withHistoricalEntry } from "./historicalEntry";
+import { activeUserWithRoleInOrg } from "./orgRefs";
 import { placeOrder } from "./routeAdapters";
 import { recordPurchaseFor } from "./salesWrites";
 import { thresholdsFor } from "./thresholds";
@@ -62,10 +66,10 @@ async function postContact(session: Session, proposal: Review, draftId: string):
   return { ids:[saved.id],recordType:"lead" };
 }
 
-async function postOrder(session: Session, proposal: Review, draftId: string): Promise<DraftResult> {
+async function postOrder(session: Session, proposal: Review, draftId: string, submitter: Session): Promise<DraftResult> {
   const data = object(proposal.draft);
   const customerId = id(data.customerId,"customer ID");
-  if (!await getBusiness(session,customerId)) throw new ToolInputError("مشتری پیدا نشد.");
+  if (!await getBusiness(session,customerId) || !await getBusiness(submitter,customerId)) throw new ToolInputError("مشتری پیدا نشد.");
   const lines = await Promise.all(linesOf(data.lines).map(async line => {
     const current = await quoteMcpOrderLine(session.organizationId,proposal.date,{
       productId:id(line.productId,"product ID"),packagingId:id(line.packagingId,"packaging ID"),packs:Number(line.packs),
@@ -82,6 +86,7 @@ async function postOrder(session: Session, proposal: Review, draftId: string): P
   }));
   const limits = await thresholdsFor(session.organizationId);
   const saved = await placeOrder({ customer_id:customerId,organization_id:session.organizationId,created_by:session.user.id,
+    salesperson_user_id:isPhoneSales(submitter.role) ? submitter.user.id : null,
     order_date:proposal.date,historical:proposal.date < tehranTodayIso(),client_uuid:draftId,min_order_toman:limits.min_order_toman,day_order_limit:limits.day_order_limit,
     notes:proposal.source,lines });
   const actual = await getDb().prepare(`SELECT unit_price_toman,qty_per_pack,kg_per_base_unit FROM order_lines
@@ -121,14 +126,26 @@ async function postPurchase(session: Session, proposal: Review, draftId: string)
   return { ids:[saved],recordType:"purchase" };
 }
 
-export async function postApprovedBusinessDraft(session: Session, proposal: Review, draftId: string) {
+async function businessDraftSubmitter(session: Session, submitterId: number, keyId: string) {
+  const key = await getDb().prepare("SELECT role FROM integration_keys WHERE id=?::uuid AND organization_id=? AND user_id=?")
+    .get(keyId,session.organizationId,submitterId) as { role:Role } | undefined;
+  const user = await findUserById(submitterId);
+  if (!key || !INTEGRATION_ROLES.includes(key.role) || !user || user.must_change_password ||
+      !await activeUserWithRoleInOrg(submitterId,[key.role],session.organizationId)) {
+    throw new ToolInputError("دسترسی ثبت‌کنندهٔ پیش‌نویس تغییر کرده است؛ پیش‌نویس تازه لازم است.");
+  }
+  return scopedUserSession(user,key.role,[key.role]);
+}
+
+export async function postApprovedBusinessDraft(session: Session, proposal: Review, draftId: string, submitterId: number, keyId: string) {
   const db = getDb();
   // The caller owns the approval transaction and locks the immutable proposal row.
   await db.prepare("SELECT pg_advisory_xact_lock(hashtextextended(?::text, 0))").get(`integration-drafts:${session.organizationId}`);
+  const submitter = await businessDraftSubmitter(session,submitterId,keyId);
   const today = tehranTodayIso();
   if (proposal.subject === "new_contact") return postContact(session,proposal,draftId);
   if (proposal.date > today) throw new ToolInputError("تاریخ ثبت نمی‌تواند در آینده باشد.");
-  const post = () => proposal.subject === "order_draft" ? postOrder(session,proposal,draftId) : postPurchase(session,proposal,draftId);
+  const post = () => proposal.subject === "order_draft" ? postOrder(session,proposal,draftId,submitter) : postPurchase(session,proposal,draftId);
   if (proposal.date === today) return post();
   const saved = await withHistoricalEntry(session,proposal.date,post);
   if (!saved) throw new ToolInputError("ثبت تاریخی در تاریخ این پیش‌نویس مجاز نیست.");

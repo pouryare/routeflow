@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { setDriverRate } from "@/lib/driverCommissionLedger";
 import { postsBusinessDraft, type Correction } from "@/lib/mcp/corrections";
 import { ToolInputError } from "@/lib/mcp/inputs";
+import { isOwner } from "@/lib/roles";
 import type { Session } from "@/lib/session";
 import { postApprovedBusinessDraft } from "./approvedMcpDrafts";
 import { replaceAllocations } from "./payments";
@@ -98,7 +99,9 @@ const fields = "id,payload,preview,created_at,expires_at,decision,decided_at,res
 export async function stageCorrection(session: Session, keyId: string, proposal: Correction) {
   const db = getDb();
   const payload = JSON.stringify(proposal);
-  const fingerprint = createHash("sha256").update(payload).digest("hex");
+  const hash = createHash("sha256").update(payload);
+  if (postsBusinessDraft(proposal) && !isOwner(session.role)) hash.update(`:${session.user.id}`);
+  const fingerprint = hash.digest("hex");
   const now = new Date().toISOString();
   const existing = await db.prepare(`SELECT ${fields} FROM integration_corrections
     WHERE organization_id=? AND fingerprint=? AND (decision IS NOT NULL OR expires_at>?)`)
@@ -122,6 +125,14 @@ export async function correctionStatus(org: number, id: string) {
     .get(org,id) as CorrectionReview | undefined;
 }
 
+export async function ownSalesDraftStatus(session: Session, id: string) {
+  // Staff can see the decision and IDs for their submission. The owner inbox keeps the source evidence.
+  return await getDb().prepare(`SELECT id,decision,decided_at,expires_at,result FROM integration_corrections
+    WHERE organization_id=? AND submitted_by=? AND id=?::uuid
+    AND payload->>'kind'='review_question' AND payload->>'subject' IN ('new_contact','order_draft')`)
+    .get(session.organizationId,session.user.id,id);
+}
+
 export async function pendingIntegrationCorrections(org: number) {
   return await getDb().prepare(`SELECT ${fields} FROM integration_corrections WHERE organization_id=? AND decision IS NULL
     AND expires_at>? ORDER BY created_at DESC LIMIT 25`).all(org,new Date().toISOString()) as unknown as CorrectionReview[];
@@ -130,14 +141,15 @@ export async function pendingIntegrationCorrections(org: number) {
 export async function decideIntegrationCorrection(session: Session, id: string, decision: "posted" | "dismissed", answer?: string) {
   const db = getDb();
   return db.tx(async () => {
-    const row = await db.prepare(`SELECT ${fields} FROM integration_corrections WHERE organization_id=? AND id=?::uuid FOR UPDATE`)
-      .get(session.organizationId,id) as CorrectionReview | undefined;
+    const row = await db.prepare(`SELECT ${fields},submitted_by,integration_key_id FROM integration_corrections WHERE organization_id=? AND id=?::uuid FOR UPDATE`)
+      .get(session.organizationId,id) as (CorrectionReview & { submitted_by:number; integration_key_id:string }) | undefined;
     if (!row || (!row.decision && row.expires_at <= new Date().toISOString())) return null;
-    if (row.decision) return row;
+    const { submitted_by, integration_key_id, ...publicReview } = row;
+    if (row.decision) return publicReview;
     let result: Result;
     if (decision === "dismissed") result = { ...(answer ? { answer } : {}) };
     else if (row.payload.kind === "review_question" && postsBusinessDraft(row.payload)) {
-      result = await postApprovedBusinessDraft(session,row.payload,id);
+      result = await postApprovedBusinessDraft(session,row.payload,id,submitted_by,integration_key_id);
     } else if (row.payload.kind === "review_question") {
       if (!answer) throw new ToolInputError("An answer is required for a review item.");
       if (row.payload.subject === "currency" && row.payload.sourceKey && answer !== "rial" && answer !== "toman") {
