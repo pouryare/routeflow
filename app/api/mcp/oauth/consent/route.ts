@@ -35,11 +35,22 @@ export async function POST(req: NextRequest) {
     callback.searchParams.set("state",request.state);
     if (form.get("decision") !== "approve" || !await integrationsEnabled(session.organizationId)) callback.searchParams.set("error","access_denied");
     else callback.searchParams.set("code",await createMcpCode(session,request));
-    const response = req.headers.get("accept") === "application/json"
-      ? integrationJson({ redirectTo:callback.href })
-      : NextResponse.redirect(callback,303);
+    const response = consentResponse(req,callback);
     response.headers.set("Cache-Control","no-store");
     response.headers.set("Referrer-Policy","no-referrer");
     return response;
   });
+}
+
+
+function consentResponse(req: NextRequest, callback: URL) {
+  const accept = req.headers.get("accept") ?? "";
+  if (accept === "application/json") return integrationJson({ redirectTo:callback.href });
+  if (!accept.includes("text/html")) return NextResponse.redirect(callback,303);
+  // A plain HTML form must finish on the same origin under the app's CSP.
+  const href = callback.href.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+  return new NextResponse(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>اتصال MCP</title>
+<main><h1>اتصال MCP</h1><a rel="noreferrer" href="${href}">بازگشت به دستیار</a></main></html>`,
+    { headers: { "Content-Type":"text/html; charset=utf-8" } });
 }

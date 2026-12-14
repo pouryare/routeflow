@@ -170,6 +170,11 @@ it("authorizes an audience-bound MCP client and revalidates a receipt through th
     }));
     expect(navigation.status).toBe(200);
     expect(new URL((await navigation.json()).redirectTo).searchParams.get("code")).toHaveLength(43);
+    const browserNavigation = await consent(formReq("/api/mcp/oauth/consent",authz,{
+      cookie,host:"company.routeflow.test",origin:"https://company.routeflow.test",accept:"text/html,application/xhtml+xml",
+    }));
+    expect(browserNavigation.status).toBe(200);
+    expect(await browserNavigation.text()).toMatch(/href="https:\/\/client.test\/callback\?state=fixture-state&amp;code=/);
   } finally {
     delete process.env.ROUTEFLOW_MCP_COMPANY_SIGN_IN;
     delete process.env.MAIN_HOST;
