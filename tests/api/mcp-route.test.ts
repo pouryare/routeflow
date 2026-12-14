@@ -165,6 +165,11 @@ it("authorizes an audience-bound MCP client and revalidates a receipt through th
     const tenantConsent = (host:string) => consent(formReq("/api/mcp/oauth/consent",authz,{cookie,host,origin:`https://${host}`}));
     expect((await tenantConsent("admin.routeflow.test")).status).toBe(403);
     expect((await tenantConsent("company.routeflow.test")).status).toBe(303);
+    const navigation = await consent(formReq("/api/mcp/oauth/consent",authz,{
+      cookie,host:"company.routeflow.test",origin:"https://company.routeflow.test",accept:"application/json",
+    }));
+    expect(navigation.status).toBe(200);
+    expect(new URL((await navigation.json()).redirectTo).searchParams.get("code")).toHaveLength(43);
   } finally {
     delete process.env.ROUTEFLOW_MCP_COMPANY_SIGN_IN;
     delete process.env.MAIN_HOST;

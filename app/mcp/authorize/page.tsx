@@ -9,6 +9,7 @@ import { isMcpGateway, mcpGatewayHost } from "@/lib/mcp/gateway";
 import { activeCompanyName, resolveHost } from "@/lib/repo/companyDomains";
 import { integrationsEnabled } from "@/lib/repo/integrationKeys";
 import { getSessionFromCookies } from "@/lib/session";
+import McpConsentForm from "@/components/McpConsentForm";
 import { Icon } from "@/components/meridian/Icon";
 
 export const dynamic = "force-dynamic";
@@ -34,13 +35,10 @@ export default async function McpAuthorize({ searchParams }: { searchParams: Pro
     <h1>اتصال {request.clientName} به RouteFlow</h1>
     <p>{session.user.display_name} · {company} · دسترسی یک‌ساعته است و دستیار می‌تواند تا ۳۰ روز آن را تمدید کند.</p>
     <ul>{request.scopes.map(scope => <li key={scope}>{INTEGRATION_SCOPES[scope]}</li>)}</ul>
-    <form method="post" action="/api/mcp/oauth/consent" className="flex flex-wrap gap-2">
-      {[...params.entries()].filter(([key]) => MCP_AUTHORIZATION_FIELDS.includes(key))
-        .map(([key,value]) => <input key={key} type="hidden" name={key} value={value} />)}
-      <input type="hidden" name="proof" value={signMcpConsent(session,request)} />
-      <button name="decision" value="approve" type="submit" className="btn primary touch"><Icon name="check" /> تأیید اتصال MCP</button>
-      <button name="decision" value="deny" type="submit" className="btn touch"><Icon name="x" /> رد اتصال MCP</button>
-    </form>
+    <McpConsentForm fields={[
+      ...[...params.entries()].filter(([key]) => MCP_AUTHORIZATION_FIELDS.includes(key)),
+      ["proof", signMcpConsent(session,request)],
+    ]} />
   </main>;
 }
 
@@ -54,7 +52,13 @@ async function CompanySignIn({ params }: { params: URLSearchParams }) {
     if (company.kind === "company") {
       const redirectTo = new URL("/mcp/authorize", `https://${host}`);
       redirectTo.search = new URLSearchParams(fields).toString();
-      redirect(redirectTo.href);
+      return <main className="mx-auto grid max-w-lg gap-3 p-4" dir="rtl">
+        <h1>اتصال دستیار به RouteFlow</h1>
+        <p>برای ادامه در سایت «{company.name}» وارد شوید.</p>
+        <a href={redirectTo.href} referrerPolicy="no-referrer" className="btn primary touch justify-self-start">
+          <Icon name="check" /> ادامه به سایت شرکت
+        </a>
+      </main>;
     }
   }
   return <main className="mx-auto grid max-w-lg gap-3 p-4" dir="rtl">

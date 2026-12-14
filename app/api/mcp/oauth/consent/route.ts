@@ -35,7 +35,9 @@ export async function POST(req: NextRequest) {
     callback.searchParams.set("state",request.state);
     if (form.get("decision") !== "approve" || !await integrationsEnabled(session.organizationId)) callback.searchParams.set("error","access_denied");
     else callback.searchParams.set("code",await createMcpCode(session,request));
-    const response = NextResponse.redirect(callback,303);
+    const response = req.headers.get("accept") === "application/json"
+      ? integrationJson({ redirectTo:callback.href })
+      : NextResponse.redirect(callback,303);
     response.headers.set("Cache-Control","no-store");
     response.headers.set("Referrer-Policy","no-referrer");
     return response;
