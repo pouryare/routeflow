@@ -59,8 +59,14 @@ const CUSTOM = new Set(["referral", "basics", "link", "pin", "hours", "stars", "
  *  Controlled: the host owns FlowState, which is what lets undo reopen the last question.
  *  Drag-down works from the handle or header only, never from the scrolling body (rule 9). */
 export default function TapFlow(p: TapFlowProps) {
-  const { open, onClose } = p;
+  return (
+    <BottomSheet open={p.open} title={p.title} subtitle={p.subtitle} onClose={p.onClose} closeLabel="بستن فرم" scrollKey={p.state.saved ? "done" : p.state.stack.at(-1)} live>
+      <TapFlowBody {...p} />
+    </BottomSheet>
+  );
+}
 
+export function TapFlowBody(p: Omit<TapFlowProps, "open" | "title" | "subtitle" | "onClose">) {
   const view = p.state.saved ? null : viewStep(p.config, p.ctx, p.state);
   // A flow with a mis-set budget should still render one mark rather than none.
   const totalSteps = Math.max(1, p.config.budget?.longest ?? 1);
@@ -74,7 +80,7 @@ export default function TapFlow(p: TapFlowProps) {
   };
 
   return (
-    <BottomSheet open={open} title={p.title} subtitle={p.subtitle} onClose={onClose} closeLabel="بستن فرم" scrollKey={view?.id ?? "done"} live>
+    <>
       {p.state.saved
         ? p.done
         : view && (
@@ -105,7 +111,7 @@ export default function TapFlow(p: TapFlowProps) {
                 ) : null}
             </>
           )}
-    </BottomSheet>
+    </>
   );
 }
 

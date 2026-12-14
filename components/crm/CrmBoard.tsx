@@ -177,8 +177,8 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
 
   return (
     <div className={`crm-board${selectionOpen ? " crm-board--selecting" : ""}`} data-preline-demo>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <div className="min-w-0 flex-1" data-tour="crm:search">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-[1_1_16rem]" data-tour="crm:search">
           <AnswerSearch
             value={q}
             onChange={setQ}
@@ -186,13 +186,12 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
             placeholder="جستجو نام، تلفن، محله… یا شهر:تهران"
           />
         </div>
+        <Button data-tour="open:add_lead" type="button" variant="primary" className="touch crm-create"
+          aria-haspopup="dialog" onPress={() => setLead({ key: crypto.randomUUID(), open: true, prefillPhone: null })}>
+          <Icon name="plus" size="md" />
+          افزودن سرنخ یا مشتری
+        </Button>
       </div>
-      <button data-tour="open:add_lead" type="button" className="qa-fab crm-create"
-        aria-label="افزودن سرنخ یا مشتری" aria-haspopup="dialog"
-        onClick={() => setLead({ key: crypto.randomUUID(), open: true, prefillPhone: null })}>
-        <Icon name="plus" size="md" />
-        ثبت
-      </button>
       <div className="flex flex-wrap gap-2" role="group" aria-label="چیدمان مشتریان">
         <Button variant={layout === "list" ? "primary" : "secondary"} className="touch" aria-pressed={layout === "list"} onPress={() => setLayout("list")}>
           <Icon name="list" size="sm" /> فهرست
