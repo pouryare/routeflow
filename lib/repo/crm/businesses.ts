@@ -133,11 +133,11 @@ function searchSql(q: string | undefined): { sql: string; params: string[] } {
   if (digits.length >= 4) {
     const phone = `%${normPhone(text) ?? digits}%`;
     return {
-      sql: " AND (c.phone_norm LIKE ? OR EXISTS (SELECT 1 FROM contacts k WHERE k.customer_id = c.id AND k.organization_id = c.organization_id AND k.active = 1 AND k.phone_norm LIKE ?) OR c.business_name LIKE ? ESCAPE '\\')",
+      sql: " AND (c.phone_norm LIKE ? OR EXISTS (SELECT 1 FROM contacts k WHERE k.customer_id = c.id AND k.organization_id = c.organization_id AND k.active = 1 AND k.phone_norm LIKE ?) OR c.business_name ILIKE ? ESCAPE '\\')",
       params: [phone, phone, `%${escapeLike(text)}%`],
     };
   }
-  return { sql: " AND (c.business_name LIKE ? ESCAPE '\\' OR c.area_label LIKE ? ESCAPE '\\' OR c.address LIKE ? ESCAPE '\\')", params: [`%${escapeLike(text)}%`, `%${escapeLike(text)}%`, `%${escapeLike(text)}%`] };
+  return { sql: " AND (c.business_name ILIKE ? ESCAPE '\\' OR c.area_label ILIKE ? ESCAPE '\\' OR c.address ILIKE ? ESCAPE '\\')", params: [`%${escapeLike(text)}%`, `%${escapeLike(text)}%`, `%${escapeLike(text)}%`] };
 }
 
 const asRole = (r: string | null): ContactRole => (isOneOf(CONTACT_ROLES, r) ? r : "OTHER");

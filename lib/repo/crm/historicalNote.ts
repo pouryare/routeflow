@@ -5,7 +5,7 @@ import type { Session } from "@/lib/session";
 import { HISTORICAL_CUSTOMER_ACTIVITY } from "@/lib/historicalEntry";
 import { CrmError, writableBusiness } from "./write";
 
-export async function recordHistoricalNote(session: Session, customerId: number, raw: unknown) {
+export async function recordHistoricalNote(session: Session, customerId: number, raw: unknown, integrationKeyId?: string) {
   const input = raw as Record<string, unknown> | null;
   const date = input?.date;
   const note = typeof input?.note === "string" ? input.note.trim() : "";
@@ -35,7 +35,7 @@ export async function recordHistoricalNote(session: Session, customerId: number,
     const result = await db.prepare(`INSERT INTO activities
       (organization_id,customer_id,user_id,type,note,answers_json,client_uuid,occurred_at,created_at)
       VALUES (?,?,?,'note',?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id`)
-      .get(org, customerId, session.user.id, displayNote, JSON.stringify({ historical: true, source, dateBasis, kind }), uuid, occurredAt, recordedAt) as { id: number } | undefined;
+      .get(org, customerId, session.user.id, displayNote, JSON.stringify({ historical: true, source, dateBasis, kind, integrationKeyId }), uuid, occurredAt, recordedAt) as { id: number } | undefined;
     if (result) return result.id;
     const prior = await db.prepare(`SELECT id FROM activities WHERE organization_id=? AND customer_id=?
       AND user_id=? AND client_uuid=? AND occurred_at=? AND note=? AND type='note'`)

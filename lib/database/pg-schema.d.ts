@@ -952,6 +952,20 @@ export interface HistoricalReturns {
   tax_toman: number;
 }
 
+export interface HistoricalSaleBatchApprovals {
+  approved_by: number | null;
+  created_at: string;
+  expires_at: string;
+  id: string;
+  integration_key_id: string;
+  organization_id: number;
+  posted_at: string | null;
+  posted_outcomes: Json | null;
+  preview: Json;
+  sales: Json;
+  submitted_by: number;
+}
+
 export interface HistoricalStaffAssignments {
   created_at: string;
   created_by: number;
@@ -996,6 +1010,42 @@ export interface IdempotencyKeys {
   path: string;
   response_json: string | null;
   status: number | null;
+  user_id: number;
+}
+
+export interface IntegrationCorrections {
+  created_at: string;
+  decided_at: string | null;
+  decided_by: number | null;
+  decision: string | null;
+  expires_at: string;
+  fingerprint: string;
+  id: string;
+  integration_key_id: string;
+  organization_id: number;
+  payload: Json;
+  preview: Json;
+  result: Json | null;
+  submitted_by: number;
+}
+
+export interface IntegrationKeys {
+  created_at: string;
+  expires_at: string;
+  id: string;
+  last_used_at: string | null;
+  mcp_client_id: string | null;
+  mcp_refresh_hash: string | null;
+  mcp_refresh_until: string | null;
+  mcp_resource: string | null;
+  name: string;
+  organization_id: number;
+  revoked_at: string | null;
+  revoked_by: number | null;
+  role: string;
+  scopes: string[];
+  token_hash: string;
+  token_version: number;
   user_id: number;
 }
 
@@ -1245,6 +1295,21 @@ export interface ManagerCommissionPayments {
   paid_on: string;
   period_from: string | null;
   period_to: string | null;
+}
+
+export interface McpAuthorizationCodes {
+  challenge: string;
+  client_id: string;
+  code_hash: string;
+  consumed_at: string | null;
+  expires_at: string;
+  organization_id: number;
+  redirect_uri: string;
+  resource: string;
+  role: string;
+  scopes: string[];
+  token_version: number;
+  user_id: number;
 }
 
 export interface NotificationAttempts {
@@ -1532,6 +1597,7 @@ export interface Organizations {
   historical_entry_policy: Json | null;
   id: Generated<number>;
   idle_signout_json: string | null;
+  integrations_enabled: Generated<boolean>;
   leftover_limit_toman: Generated<number>;
   legal_form: Generated<string>;
   loan_reminder_days: Generated<number>;
@@ -2642,10 +2708,13 @@ export interface DB {
   hex_area_cells: HexAreaCells;
   hex_areas: HexAreas;
   historical_returns: HistoricalReturns;
+  historical_sale_batch_approvals: HistoricalSaleBatchApprovals;
   historical_staff_assignments: HistoricalStaffAssignments;
   historical_supplier_quotes: HistoricalSupplierQuotes;
   holidays: Holidays;
   idempotency_keys: IdempotencyKeys;
+  integration_corrections: IntegrationCorrections;
+  integration_keys: IntegrationKeys;
   journals: Journals;
   kpi_definitions: KpiDefinitions;
   kpi_snapshots: KpiSnapshots;
@@ -2667,6 +2736,7 @@ export interface DB {
   login_events: LoginEvents;
   manager_commission_overrides: ManagerCommissionOverrides;
   manager_commission_payments: ManagerCommissionPayments;
+  mcp_authorization_codes: McpAuthorizationCodes;
   notification_attempts: NotificationAttempts;
   notification_channels: NotificationChannels;
   notification_deliveries: NotificationDeliveries;

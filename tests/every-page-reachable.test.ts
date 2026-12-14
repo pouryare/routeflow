@@ -16,6 +16,7 @@ import { quickActionsFor } from "@/lib/mobileNav";
 const NO_LINK_NEEDED: Record<string, string> = {
   "/": "The front door: sends each role to its home (app/page.tsx).",
   "/login": "Where proxy.ts sends anyone without a session.",
+  "/mcp/authorize": "An MCP client opens this consent page with its OAuth request and PKCE challenge.",
   "/password": "Where proxy.ts sends a session whose password an owner chose (F35).",
   "/offline": "Served by the service worker when there is no connection (public/sw.js).",
 };

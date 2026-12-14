@@ -4875,7 +4875,7 @@ body {
 /* Superellipse corners REMOVED (owner, 2026-12-07): the custom squircle clip cut
    card corners off in the coverage map screenshot. Surfaces now use plain
    Preline-default round corners via their existing border-radius tokens
-   (--radius-*/--r-*). The @supports block and the --sq-clip fallback rule that
+   (the --radius- and --r- prefixes). The @supports block and the --sq-clip fallback rule that
    lived here are intentionally deleted — do not re-add corner-shape or
    clip-path squircle without owner approval. lib/squircle.ts and
    SquircleFallback are now dead code kept only for their tests. */

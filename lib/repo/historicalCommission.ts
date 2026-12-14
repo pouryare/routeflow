@@ -11,6 +11,8 @@ export async function historicalCommissionReview(orderId: number, salespersonId:
   const order = statement.orders.find(item => item.order_id === orderId);
   return {
     saleAccrual: order?.accrual_toman ?? 0,
+    ratePerKgToman: order?.rate_per_kg_toman ?? null,
+    planMode: statement.plan_mode,
     periodAccrual: statement.accrued_toman,
     periodPaid: statement.paid_toman,
     openBalance: statement.owed_toman,
@@ -22,8 +24,10 @@ export async function historicalDriverCommissionReview(orderId: number, driverId
   const day = toJalali(deliveredAt.slice(0, 10));
   if (!day) return null;
   const statement = await driverStatementFor(getDb(), driverId, monthPeriod(day.jy, day.jm));
+  const stop = statement.stops.find(item => item.order_id === orderId);
   return {
-    saleAccrual: statement.stops.find(stop => stop.order_id === orderId)?.accrual_toman ?? 0,
+    saleAccrual: stop?.accrual_toman ?? 0,
+    ratePerKgToman: stop?.rate_per_kg_toman ?? null,
     periodAccrual: statement.accrued_toman,
     periodPaid: statement.paid_toman,
     openBalance: statement.owed_toman,

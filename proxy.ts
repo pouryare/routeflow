@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { namesDemoRecord } from "@/lib/tutorials/pretend";
+import { isMcpGateway } from "@/lib/mcp/gateway";
 import { COOKIE_NAME, parseSessionToken } from "./lib/auth";
 import { isAccountantPath, isShareholderPath, isVanRole, MANAGE_ROLES, OWNER_ROLES } from "@/lib/roles";
 
@@ -20,7 +21,7 @@ function loginUrlFor(req: NextRequest, pathname: string): URL {
   const url = new URL("/login", req.url);
   // The login form reads this to say that a session ended, rather than showing a bare
   // form to someone who believed they were still signed in.
-  url.searchParams.set("next", pathname);
+  url.searchParams.set("next", pathname === "/mcp/authorize" ? pathname + req.nextUrl.search : pathname);
   // Only someone who HAD a cookie is told their session ended; a first visit just gets the form.
   if (req.cookies.get(COOKIE_NAME)?.value) url.searchParams.set("expired", "1");
   return url;
@@ -39,6 +40,13 @@ function isPasswordChangePath(pathname: string): boolean {
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  if (isMcpGateway(req.headers)) {
+    if (pathname === "/mcp/authorize" || pathname === "/api/mcp" || pathname === "/api/mcp/oauth/token" ||
+      pathname === "/.well-known/oauth-protected-resource/api/mcp" || pathname === "/.well-known/oauth-authorization-server" ||
+      pathname.startsWith("/_next/static/") || pathname.startsWith("/fonts/")) return NextResponse.next();
+    return new NextResponse(null, { status: 404 });
+  }
 
   // Map tiles are OpenStreetMap's open data; served without a session so the CDN can cache them.
   if (PUBLIC_PATHS.some((p) => pathname === p) || pathname.startsWith("/_next") || pathname.startsWith("/api/map/tiles/")) {
@@ -66,6 +74,14 @@ export function proxy(req: NextRequest) {
   // save slipped past the browser's pretend layer (lib/tutorials/pretend.ts).
   if (namesDemoRecord(pathname)) {
     return NextResponse.json({ ok: false, error: "این یک نمونهٔ آموزشی است و ذخیره نمی‌شود" }, { status: 400 });
+  }
+
+  // The versioned integration routes authenticate bearer keys inside their handlers.
+  if (pathname === "/api/mcp" || pathname === "/api/mcp/oauth/token" ||
+      pathname === "/.well-known/oauth-protected-resource/api/mcp" || pathname === "/.well-known/oauth-authorization-server" ||
+      pathname === "/api/v1/customers" || pathname === "/api/v1/historical-sales/preview" ||
+      /^\/api\/v1\/customers\/[^/]+\/historical-notes$/.test(pathname)) {
+    return NextResponse.next();
   }
 
   const claims = parseSessionToken(req.cookies.get(COOKIE_NAME)?.value);

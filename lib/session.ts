@@ -137,6 +137,13 @@ async function resolveSession(token: string | undefined | null): Promise<Session
     if (org) actingOrg = org.id;
   }
 
+  return scopedUserSession(user, role, roles, actorId, actingOrg);
+}
+
+/** Build tenant and group scope from a user and a role already verified by the caller. */
+export async function scopedUserSession(
+  user: UserRow, role: Role, roles: Role[], actorId?: number, actingOrg: number | null = null,
+): Promise<Session> {
   const managedGroupIds = role === "rep_manager" ? await ownerGroupIds(user.organization_id)
     : allowsMultipleGroups(role) && user.additional_group_ids?.length
       ? (await ownerGroupIds(user.organization_id)).filter((id) => id === user.group_id || user.additional_group_ids?.some((groupId) => Number(groupId) === id))
