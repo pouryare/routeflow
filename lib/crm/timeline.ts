@@ -3,13 +3,15 @@ import { isOneOf, isInvalid, SALES_STAGES, SALES_STAGE_LABEL, VERIFICATIONS, VER
 import { outcomeLabel } from "@/lib/tasks/labels";
 
 export const TIMELINE_KINDS = ["activity", "task", "order", "payment"] as const;
+export const TIMELINE_ACTIVITY_FILTERS = ["call", "note", "visit"] as const;
+export type TimelineActivityFilter = (typeof TIMELINE_ACTIVITY_FILTERS)[number];
 export type TimelineKind = (typeof TIMELINE_KINDS)[number];
 export const TIMELINE_KIND_LABEL: Record<TimelineKind, string> = {
   activity: "تماس و بازدید", task: "کارها", order: "سفارش‌ها", payment: "دریافت‌ها",
 };
 export interface TimelineItem {
   kind: TimelineKind; id: number; at: string; title: string; sub: string | null;
-  activityType?: string; photos?: { id: number; caption: string | null }[];
+  activityType?: string; source?: string; dateBasis?: "observed" | "occurred"; recordedAt?: string; photos?: { id: number; caption: string | null }[];
   who: string | null; href: string | null; tone: "muted" | "bad" | "good" | null;
 }
 export type TimelineCursor = Pick<TimelineItem, "at" | "id" | "kind">;
@@ -37,9 +39,9 @@ const ACTIVITY_TYPE_LABEL: Record<string, string> = {
   sample: "نمونه", quotation: "پیش‌فاکتور", order: "تحویل سفارش", merge: "ادغام", correction: "اصلاح", system: "وضعیت اولیه",
 };
 export function activityLine(a: {
-  type: string; outcome_code: string | null; note: string | null; verification_to: string | null; stage_to: string | null;
+  converted?: boolean; type: string; outcome_code: string | null; note: string | null; verification_to: string | null; stage_to: string | null;
 }): Pick<TimelineItem, "title" | "sub" | "tone"> {
-  const type = ACTIVITY_TYPE_LABEL[a.type] ?? "رویداد";
+  const type = a.converted ? "با اولین خرید به مشتری تبدیل شد" : ACTIVITY_TYPE_LABEL[a.type] ?? "رویداد";
   const code = a.outcome_code && Object.hasOwn(OUTCOMES, a.outcome_code) ? a.outcome_code as OutcomeCode : null;
   const facts = [
     isOneOf(VERIFICATIONS, a.verification_to) && a.verification_to !== "unverified" ? VERIFICATION_LABEL[a.verification_to] : null,

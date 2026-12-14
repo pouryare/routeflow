@@ -10,7 +10,21 @@ import { DUP_REASON_LABEL } from "@/lib/duplicates";
 import { faNum } from "@/lib/format";
 import type { DupPair, DupSideCard } from "@/lib/repo/crm/duplicates";
 
-const side = (s: DupSideCard) => `${s.name} · ${faNum(s.orders)} سفارش${s.area ? ` · ${s.area}` : ""}`;
+function Side({ record, title, other }: { record: DupSideCard; other: DupSideCard; title: string }) {
+  return <div className="card grid content-start gap-1 p-3">
+    <span className="text-sm text-text-muted">{title}</span>
+    <strong className="break-words">{record.name}</strong>
+    <span>{faNum(record.orders)} سفارش</span>
+    <span>{record.area ?? "محله ثبت نشده"}</span>
+    <span>{record.owner_name ?? "بدون مسئول"}</span>
+    <span className={record.phone && record.phone !== other.phone ? "text-warn" : undefined}>
+      <bdi>{record.phone ?? "بدون تلفن"}</bdi>
+    </span>
+    <span className={record.instagram && record.instagram !== other.instagram ? "text-warn break-all" : "break-all"}>
+      <bdi>{record.instagram ?? "بدون اینستاگرام"}</bdi>
+    </span>
+  </div>;
+}
 
 /** «مشتریان تکراری» for a manager: each pair of records that look like one business as a card —
  *  merge, or say they are two. The list is the page's snapshot at open time. */
@@ -38,7 +52,7 @@ export default function DuplicatesDeckEntry({ pairs }: { pairs: DupPair[] }) {
   return (
     <>
       <button
-        type="button"
+        type="button" data-tour="crm:duplicate-compare"
         onClick={() => setDeck((d) => ({ key: d.key + 1, open: true }))}
         className="inline-flex min-h-[44px] items-center justify-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--border)] px-[var(--space-4)] text-[length:var(--text-sm)] text-[var(--foreground)]"
       >
@@ -58,8 +72,11 @@ export default function DuplicatesDeckEntry({ pairs }: { pairs: DupPair[] }) {
           render={(p) => (
             <>
               <strong>{DUP_REASON_LABEL[p.reason]}</strong>
-              <span>نگه داشته می‌شود: {side(p.keep)}</span>
-              <span>ادغام می‌شود: {side(p.drop)}</span>
+              <div className="grid grid-cols-2 gap-2">
+                <Side record={p.keep} other={p.drop} title="پروندهٔ اصلی" />
+                <Side record={p.drop} other={p.keep} title="پروندهٔ ادغامی" />
+              </div>
+              <span>سفارش‌ها، یادداشت‌ها و کارهای پروندهٔ ادغامی به پروندهٔ اصلی منتقل می‌شوند.</span>
               <span className="text-text-muted">ادغام: {DUP_CONSEQUENCE.merge} جدا: {DUP_CONSEQUENCE.separate}</span>
             </>
           )}

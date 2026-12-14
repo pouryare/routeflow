@@ -25,7 +25,7 @@ const now = new Date().toISOString();
 
 beforeEach(async () => {
   const db = getDb();
-  await db.exec("PRAGMA foreign_keys=OFF; DELETE FROM crm_not_duplicates; DELETE FROM customer_tags; DELETE FROM payments; DELETE FROM orders; DELETE FROM activity_log; DELETE FROM customers; DELETE FROM users; PRAGMA foreign_keys=ON;");
+  await db.exec("PRAGMA foreign_keys=OFF; DELETE FROM crm_not_duplicates; DELETE FROM activities; DELETE FROM customer_tags; DELETE FROM payments; DELETE FROM orders; DELETE FROM activity_log; DELETE FROM customers; DELETE FROM users; PRAGMA foreign_keys=ON;");
   await db.exec("INSERT INTO organizations (id,name,slug,created_at) VALUES (2,'Two','two','2026-01-01') ON CONFLICT DO NOTHING");
   const u = db.prepare("INSERT INTO users (username,password_hash,display_name,role,group_id,active,created_at,organization_id) VALUES (?,?,?,?,NULL,1,?,1)");
   owner = Number((await u.run("d-owner", "x:y", "م", "owner", now)).lastInsertRowid);
@@ -56,7 +56,14 @@ describe("duplicate customers", () => {
   it("merging moves orders, folds tags, hides the folded record, and is recorded", async () => {
     const db = getDb();
     await db.prepare("INSERT INTO orders (order_no,customer_id,status,order_date,created_by,created_at,updated_at,organization_id) VALUES ('98',?, 'CONFIRMED','2026-06-02',?,?,?,1)").run(b, owner, now, now);
+    const note = await db.prepare(`INSERT INTO activities
+      (organization_id, customer_id, type, note, occurred_at, created_at) VALUES (1, ?, 'note', 'توضیح قبلی', ?, ?)`)
+      .run(b, now, now);
     expect((await post({ action: "merge", keep_id: a, drop_id: b })).status).toBe(200);
+    expect(await db.prepare("SELECT customer_id, note FROM activities WHERE id = ?").get(note.lastInsertRowid))
+      .toMatchObject({ customer_id: a, note: "توضیح قبلی" });
+    await expect(db.prepare("UPDATE activities SET note = 'تغییر' WHERE id = ?").run(note.lastInsertRowid))
+      .rejects.toThrow("append-only");
     expect((await db.prepare("SELECT COUNT(*) AS n FROM orders WHERE customer_id = ?").get(a) as { n: number }).n).toBe(4);
     expect((await db.prepare("SELECT COUNT(*) AS n FROM orders WHERE customer_id = ?").get(b) as { n: number }).n).toBe(0);
     expect((await db.prepare("SELECT COUNT(*) AS n FROM customer_tags WHERE customer_id = ?").get(a) as { n: number }).n).toBe(1);

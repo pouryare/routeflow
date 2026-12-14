@@ -432,6 +432,22 @@ export interface CreditApprovals {
   status: Generated<string>;
 }
 
+export interface CrmHistoryReview {
+  activity_id: number | null;
+  corrected_day: string | null;
+  created_at: string;
+  customer_id: number | null;
+  detail: string;
+  id: Generated<number>;
+  kind: string;
+  order_id: number | null;
+  organization_id: number;
+  resolved_at: string | null;
+  resolved_by: number | null;
+  source: string;
+  submitted_by: number;
+}
+
 export interface CrmNotDuplicates {
   decided_at: string;
   decided_by: number;
@@ -541,6 +557,8 @@ export interface Customers {
 export interface CustomerSegments {
   created_at: string;
   created_by: number;
+  crm_search: string | null;
+  crm_view: string | null;
   id: Generated<number>;
   name: string;
   organization_id: number;
@@ -2693,6 +2711,7 @@ export interface DB {
   contacts: Contacts;
   content_images: ContentImages;
   credit_approvals: CreditApprovals;
+  crm_history_review: CrmHistoryReview;
   crm_not_duplicates: CrmNotDuplicates;
   custom_field_values: CustomFieldValues;
   custom_fields: CustomFields;

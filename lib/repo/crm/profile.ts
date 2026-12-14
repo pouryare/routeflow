@@ -5,7 +5,7 @@ import { readCustomerSummary, type CustomerSummary } from "@/lib/customerSummary
 import { ORDER_STATUS_LABEL } from "@/lib/orderStateMachine";
 import { outcomeLabel, taskKindLabel } from "@/lib/tasks/labels";
 import { faToman } from "@/lib/format";
-import { activityLine, compareTimeline, decodeTimelineCursor, encodeTimelineCursor, type TimelineItem, type TimelineKind } from "@/lib/crm/timeline";
+import { activityLine, compareTimeline, decodeTimelineCursor, encodeTimelineCursor, type TimelineItem, type TimelineKind, type TimelineActivityFilter } from "@/lib/crm/timeline";
 import { addLeadContext, getBusiness, productsWithPrice, type BusinessRow } from "./businesses";
 import { onboardingFor } from "@/lib/repo/onboarding";
 import type { Onboarding } from "@/lib/onboarding";
@@ -114,14 +114,14 @@ export async function profileFor(session: Session, id: number): Promise<Profile 
   });
 }
 
-interface ActRow { id: number; type: string; outcome_code: string | null; note: string | null; verification_to: string | null; stage_to: string | null; at: string; who: string | null }
+interface ActRow { corrected_day: string | null; answers_json: string | null; created_at: string; id: number; type: string; outcome_code: string | null; note: string | null; verification_to: string | null; stage_to: string | null; at: string; who: string | null }
 interface TaskRow { id: number; kind: string; title: string; outcome_code: string | null; at: string; who: string | null }
 interface OrderRow { id: number; order_no: string; status: string; order_type: string; at: string; total: number }
 interface PayRow { id: number; amount_toman: number; at: string; voided_at: string | null; who: string | null }
 
 /** Each source seeks using the same total order; equal timestamps never lose rows. */
 export async function timelineFor(session: Session, id: number,
-  opts: { before?: string | null; kind?: TimelineKind | null; limit?: number } = {},
+  opts: { before?: string | null; kind?: TimelineKind | null; activityType?: TimelineActivityFilter; limit?: number } = {},
 ): Promise<{ items: TimelineItem[]; nextBefore: string | null } | null> {
   const business = await getBusiness(session, id);
   if (!business) return null;
@@ -136,12 +136,25 @@ export async function timelineFor(session: Session, id: number,
     params: [cursor.at, cursor.at, cursor.id, cursor.id, kind, cursor.kind],
   } : { sql: "", params: [] };
   if (want("activity")) {
-    const s = seek("a.occurred_at", "a.id", "activity");
+    const activityAt = "COALESCE(review.corrected_day, a.occurred_at)";
+    const s = seek(activityAt, "a.id", "activity");
+    const historic = "CASE WHEN a.client_uuid LIKE 'historical-note:%' THEN a.answers_json::jsonb ->> 'kind' END";
+    const activityType = opts.activityType;
+    const filter = activityType === "note" ? " AND a.type = 'note'" : activityType ? ` AND (a.type = ? OR ${historic} = ?)` : "";
+    const filterArgs = activityType && activityType !== "note" ? [activityType, activityType] : [];
     const rows = await db.prepare(`SELECT a.id, a.type, a.outcome_code, a.note, a.verification_to, a.stage_to,
-      a.occurred_at AS at, u.display_name AS who FROM activities a LEFT JOIN users u ON u.id = a.user_id
-      WHERE a.customer_id = ? AND a.organization_id = ?${s.sql}
-      ORDER BY a.occurred_at DESC, a.id DESC LIMIT ?`).all(id, org, ...s.params, limit + 1) as unknown as ActRow[];
-    for (const a of rows) items.push({ kind: "activity", id: a.id, at: a.at, who: a.who, href: null, activityType: a.type, ...activityLine(a) });
+      CASE WHEN a.client_uuid LIKE 'historical-note:%' OR a.type = 'order' THEN a.answers_json END AS answers_json, a.created_at,
+      review.corrected_day, ${activityAt} AS at, u.display_name AS who
+      FROM activities a LEFT JOIN users u ON u.id = a.user_id
+      LEFT JOIN crm_history_review review ON review.activity_id = a.id AND review.organization_id = a.organization_id
+      WHERE a.customer_id = ? AND a.organization_id = ?${filter}${s.sql}
+      ORDER BY ${activityAt} DESC, a.id DESC LIMIT ?`).all(id, org, ...filterArgs, ...s.params, limit + 1) as unknown as ActRow[];
+    for (const a of rows) {
+      const meta = a.answers_json ? JSON.parse(a.answers_json) as { source?: string; dateBasis?: "observed" | "occurred"; converted?: boolean } : null;
+      const note = meta?.source ? a.note?.split(/\n(?:تاریخ مشاهده|تاریخ رویداد) · منبع: /)[0] ?? null : a.note;
+      items.push({ kind: "activity", id: a.id, at: a.at, who: a.who, href: null, activityType: a.type,
+        source: meta?.source, dateBasis: a.corrected_day ? "occurred" : meta?.dateBasis, recordedAt: meta?.source ? a.created_at : undefined, ...activityLine({ ...a, note, converted: meta?.converted }) });
+    }
   }
   if (want("task")) {
     const s = seek("COALESCE(t.done_at, t.created_at)", "t.id", "task");

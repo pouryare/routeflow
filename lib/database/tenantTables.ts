@@ -142,6 +142,7 @@ export const TENANT_TABLES = [
   "journals",
   "expense_receipts",
   "crm_not_duplicates",
+  "crm_history_review",
   "ledger_entries",
   /* The legacy purchase-history import. It predates tenancy and used to be matched to customers by business
      name alone, so two companies with a same-named customer saw each other's history. Existing rows are

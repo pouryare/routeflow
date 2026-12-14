@@ -55,6 +55,11 @@ const hoursFlowConfig: FlowConfig = {
     skip: { id: "skip", kind: "choice", q: "برنامهٔ تازه‌ای نمی‌دانید؟", options: [{ id: "ok", label: "بدون تغییر بازگرد", next: "confirm" }] },
   },
 };
+const HISTORY_FILTERS = [
+  { label: "همهٔ رویدادها", value: "" }, { label: "تماس‌ها", value: "activity=call" },
+  { label: "یادداشت‌ها", value: "activity=note" }, { label: "بازدیدها", value: "activity=visit" },
+  { label: "سفارش‌ها", value: "kind=order" }, { label: "دریافت‌ها", value: "kind=payment" },
+];
 type History = { items: TimelineItem[]; nextBefore: string | null };
 type Edit = { kind: "business"; field: string; value: string } | { kind: "contact"; contact: ContactRow | null } | { kind: "verify" } | { kind: "tags" };
 const TOUCH = { minHeight: 44, minWidth: 44 };
@@ -69,6 +74,7 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
 }) {
   const [profile, setProfile] = useState(initial), [history, setHistory] = useState(initialTimeline);
   const [edit, setEdit] = useState<Edit | null>(null), [error, setError] = useState<string | null>(null);
+  const [historyFilter, setHistoryFilter] = useState("");
   const [busy, setBusy] = useState(false);
   const [visit, setVisit] = useState({ key: 0, open: false });
   const [termsOpen, setTermsOpen] = useState(false);
@@ -79,7 +85,7 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
   const lock = useRef(false), toast = useToast();
   const base = `/api/crm/businesses/${profile.business.id}`;
   async function reload() {
-    const next = await readProfile(base);
+    const next = await readProfile(base, historyFilter);
     setProfile(next.profile); setHistory(next.history);
   }
   async function save(path: string, method: string, body?: unknown) {
@@ -108,16 +114,15 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
     const ctx: FlowContext = { ...EMPTY_CONTEXT };
     setHours({ ctx, st: startFlow(hoursFlowConfig, ctx) });
   }
-  async function more() {
-    if (lock.current || !history.nextBefore) return;
-    lock.current = true; setBusy(true);
-    try {
-      const r = await fetch(`${base}/timeline?before=${encodeURIComponent(history.nextBefore)}`), j = await r.json();
-      if (!r.ok || !j.ok) throw new Error();
-      setHistory(h => ({ items: [...h.items, ...j.items], nextBefore: j.nextBefore }));
-    } catch { setError("تاریخچه خوانده نشد؛ دوباره تلاش کنید"); }
-    finally { lock.current = false; setBusy(false); }
-  }
+  const loadHistory = (filter: string, before?: string) => {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setError(null);
+    void readHistory(base, filter, before).then((next) => {
+      setHistory(h => ({ items: before ? [...h.items, ...next.items] : next.items, nextBefore: next.nextBefore }));
+      setHistoryFilter(filter);
+    }).catch(() => setError("تاریخچه خوانده نشد؛ دوباره تلاش کنید"))
+      .finally(() => { lock.current = false; setBusy(false); });
+  };
   return <main dir="rtl" data-preline-demo style={{ padding: "24px 16px 96px", display: "grid", gap: 18, maxWidth: 900, margin: "auto" }}>
     <div className="profile-topbar">
       <Link href="/crm" className="btn ghost" style={TOUCH}><Icon name="arrow-right" size="md" />بازگشت به فهرست</Link>
@@ -178,7 +183,8 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Link className="btn ghost" style={TOUCH} href={`/sales/orders?customer=${profile.business.id}`}><Icon name="receipt" size="md" />همهٔ سفارش‌ها</Link>{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="payment-terms" onClick={() => setTermsOpen(true)}><Icon name="calendar" size="md" />شرایط پرداخت: {termLabel(isTermKind(profile.business.payment_terms_kind) ? profile.business.payment_terms_kind : "days", profile.business.payment_terms_days)}</button>}{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="credit-limit" onClick={() => setLimitOpen(true)}><Icon name="receipt" size="md" />سقف اعتبار: {profile.business.credit_limit_toman === null ? "بدون سقف" : faToman(profile.business.credit_limit_toman)}</button>}{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="customer-tax-id" onClick={() => setTaxOpen(true)}><Icon name="receipt" size="md" />کد اقتصادی: {profile.business.tax_id ?? "ثبت نشده"}</button>}</div><PaymentPromises customerId={profile.business.id} name={profile.business.business_name} risk={profile.risk} promises={profile.promises} canPromise={profile.canPromise} onChanged={() => void reload().catch(() => undefined)} />{profile.canInstruct && <CustomerInstructions customerId={profile.business.id} name={profile.business.business_name} text={profile.deliveryInstructions} codeRequired={profile.deliveryCodeRequired} onChanged={() => void reload().catch(() => undefined)} />}{profile.canPromise && <CustomerHold customerId={profile.business.id} name={profile.business.business_name} hold={profile.hold} canRelease={profile.holdCanRelease} onChanged={() => void reload().catch(() => undefined)} />}{profile.canChat && <RecordChat type="customer" id={profile.business.id} name={profile.business.business_name} />}{profile.customFields.length > 0 && <CustomFieldsCard customerId={profile.business.id} fields={profile.customFields} canEdit={profile.canPromise} onChanged={() => void reload().catch(() => undefined)} />}{taxOpen && <TaxIdSheet open onClose={() => setTaxOpen(false)} customerId={profile.business.id} name={profile.business.business_name} taxId={profile.business.tax_id} onDone={() => void reload().catch(() => undefined)} />}{limitOpen && <CreditLimitSheet open onClose={() => setLimitOpen(false)} customerId={profile.business.id} name={profile.business.business_name} limit={profile.business.credit_limit_toman} isOwner={profile.isOwner} onDone={() => void reload().catch(() => undefined)} />}{termsOpen && <PaymentTermsSheet open onClose={() => setTermsOpen(false)} customerId={profile.business.id} name={profile.business.business_name} kind={profile.business.payment_terms_kind} days={profile.business.payment_terms_days} onDone={() => void reload().catch(() => undefined)} />}
     <CustomerHistory canRecordHistory={canRecordHistory} history={history} customerId={profile.business.id} canWrite={profile.canWrite}
       canManagePhotos={canManagePhotos} busy={busy} onVisit={() => setVisit((state) => ({ key: state.key + 1, open: true }))}
-      onChanged={() => void reload().catch((error) => setError(error.message))} onMore={() => void more()} />
+      onChanged={() => void reload().catch((error) => setError(error.message))} onMore={() => history.nextBefore && void loadHistory(historyFilter, history.nextBefore)}
+      filter={historyFilter} onFilter={(next) => void loadHistory(next)} />
     {visit.key > 0 && <AfterCallFlow key={visit.key} customerId={profile.business.id} entry="talked_now" open={visit.open}
       onHide={() => setVisit((state) => ({ ...state, open: false }))}
       onReopen={() => setVisit((state) => ({ ...state, open: true }))}
@@ -212,17 +218,26 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
       }} />}
   </main>;
 }
-async function readProfile(base: string): Promise<{ profile: Profile; history: History }> {
-  const [p, t] = await Promise.all([fetch(base), fetch(`${base}/timeline`)]);
+async function readHistory(base: string, filter: string, before?: string): Promise<History> {
+  const query = new URLSearchParams(filter);
+  if (before) query.set("before", before);
+  const response = await fetch(`${base}/timeline?${query}`);
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error("تاریخچه خوانده نشد");
+  return { items: data.items, nextBefore: data.nextBefore };
+}
+
+async function readProfile(base: string, filter: string): Promise<{ profile: Profile; history: History }> {
+  const [p, t] = await Promise.all([fetch(base), fetch(`${base}/timeline?${filter}`)]);
   if (!p.ok || !t.ok) throw new Error("اطلاعات تازه خوانده نشد؛ دوباره تلاش کنید");
   const [pj, tj] = await Promise.all([p.json(), t.json()]);
   if (!pj.ok || !tj.ok) throw new Error("اطلاعات تازه خوانده نشد");
   return { profile: pj.profile, history: { items: tj.items, nextBefore: tj.nextBefore } };
 }
 
-function CustomerHistory({ history, customerId, canWrite, canManagePhotos, canRecordHistory, busy, onVisit, onChanged, onMore }: {
+function CustomerHistory({ history, customerId, canWrite, canManagePhotos, canRecordHistory, busy, onVisit, onChanged, onMore, filter, onFilter }: {
   history: History; customerId: number; canWrite: boolean; canManagePhotos: boolean; canRecordHistory: boolean; busy: boolean;
-  onVisit: () => void; onChanged: () => void; onMore: () => void;
+  filter: string; onFilter: (value: string) => void; onVisit: () => void; onChanged: () => void; onMore: () => void;
 }) {
   const [milestoneIndex, setMilestoneIndex] = useState(0);
   const milestones = history.items.filter((item) => item.kind === "order" || item.kind === "activity").slice(0, 12);
@@ -230,11 +245,15 @@ function CustomerHistory({ history, customerId, canWrite, canManagePhotos, canRe
   return <>
     <section className="tile">
       <h2>تاریخچه</h2>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="فیلتر تاریخچه" data-tour="crm:timeline-filter">
+        {HISTORY_FILTERS.map((choice) => <button type="button" key={choice.value} className="touch btn ghost"
+          aria-pressed={choice.value === filter} disabled={busy} onClick={() => onFilter(choice.value)}><Icon name="filter" size="sm" /> {choice.label}</button>)}
+      </div>
       {canWrite && <button type="button" className="btn ghost touch" onClick={onVisit}>
         <Icon name="clipboard" size="sm" /> ثبت نتیجهٔ بازدید
       </button>}
       {milestone && milestones.length > 1 && <section className="card my-2 grid gap-2 p-3" aria-label="رویدادهای مهم مشتری">
-        <div role="status"><strong>{milestone.title}</strong> · <time dateTime={milestone.at}>{faJalaliDate(milestone.at)}</time></div>
+        <div role="status"><strong>{milestone.title}</strong> · <time dateTime={milestone.at}>{milestone.dateBasis === "observed" ? "تاریخ رویداد نامشخص" : faJalaliDate(milestone.at)}</time></div>
         {milestone.sub && <p className="m-0 break-words text-sm text-text-muted">{milestone.sub}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn ghost touch" disabled={milestoneIndex === 0}
@@ -246,9 +265,14 @@ function CustomerHistory({ history, customerId, canWrite, canManagePhotos, canRe
       <ActivityTimeline label="تاریخچهٔ مشتری" entries={history.items.map((item) => ({
         id: `${item.kind}-${item.id}`,
         at: item.at,
+        timeLabel: item.dateBasis === "observed" ? "تاریخ مشاهده" : undefined,
         title: item.href ? <Link href={item.href}>{item.title}</Link> : item.title,
         actor: item.who,
-        detail: item.sub,
+        detail: item.source ? <div className="grid gap-1">
+          {item.sub && <span>{item.sub}</span>}<span>منبع: {item.source}</span>
+          {item.dateBasis === "observed" && <span>تاریخ رویداد نامشخص است</span>}
+          {item.recordedAt && <span>ثبت در برنامه: {faJalaliDate(item.recordedAt)}</span>}
+        </div> : item.sub,
         attachment: item.photos?.length ? <div className="flex flex-wrap gap-2">{item.photos.map((photo) => (
           <a key={photo.id} href={`/api/photos/${photo.id}/file`} aria-label={`دیدن ${photo.caption || "تصویر بازدید"}`} className="grid gap-1">
             <Image unoptimized width={128} height={96} className="h-24 w-32 rounded-lg object-cover" src={`/api/photos/${photo.id}/file?size=thumb`} alt="" />
