@@ -5,7 +5,7 @@ export const MAX_INTEGRATION_KEY_DAYS = 365;
 
 export const INTEGRATION_ROLES: Role[] = ["owner", "group_manager", "rep_manager", "phone_sales"];
 export const INTEGRATION_SCOPES = {
-  "customers:read": "جست‌وجوی مشتریان",
+  "customers:read": "جستجوی مشتریان",
   "orders:read": "مشاهدهٔ سفارش و تحویل",
   "finance:reconcile": "تطبیق حساب مشتریان",
   "operations:read": "مشاهدهٔ موجودی و نرخ‌ها",

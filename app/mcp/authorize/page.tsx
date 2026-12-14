@@ -13,6 +13,7 @@ import McpConsentForm from "@/components/McpConsentForm";
 import { Icon } from "@/components/meridian/Icon";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Connect an AI assistant" };
 
 export default async function McpAuthorize({ searchParams }: { searchParams: Promise<Record<string,string | string[] | undefined>> }) {
   const params = new URLSearchParams();

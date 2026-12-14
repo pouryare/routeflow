@@ -69,7 +69,7 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
       <span>دسترسی API شرکت</span>
     </div>}
     {!owner && enabled && mcpUrl && <div className="grid gap-2">
-      <h3 className="m-0">اتصال دستیار هوش مصنوعی</h3>
+      <SectionHead as="h3" title="اتصال دستیار هوش مصنوعی" />
       <p className="m-0">این نشانی را در اتصال‌دهندهٔ دستیار وارد کنید و با حساب RouteFlow شرکت وارد شوید.</p>
       <code dir="ltr" className="select-all break-all">{mcpUrl}</code>
       <button type="button" className="btn touch justify-self-start" onClick={() => void copyMcpUrl()}>
