@@ -53,6 +53,7 @@ export default async function ProductPage({ params }: PageProps<"/sales/products
     priceGroups.set(row.packaging_id, group);
   }
   const basis = costing?.basisByProduct.get(id);
+  const categoryLabel = product.category?.trim() ?? "";
 
   return <div className="grid min-w-0 gap-5" dir="rtl">
     <Link href="/sales/products" className="btn inline-flex min-h-11 w-fit items-center gap-2">
@@ -62,7 +63,7 @@ export default async function ProductPage({ params }: PageProps<"/sales/products
       <h1 className="text-2xl font-semibold">{product.name}</h1>
       <p>{faNum(product.kg_per_base_unit)} کیلوگرم در هر {product.base_unit} · {product.active ? "فعال" : "غیرفعال"}</p>
       {product.sku && <p>کد کالا {product.sku}</p>}
-      {product.category && <p>{product.category}</p>}
+      {categoryLabel && <p>دسته‌بندی: {categoryLabel}</p>}
       {product.notes && <p className="whitespace-pre-wrap">{product.notes}</p>}
       {product.selling_points && <p className="whitespace-pre-wrap">{product.selling_points}</p>}
       {product.how_to_say && <p>{product.how_to_say}</p>}
