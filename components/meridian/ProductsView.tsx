@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Icon } from "@/components/meridian/Icon";
 import { useState } from "react";
 import { useHydrated } from "@/lib/useHydrated";
@@ -104,7 +105,7 @@ export default function ProductsView({ products }: { products: ProductRow[] }) {
               <li className="prow" key={p.id}>
                 <div className="prow__head">
                   <h2>
-                    {p.name}
+                    <Link className="inline-flex min-h-11 items-center" href={`/sales/products/${p.id}`}>{p.name}</Link>
                     {p.active === 0 && <span className="off">غیرفعال</span>}
                     {p.active !== 0 && p.sell_off ? <span className="off">تصفیه</span> : null}
                   </h2>
@@ -154,7 +155,7 @@ export default function ProductsView({ products }: { products: ProductRow[] }) {
         <div className="ptiles">
           {products.flatMap((p) =>
             (p.packagings.length ? p.packagings : [null]).map((k, i) => (
-              <div className={`ptile${p.active === 0 ? " ptile--off" : ""}`} key={`${p.id}-${k?.id ?? i}`}>
+              <Link href={`/sales/products/${p.id}`} className={`ptile${p.active === 0 ? " ptile--off" : ""}`} key={`${p.id}-${k?.id ?? i}`}>
                 <div className="ptile__name">
                   {p.name}
                   {p.active === 0 && <span className="off">غیرفعال</span>}
@@ -184,7 +185,7 @@ export default function ProductsView({ products }: { products: ProductRow[] }) {
                     </>
                   )}
                 </div>
-              </div>
+              </Link>
             ))
           )}
         </div>

@@ -41,8 +41,10 @@ const BUTTON =
 export default function CatalogueEditor({
   products,
   companyRatePerKg,
+  selectedProductId,
 }: {
   products: ProductOption[];
+  selectedProductId?: number;
   /** The company per-kg commission rate in force, so the drawer need not ask for it. */
   companyRatePerKg: number | null;
 }) {
@@ -54,12 +56,12 @@ export default function CatalogueEditor({
   const [pKg, setPKg] = useState("");
 
   // --- packaging ---
-  const [kProduct, setKProduct] = useState("");
+  const [kProduct, setKProduct] = useState(selectedProductId?.toString() ?? "");
   const [kName, setKName] = useState("");
   const [kQty, setKQty] = useState("");
 
   // --- price ---
-  const [rProduct, setRProduct] = useState("");
+  const [rProduct, setRProduct] = useState(selectedProductId?.toString() ?? "");
   const [rPackaging, setRPackaging] = useState("");
   const [rPrice, setRPrice] = useState("");
   const [rFrom, setRFrom] = useState(() => tehranTodayIso());
@@ -83,7 +85,7 @@ export default function CatalogueEditor({
         </p>
       )}
 
-      <form
+      {selectedProductId === undefined && <form
         data-tour="product:add"
         className="grid gap-[var(--space-3)] md:grid-cols-4"
         onSubmit={async (e) => {
@@ -143,7 +145,7 @@ export default function CatalogueEditor({
             افزودن کالا
           </button>
         </div>
-      </form>
+      </form>}
 
       <hr className="border-0 border-t border-[var(--border)]" />
 
