@@ -462,6 +462,7 @@ async function debitVan(c: DoorContext): Promise<boolean> {
           productId: target.product_id,
           qty: packs,
           actorId: input.by,
+          stopId: c.stopId,
         });
       }
     }

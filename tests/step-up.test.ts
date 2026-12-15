@@ -10,9 +10,10 @@ describe("who is asked", () => {
       for (const a of Object.keys(STEP_UP_ACTIONS)) expect(needsStepUp(role, a as never)).toBe(true);
     }
   });
-  it("asks other roles only when they edit or delete a recorded payment", () => {
+  it("asks other roles when they edit a recorded payment or issue an API key", () => {
     for (const role of ["phone_sales", "field_rep", "delivery_driver"]) {
       expect(needsStepUp(role, "payment_edit")).toBe(true);
+      expect(needsStepUp(role, "api_key_issue")).toBe(true);
       expect(needsStepUp(role, "price_change")).toBe(false);
       expect(needsStepUp(role, "discount_decide")).toBe(false);
     }

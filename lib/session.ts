@@ -56,6 +56,10 @@ export function bindWorkflowSession(request: NextRequest, session: Session) {
   workflowSessions.set(request, session);
 }
 
+export function isWorkflowSession(request: NextRequest, session: Session): boolean {
+  return workflowSessions.get(request) === session;
+}
+
 export async function getSession(req: NextRequest): Promise<Session | null> {
   return workflowSessions.get(req) ?? await getSessionFromCookies(req.cookies.get(COOKIE_NAME)?.value);
 }

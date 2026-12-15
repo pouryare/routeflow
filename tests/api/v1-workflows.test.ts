@@ -27,7 +27,7 @@ function call(method: Method, path: string, credential: Credential, body?: objec
 
 it("runs scoped business workflows, replays writes and permits only confirmed owner purges", async () => {
   const db = getDb(), now = new Date().toISOString();
-  await db.prepare("UPDATE organizations SET integrations_enabled=true WHERE id=1").run();
+  await db.prepare("UPDATE organizations SET integrations_enabled=true, step_up_required=true WHERE id=1").run();
   const owner = await db.prepare(`INSERT INTO users (organization_id,username,password_hash,display_name,role,created_at)
     VALUES (1,'workflow-owner','x','Owner','owner',?) RETURNING id`).get(now);
   const rep = await db.prepare(`INSERT INTO users (organization_id,username,password_hash,display_name,role,created_at)
@@ -37,7 +37,7 @@ it("runs scoped business workflows, replays writes and permits only confirmed ow
   const ownerSession = await scopedUserSession(ownerUser,"owner",["owner"]);
   const repSession = await scopedUserSession(repUser,"phone_sales",["phone_sales"]);
   const ownerKey = (await issueIntegrationKey(ownerSession,"Owner workflows",[
-    "customers:write","customers:read","orders:write","catalogue:write","records:purge","events:write","drafts:sales","approvals:decide",
+    "customers:write","customers:read","orders:write","catalogue:write","records:purge","events:write","drafts:sales","approvals:decide","keys:manage",
   ],30))!;
   const sellerKey = (await issueIntegrationKey(repSession,"Sales workflows",["customers:write","orders:write"],30))!;
   expect(await issueIntegrationKey(repSession,"Forbidden",["records:purge"],30)).toBeNull();
@@ -94,10 +94,8 @@ it("runs scoped business workflows, replays writes and permits only confirmed ow
   const { confirmation, blockers } = await preview.json();
   expect(blockers).toEqual([]);
   expect(typeof confirmation).toBe("string");
-  expect((await call("DELETE",`${path}/purge`,ownerKey,{confirmation,reason:"Disposable test lead"})).status).toBe(403);
-  const proof = mintTrust(deriveKey(`workflow-step-up:${ownerKey.id}`),ownerUser.id,ownerUser.token_version);
   const deletion = () => call("DELETE",`${path}/purge`,ownerKey,{confirmation,reason:"Disposable test lead"},{
-    "x-routeflow-step-up":proof,"Idempotency-Key":"purge-workflow-fixture",
+    "Idempotency-Key":"purge-workflow-fixture",
   });
   const deleted = await deletion();
   expect(deleted.status,await deleted.clone().text()).toBe(200);
@@ -112,12 +110,11 @@ it("runs scoped business workflows, replays writes and permits only confirmed ow
   expect(staged.status,await staged.clone().text()).toBe(201);
   const { proposal } = await staged.json();
   const approvalPath = `admin/integration-corrections/${proposal.id}`;
-  const forbidden = await call("POST",approvalPath,ownerKey,{decision:"posted"},{"x-routeflow-step-up":proof});
+  const forbidden = await call("POST",approvalPath,ownerKey,{decision:"posted"});
   expect(forbidden.status).toBe(403);
   expect(await forbidden.json()).toMatchObject({code:"separate_approval_key_required"});
   const approverKey = (await issueIntegrationKey(ownerSession,"Approver",["approvals:decide"],30))!;
-  const approverProof = mintTrust(deriveKey(`workflow-step-up:${approverKey.id}`),ownerUser.id,ownerUser.token_version);
-  const accepted = await call("POST",approvalPath,approverKey,{decision:"posted"},{"x-routeflow-step-up":approverProof});
+  const accepted = await call("POST",approvalPath,approverKey,{decision:"posted"});
   expect(accepted.status,await accepted.clone().text()).toBe(200);
   expect(await (await call("GET",`proposals/${proposal.id}`,ownerKey)).json()).toMatchObject({
     proposal:{decision:"posted",result:{recordType:"lead"}},
@@ -131,9 +128,12 @@ it("runs scoped business workflows, replays writes and permits only confirmed ow
     expect((await call("POST","customers",ownerKey,{name:"Webhook test fixture"})).status).toBe(201);
     expect(await db.prepare("SELECT count(*) AS n FROM workflow_webhook_deliveries WHERE webhook_id=?::uuid")
       .get(subscription.id)).toMatchObject({ n:1 });
-    const signing = await (await call("GET",`webhooks/${subscription.id}/signing-secret`,ownerKey,undefined,{"x-routeflow-step-up":proof})).json();
+    const signing = await (await call("GET",`webhooks/${subscription.id}/signing-secret`,ownerKey,undefined)).json();
     expect(signing.secret).toMatch(/^[a-f0-9]{64}$/);
   } finally {
     delete process.env.ROUTEFLOW_WEBHOOK_DESTINATIONS;
   }
+  expect((await call("POST", "keys/rotate", ownerKey)).status).toBe(403);
+  const proof = mintTrust(deriveKey(`workflow-step-up:${ownerKey.id}`), ownerUser.id, ownerUser.token_version);
+  expect((await call("POST", "keys/rotate", ownerKey, undefined, { "x-routeflow-step-up": proof })).status).toBe(201);
 });

@@ -10,7 +10,7 @@ import SectionHead from "@/components/meridian/SectionHead";
 import BusinessCard from "./BusinessCard";
 import AfterCallFlow from "./AfterCallFlow";
 import AddLeadFlow from "./AddLeadFlow";
-import { useTutorialData } from "@/components/tutorials/TutorialProvider";
+import { useTutorialData, useTutorials } from "@/components/tutorials/TutorialProvider";
 import { useCallReturn } from "./useCallReturn";
 import CustomerSheet from "@/components/meridian/CustomerSheet";
 import { useNavApp } from "@/components/NavAppSetting";
@@ -24,6 +24,7 @@ import { tehranTodayIso } from "@/lib/jalali";
 import Link from "next/link";
 import SegmentBar, { type CrmSegmentOption } from "./SegmentBar";
 import BulkEditSheet from "./BulkEditSheet";
+import CrmPurgeSheet from "./CrmPurgeSheet";
 import FollowUpSheet from "./FollowUpSheet";
 import { useHydrated } from "@/lib/useHydrated";
 import { useIsNarrow } from "@/lib/useIsNarrow";
@@ -55,20 +56,24 @@ const listKey = (view: CrmView, query: string, segment: number | null) => JSON.s
 type CallFlow = { kind: "call"; customerId: number; entry: "call" | "talked_now"; open: boolean };
 type LeadFlow = { key: string; open: boolean; prefillPhone: string | null };
 
-export default function CrmBoard({ initialRows, initialNextOffset, initialCounts, initialView, canPlan, role, bulk, segments = [] }: {
+export default function CrmBoard({ initialRows, initialNextOffset, initialCounts, initialView, canPlan, canPurge, role, bulk, segments = [] }: {
   /** FB36: the company's saved customer segments. */
   segments?: CrmSegmentOption[];
   initialRows: BusinessRow[]; initialCounts: Record<CrmView, number>; initialView: CrmView;
   initialNextOffset: number | null;
   /** The roles whose API lets them add stops to the day plan (MANAGE_ROLES): only they get «انتخاب». */
   canPlan: boolean;
+  canPurge: boolean;
   role: Role;
   /** T4: who and which groups the bulk-edit sheet may offer; empty for roles that may not bulk-edit. */
   bulk: { reps: { id: string; label: string }[]; groups: { id: string; label: string }[] };
 }) {
   const narrow = useIsNarrow();
+  const { active: tutorial } = useTutorials();
+  const offerPurge = canPurge && !tutorial;
   const hydrated = useHydrated();
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [purgeTarget, setPurgeTarget] = useState<number | "all" | null>(null);
   const [followUps, setFollowUps] = useState<number[] | null>(null);
   const [checkingSelection, setCheckingSelection] = useState(false);
   const selectionRequest = useRef(0);
@@ -246,6 +251,8 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
             <Icon name={group === BROWSE_VIEWS ? "list" : group === WIN_BACK_VIEWS ? "phone" : "calendar"} size="sm" />
             {VIEW_LABEL[group[0]]}</Button>
         ))}
+        {offerPurge && <Button variant="secondary" className="touch" aria-haspopup="dialog" isDisabled={!hydrated}
+          onPress={() => setPurgeTarget("all")}><Icon name="trash" size="sm" /> حذف همهٔ پرونده‌های شرکت</Button>}
         {canPlan && <Link href="/crm/data-quality" className="btn ghost touch" data-tour="crm:review"><Icon name="clipboard" size="sm" /> نیاز به بررسی</Link>}
       </nav>
       {family === BROWSE_VIEWS && <div className="flex flex-wrap gap-2" role="group" aria-label="چیدمان مشتریان">
@@ -395,6 +402,11 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
                 <Icon name="user" size="sm" /> تغییر گروهی
               </button>
             )}
+            {offerPurge && picked.length === 1 && (
+              <button type="button" className="touch" aria-haspopup="dialog" onClick={() => setPurgeTarget(picked[0])}>
+                <Icon name="trash" size="sm" /> حذف پرونده
+              </button>
+            )}
             {mapAction?.href && (
               <Link href={mapAction.href(picked)} className="touch" prefetch={false} data-tour="crm:on-map">
                 <Icon name={mapAction.icon} size="sm" /> روی نقشه
@@ -403,6 +415,10 @@ export default function CrmBoard({ initialRows, initialNextOffset, initialCounts
           </section>
         </div>
       ) : null}
+      {offerPurge && purgeTarget !== null && <CrmPurgeSheet target={purgeTarget} onClose={() => setPurgeTarget(null)} onDone={deleted => {
+        setPurgeTarget(null); setSheet(null); stopSelecting();
+        toast(`${faDigits(String(deleted))} پرونده حذف شد.`, "success"); void load(view, q, segmentId);
+      }} />}
       <BulkEditSheet open={bulkOpen} ids={picked} reps={bulk.reps} groups={bulk.groups} onClose={() => setBulkOpen(false)} onDone={() => { setBulkOpen(false); stopSelecting(); void load(view, q, segmentId); }} />
       {followUps && <FollowUpSheet ids={followUps} onClose={() => setFollowUps(null)} onDone={() => {
         setFollowUps(null); stopSelecting(); toast("زمان پیگیری ثبت شد", "success"); void load(view, q, segmentId);

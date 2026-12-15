@@ -23,15 +23,12 @@ import { advanceOrder } from "@/lib/repo/orders";
 const missing = () => integrationError(404, "not_found", "رکورد پیدا نشد");
 
 export async function permanentDeletion(
-  req: NextRequest, session: Session, keyId: string, path: string[], steppedUp: boolean,
+  req: NextRequest, session: Session, keyId: string, path: string[],
 ): Promise<NextResponse> {
   const [, target, rawId, action] = path;
   if (!purgeTarget(target) || !isId(rawId)) return missing();
   if (!isOwner(session.role)) return integrationError(403, "owner_required", "فقط مالک می‌تواند رکورد را همیشگی حذف کند");
   const previewing = action === "purge-preview";
-  if (!previewing && !steppedUp) {
-    return integrationError(403, "step_up_required", "برای حذف همیشگی، تأیید دومرحله‌ای لازم است");
-  }
   const data = previewing ? null : await integrationInput(req);
   const proof = typeof data?.confirmation === "string" ? data.confirmation : "";
   const reason = typeof data?.reason === "string" ? data.reason.trim() : "";

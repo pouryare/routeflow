@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 process.env.ROUTEFLOW_DB_PATH = `integration-api-${randomUUID()}`;
 process.env.SESSION_SECRET = "integration-test-secret";
 const { getDb } = await import("@/lib/db");
-const { COOKIE_NAME, createSessionToken } = await import("@/lib/auth");
+const { COOKIE_NAME, createSessionToken, deriveKey } = await import("@/lib/auth");
 const { POST: approve } = await import("@/app/api/admin/historical-sale-batches/[id]/post/route");
 const { PUT: toggle, POST: ownerRevoke, GET: ownerKeys } = await import("@/app/api/admin/api-keys/route");
 const { POST: manageKey, GET: ownKeys } = await import("@/app/api/me/api-keys/route");
@@ -14,6 +14,7 @@ const { GET: lookup } = await import("@/app/api/v1/customers/route");
 const { POST: note } = await import("@/app/api/v1/customers/[id]/historical-notes/route");
 const { POST: preview } = await import("@/app/api/v1/historical-sales/preview/route");
 const { proxy } = await import("@/proxy");
+const { mintTrust, TRUST_COOKIE } = await import("@/lib/stepUp");
 const { saveHistoricalEntryPolicy } = await import("@/lib/repo/historicalEntry");
 
 type Example = {
@@ -75,11 +76,15 @@ it("uses scoped API keys for customer lookup, dated notes, and a owner approval 
   expect((await toggle(toggleRequest(true))).status).toBe(200);
   await saveHistoricalEntryPolicy(1, { enabled: true, roles: ["owner", "phone_sales"], from: null, through: null });
   expect((await manageKey(request(ownPath, "POST", sellerCookie, undefined, { ...grant, expiresInDays: 366 }))).status).toBe(400);
-  const sellerIssued = await manageKey(request(ownPath, "POST", sellerCookie, undefined, grant));
+  const blockedIssue = await manageKey(request(ownPath, "POST", sellerCookie, undefined, grant));
+  expect(blockedIssue.status).toBe(403);
+  expect(await blockedIssue.json()).toMatchObject({ step_up: { action: "api_key_issue" } });
+  const trusted = (cookie: string, uid: number) => `${cookie}; ${TRUST_COOKIE}=${mintTrust(deriveKey("step-up-trust"), uid, 0)}`;
+  const sellerIssued = await manageKey(request(ownPath, "POST", trusted(sellerCookie, seller), undefined, grant));
   expect(sellerIssued.status).toBe(201);
   const sellerKey = await sellerIssued.json() as { key: string; id: string; expiresAt: string };
   expect(Math.round((Date.parse(sellerKey.expiresAt) - Date.now()) / 86_400_000)).toBe(60);
-  const ownerIssued = await manageKey(request(ownPath, "POST", ownerCookie, undefined, {
+  const ownerIssued = await manageKey(request(ownPath, "POST", trusted(ownerCookie, owner), undefined, {
     ...grant, scopes: ["customers:read", "history:sales-preview"], expiresInDays: 120,
   }));
   expect(ownerIssued.status).toBe(201);
