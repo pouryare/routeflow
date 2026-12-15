@@ -4,6 +4,32 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import BusinessCard from "@/components/crm/BusinessCard";
+
+it("opens the record from the title, not only from the edit button", async () => {
+  const onOpen = vi.fn();
+  await act(async () => root.render(createElement(BusinessCard, {
+    row, mode: "business", highlight: false, favourite: false, onFavourite: vi.fn(),
+    onCall: vi.fn(), onOpen, onNavigate: vi.fn(),
+  })));
+  const title = host.querySelector(".crm-card .title button, .crm-card .title a, .crm-card button.title");
+  expect(title, "the business name is a tappable control").not.toBeNull();
+  expect(title?.textContent).toContain(row.business_name);
+  await act(async () => title!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(onOpen).toHaveBeenCalledWith(row);
+});
+
+it("leaves the title plain while selecting rows", async () => {
+  const onOpen = vi.fn();
+  await act(async () => root.render(createElement(BusinessCard, {
+    row, mode: "business", highlight: false, favourite: false, onFavourite: vi.fn(),
+    selected: false, onSelect: vi.fn(), onCall: vi.fn(), onOpen, onNavigate: vi.fn(),
+  })));
+  const title = host.querySelector(".crm-card .title");
+  expect(title?.textContent).toContain(row.business_name);
+  expect(title?.querySelector("button, a")).toBeNull();
+  expect(onOpen).not.toHaveBeenCalled();
+});
+
 import type { BusinessRow } from "@/lib/repo/crm/businesses";
 
 let root: Root;
