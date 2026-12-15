@@ -53,7 +53,9 @@ export default function BusinessCard({ row, mode, highlight, favourite, onFavour
         <FavouriteHeart on={favourite} name={row.business_name} onToggle={() => onFavourite(row)} />
       )}
       <div className={`due${overdue ? " over" : ""}`}>{workReason ?? (mode === "next" ? nextLine : [type, row.area_label].filter(Boolean).join(" · "))}</div>
-      <p className="title">{row.business_name}</p>
+      <p className="title">{onSelect ? row.business_name : (
+        <button type="button" className="crm-card__name" aria-label={`باز کردن: ${row.business_name}`} onClick={() => onOpen(row)}>{row.business_name}</button>
+      )}</p>
       <div className="meta">
         <span><span className={`dot ${row.temperature ?? "cold"}`} />{contact}</span>
         <span className="pills">
