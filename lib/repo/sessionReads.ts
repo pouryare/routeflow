@@ -16,7 +16,7 @@ export async function customersFor(session: Session, opts: { withDebt?: boolean 
 /** The product catalogue of the session's organisation. */
 export async function catalogueFor(
   session: Session,
-  opts: { includeInactive?: boolean; onDate?: string } = {}
+  opts: { includeInactive?: boolean; onDate?: string; productId?: number } = {}
 ): Promise<CatalogueProduct[]> {
   return await readCatalogue(getDb(), session.organizationId, opts);
 }

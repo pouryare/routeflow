@@ -15,7 +15,8 @@ const { POST: token } = await import("@/app/api/mcp/oauth/token/route");
 const { POST: ownerDecision } = await import("@/app/api/admin/integration-corrections/[id]/route");
 const { POST: manageKey } = await import("@/app/api/me/api-keys/route");
 const { GET: lookup } = await import("@/app/api/v1/customers/route");
-const { COOKIE_NAME, createSessionToken } = await import("@/lib/auth");
+const { COOKIE_NAME, createSessionToken, deriveKey } = await import("@/lib/auth");
+const { mintTrust, TRUST_COOKIE } = await import("@/lib/stepUp");
 const { getSessionFromCookies } = await import("@/lib/session");
 const { authorizationRequest, pkceChallenge, signMcpConsent } = await import("@/lib/mcp/oauth");
 const { saveHistoricalEntryPolicy } = await import("@/lib/repo/historicalEntry");
@@ -225,7 +226,8 @@ async function exerciseDraftApprovals({ customer, product, key, browser, stamp }
     VALUES (1,'mcp-rep','x','Sales rep','phone_sales',?) RETURNING id`).get(stamp))?.id);
   await db.prepare("UPDATE customers SET owner_user_id=? WHERE id=?").run(salesperson,customer);
   const repCookie = createSessionToken({uid:salesperson,role:"phone_sales",gid:null,oid:1,tv:0,name:"Sales rep"});
-  const repHeaders = {...browser,cookie:`${COOKIE_NAME}=${repCookie}`};
+  const repTrust = mintTrust(deriveKey("step-up-trust"), salesperson, 0);
+  const repHeaders = {...browser,cookie:`${COOKIE_NAME}=${repCookie}; ${TRUST_COOKIE}=${repTrust}`};
   const keyResponse = await manageKey(jsonReq("/api/me/api-keys","POST",repHeaders,
     {action:"issue",name:"Staff connector",scopes:["drafts:sales","orders:read"],expiresInDays:60}));
   expect(keyResponse.status).toBe(201);

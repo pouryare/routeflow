@@ -99,7 +99,7 @@ function pickPrice(rows: (PriceRow & { packaging_id: number | null })[], packagi
 export async function readCatalogue(
   db: Db,
   organizationId: number,
-  opts: { includeInactive?: boolean; onDate?: string } = {}
+  opts: { includeInactive?: boolean; onDate?: string; productId?: number } = {}
 ): Promise<CatalogueProduct[]> {
   const onDate = opts.onDate ?? tehranTodayIso();
 
@@ -107,9 +107,9 @@ export async function readCatalogue(
     .prepare(
       `SELECT * FROM products WHERE organization_id = ? ${
         opts.includeInactive ? "" : "AND active = 1"
-      } ORDER BY name`
+      } ${opts.productId === undefined ? "" : "AND id = ?"} ORDER BY name`
     )
-    .all(organizationId) as unknown as ProductRow[];
+    .all(organizationId, ...(opts.productId === undefined ? [] : [opts.productId])) as unknown as ProductRow[];
 
   /* Every packaging and every price row of these products in one query each, then grouped here:
      it was one query per product and one more per packaging (540 in one walk through every page). */

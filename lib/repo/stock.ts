@@ -453,7 +453,7 @@ export interface StockLevel {
 /** Movement-derived on-hand per product, the quantity confirmed orders have claimed,
  *  available-to-promise (on_hand - reserved), and the soonest expiry among its batches
  *  that still hold stock. The replacement core for lib/purchases.stockPosition. */
-export async function stockLevels(organizationId: number): Promise<StockLevel[]> {
+export async function stockLevels(organizationId: number, productId?: number): Promise<StockLevel[]> {
   const rows = await stockMovementsRepo
     .db()
     .prepare(
@@ -467,9 +467,9 @@ export async function stockLevels(organizationId: number): Promise<StockLevel[]>
                   AND COALESCE((SELECT SUM(m2.base_qty) FROM stock_movements m2 WHERE m2.batch_id = b.id), 0) > 0
               ) AS earliest_expiry
          FROM products p
-        WHERE p.organization_id = ? OR p.organization_id IS NULL`
+        WHERE (p.organization_id = ? OR p.organization_id IS NULL)${productId === undefined ? "" : " AND p.id = ?"}`
     )
-    .all(organizationId, organizationId, organizationId, organizationId) as unknown as Omit<
+    .all(organizationId, organizationId, organizationId, organizationId, ...(productId === undefined ? [] : [productId])) as unknown as Omit<
     StockLevel,
     "available"
   >[];

@@ -1,3 +1,4 @@
+import { FULFILLED_ORDER_STATUSES, sqlStatusList } from "@/lib/orderStateMachine";
 import { getDb } from "@/lib/db";
 import { orgScopeId, type Session } from "@/lib/session";
 import { orgClause } from "@/lib/orgScope";
@@ -23,7 +24,7 @@ export interface PriceHistoryRow {
  *  product_prices carries no organization_id of its own (it reaches a tenant through products), so
  *  the scope is on the joined product. Before this was a function of the session the query had no
  *  organisation filter and listed every company's price changes, product names and who set them. */
-export async function priceHistoryFor(session: Session): Promise<PriceHistoryRow[]> {
+export async function priceHistoryFor(session: Session, productId?: number): Promise<PriceHistoryRow[]> {
   const org = orgClause("p.organization_id", orgScopeId(session));
   return await getDb()
     .prepare(
@@ -33,10 +34,10 @@ export async function priceHistoryFor(session: Session): Promise<PriceHistoryRow
          JOIN products p ON p.id = pp.product_id
          LEFT JOIN packagings pk ON pk.id = pp.packaging_id
          LEFT JOIN users u ON u.id = pp.created_by
-        WHERE 1 = 1${org.sql}
+        WHERE 1 = 1${org.sql}${productId === undefined ? "" : " AND pp.product_id = ?"}
         ORDER BY pp.valid_from DESC, pp.id DESC`
     )
-    .all(...org.params) as unknown as PriceHistoryRow[];
+    .all(...org.params, ...(productId === undefined ? [] : [productId])) as unknown as PriceHistoryRow[];
 }
 
 export interface OwnerCosting {
@@ -55,4 +56,17 @@ export async function ownerCostingFor(session: Session, products: CatalogueProdu
     companyRatePerKg: await companyRatePerKg(db, session.organizationId, today),
     basisByProduct: await costBasisMany(db, products.map((p) => ({ productId: p.id, packagingId: p.packagings[0]?.id ?? null })), today),
   };
+}
+
+/** Fulfilled sales use order-line snapshots of pack size and weight. */
+export async function productSalesFor(organizationId: number, productId: number) {
+  const packs = "COALESCE(l.packs_delivered, l.packs_ordered)";
+  const row = await getDb().prepare(
+    `SELECT COALESCE(SUM(${packs} * l.qty_per_pack), 0) AS units,
+            COALESCE(SUM(${packs} * l.qty_per_pack * l.kg_per_base_unit), 0) AS kg
+       FROM order_lines l JOIN orders o ON o.id = l.order_id
+      WHERE o.organization_id = ? AND l.product_id = ?
+        AND o.status IN (${sqlStatusList(FULFILLED_ORDER_STATUSES)})`
+  ).get(organizationId, productId) as { units: number; kg: number };
+  return { units: Number(row.units), kg: Number(row.kg) };
 }
