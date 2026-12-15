@@ -16,6 +16,17 @@ import SplineChart from "@/components/charts/SplineChart";
 import CatalogueEditor from "@/components/sales/CatalogueEditor";
 import ProductDetailsEditor from "@/components/sales/ProductDetailsEditor";
 import ProductInfoEditor from "@/components/sales/ProductInfoEditor";
+import { pageMetadata } from "@/lib/pageMeta";
+import type { Metadata } from "next";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const session = await getSessionFromCookies((await cookies()).get(COOKIE_NAME)?.value);
+  if (!session) return pageMetadata("/sales/products");
+  const id = Number((await params).id);
+  if (!Number.isSafeInteger(id) || id < 1) return pageMetadata("/sales/products");
+  const [product] = await catalogueFor(session, { productId: id, includeInactive: isOwner(session.role), onDate: tehranTodayIso() });
+  return product ? { title: product.name } : pageMetadata("/sales/products");
+}
 
 export default async function ProductPage({ params }: PageProps<"/sales/products/[id]">) {
   const session = await getSessionFromCookies((await cookies()).get(COOKIE_NAME)?.value);
