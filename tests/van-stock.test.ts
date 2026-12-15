@@ -151,7 +151,9 @@ describe("deliverFromVan", () => {
     const whBefore = await onHand(ctx.org, { product_id: ctx.product, facility_id: ctx.warehouse });
     const vanBefore = await onHand(ctx.org, { product_id: ctx.product, facility_id: ctx.van });
 
-    await deliverFromVan(ctx.org, { facilityId: ctx.van, productId: ctx.product, qty: 10, actorId: null });
+    await deliverFromVan(ctx.org, { facilityId: ctx.van, productId: ctx.product, qty: 10, actorId: null, stopId: 42 });
+    expect(await db.prepare("SELECT ref_id FROM stock_movements WHERE organization_id=? AND ref_type='van_delivery'")
+      .get(ctx.org)).toMatchObject({ ref_id: 42 });
 
     expect(await onHand(ctx.org, { product_id: ctx.product, facility_id: ctx.van })).toBe(vanBefore - 10);
     expect(await onHand(ctx.org, { product_id: ctx.product, facility_id: ctx.warehouse })).toBe(whBefore);

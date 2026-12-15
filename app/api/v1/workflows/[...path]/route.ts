@@ -9,7 +9,6 @@ import { integrationKeys, markIntegrationKeyUsed, renameIntegrationKey, revokeIn
 import { orderVisible } from "@/lib/repo/ordersAccess";
 import { createWorkflowProposal, isSubmittingCredential, workflowProposalStatus } from "@/lib/repo/workflowProposals";
 import { getWebhookSigningSecret } from "@/lib/repo/workflowWebhooks";
-import { trustCookieFor } from "@/lib/repo/stepUp";
 import { issueWorkflowStepUp, validWorkflowStepUp } from "@/lib/repo/workflowStepUp";
 import { isOwner } from "@/lib/roles";
 import { bindWorkflowSession, orderFilter, type Session } from "@/lib/session";
@@ -31,30 +30,28 @@ async function dispatch(req: NextRequest, { params }: Context) {
   return withDbScope(`org:${session.organizationId}`, () => withDbActor(String(session.user.id), async () => {
     if (req.method === "GET" && path.length === 1 && path[0] === "catalog") return integrationJson({ operations: workflowCatalog(scopes) });
     if (req.method === "POST" && path.length === 1 && path[0] === "step-up") return issueWorkflowStepUp(req, session, id);
-    const privileged = validWorkflowStepUp(req, session, id);
-    const operation = dedicatedOperation(req.method,path,session,id,privileged) ?? matchWorkflow(path, req.method);
+    const operation = dedicatedOperation(req.method,path,session,id) ?? matchWorkflow(path, req.method);
     if (!operation) return missing();
     if (!scopes.includes(operation.scope)) return integrationError(403, "insufficient_scope", "این کلید برای این عملیات مجاز نیست");
     if (operation.scope === "approvals:decide" && req.method !== "GET") {
-      if (!privileged) return integrationError(403,"step_up_required","برای تصمیم‌گیری، تأیید دومرحله‌ای لازم است");
       if (await isSubmittingCredential(session.organizationId,id,path,operation.params.id)) {
         return integrationError(403,"separate_approval_key_required","برای تأیید از کلیدی جدا از کلید ثبت استفاده کنید");
       }
     }
     if (path.length === 2 && path.join("/") === "keys/rotate" && req.method === "POST") {
-      if (!privileged) return integrationError(403,"step_up_required","برای جایگزینی کلید، تأیید دومرحله‌ای لازم است");
+      if (!validWorkflowStepUp(req, session, id)) return integrationError(403,"step_up_required","برای جایگزینی کلید، تأیید دومرحله‌ای لازم است");
       // A returned secret must never enter the request replay store.
       const replacement = await rotateIntegrationKey(session,id);
       return replacement ? integrationJson(replacement,201) : integrationError(409,"key_rotation_failed","کلید قابل جایگزینی نیست");
     }
-    const response = await runWorkflow(req, path, session, id, operation, privileged);
+    const response = await runWorkflow(req, path, session, id, operation);
     if (response.ok) await markIntegrationKeyUsed(id);
     response.headers.set("Cache-Control", "no-store");
     return response;
   }));
 }
 
-async function runWorkflow(req: NextRequest, path: string[], session: Session, keyId: string, operation: Operation, privileged: boolean) {
+async function runWorkflow(req: NextRequest, path: string[], session: Session, keyId: string, operation: Operation) {
   const editing = req.method !== "GET";
   const requestId = req.headers.get("Idempotency-Key") ?? "";
   if (editing && !/^[A-Za-z0-9_-]{8,80}$/.test(requestId)) return integrationError(400, "idempotency_key_required", "شناسهٔ یکتای درخواست لازم است");
@@ -83,10 +80,6 @@ async function runWorkflow(req: NextRequest, path: string[], session: Session, k
     body: raw.length ? new Uint8Array(raw) : undefined,
   });
   bindWorkflowSession(request, session);
-  if (privileged) {
-    const trust = await trustCookieFor(session.user.id);
-    request.cookies.set(trust.name, trust.value);
-  }
   const run = async () => {
     const response = await operation.run(request, { params: Promise.resolve(operation.params) });
     return new NextResponse(response.body, { status: response.status, headers: response.headers });
@@ -97,7 +90,7 @@ async function runWorkflow(req: NextRequest, path: string[], session: Session, k
   return onceAtomic(request, run, { key, fingerprint });
 }
 
-function dedicatedOperation(method: string, path: string[], session: Session, keyId: string, privileged: boolean): Operation | null {
+function dedicatedOperation(method: string, path: string[], session: Session, keyId: string): Operation | null {
   const matched = dedicatedWorkflows.find(entry => {
     const pattern = entry.path.split("/");
     return entry.method === method && pattern.length === path.length &&
@@ -125,18 +118,17 @@ function dedicatedOperation(method: string, path: string[], session: Session, ke
       case "proposals/history/[id]": return workflowProposalStatus(session,params.id,true);
       case "webhooks": return webhookOperations(request,session);
       case "webhooks/[id]": return webhookOperations(request,session,params.id);
-      case "webhooks/[id]/signing-secret": return signingSecret(session,params.id,privileged);
+      case "webhooks/[id]/signing-secret": return signingSecret(session,params.id);
       case "keys": return integrationKeys(session.organizationId,session.user.id).then(keys => integrationJson({ keys }));
       case "keys/[id]": return manageWorkflowKey(request,session,params.id);
-      default: return permanentDeletion(request,session,keyId,path,privileged);
+      default: return permanentDeletion(request,session,keyId,path);
     }
   };
   return {verb:matched.method,scope:matched.scope,pattern,params,run};
 }
 
-async function signingSecret(session: Session, id: string, privileged: boolean) {
+async function signingSecret(session: Session, id: string) {
   if (!isIntegrationKeyId(id)) return missing();
-  if (!privileged) return integrationError(403,"step_up_required","برای دیدن کلید امضای وب‌هوک، تأیید دومرحله‌ای لازم است");
   const secret = await getWebhookSigningSecret(session.organizationId,id);
   return secret ? integrationJson({ secret }) : missing();
 }

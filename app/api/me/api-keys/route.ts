@@ -50,7 +50,7 @@ export const POST = (req: NextRequest) => self(req, async session => {
       scopes.length > allowed.length || !scopes.every(scope => allowed.includes(scope)) || new Set(scopes).size !== scopes.length) {
     return integrationError(400, "invalid_key_request", "نام، مدت اعتبار و دسترسی‌های کلید را بررسی کنید");
   }
-  const stepUp = await guardStepUp(req, session, scopes.includes(PERMANENT_DELETE_SCOPE) ? "api_purge_key" : "owner_settings");
+  const stepUp = await guardStepUp(req, session, scopes.includes(PERMANENT_DELETE_SCOPE) ? "api_purge_key" : "api_key_issue");
   if (stepUp) return stepUp;
   const created = await issueIntegrationKey(session, name, scopes as IntegrationScope[], days);
   return created ? integrationJson({ ok: true, ...created }, 201)

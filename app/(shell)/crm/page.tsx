@@ -43,7 +43,7 @@ export default async function CrmPage() {
     <>
       <PageHeader route="/crm" />
       {/* node:sqlite rows have a null prototype, which a client component cannot receive. */}
-      <CrmBoard initialRows={plain(rows)} initialNextOffset={nextOffset} initialCounts={counts} initialView={view} segments={segments} canPlan={MANAGE_ROLES.includes(session.role)} role={session.role} bulk={await bulkTargets({ organizationId: session.organizationId, userId: session.user.id, role: session.role, groupId: session.groupId, groupIds: session.managedGroupIds })} />
+      <CrmBoard initialRows={plain(rows)} initialNextOffset={nextOffset} initialCounts={counts} initialView={view} segments={segments} canPlan={MANAGE_ROLES.includes(session.role)} canPurge={session.role === "owner" && session.actorId == null} role={session.role} bulk={await bulkTargets({ organizationId: session.organizationId, userId: session.user.id, role: session.role, groupId: session.groupId, groupIds: session.managedGroupIds })} />
     </>
   );
 }

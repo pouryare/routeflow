@@ -58,7 +58,7 @@ export async function createVanFacility(organizationId: number, name: string, pl
  *  leg did not is stock that simply vanished, with the ledger showing one honest-looking half. */
 export async function loadVan(
   organizationId: number,
-  input: { facilityId: number; productId: number; qty: number; actorId: number | null },
+  input: { facilityId: number; productId: number; qty: number; actorId: number | null; stopId?: number },
 ): Promise<void> {
   if (input.qty <= 0) throw new VanStockError("مقدار باید بیشتر از صفر باشد");
 
@@ -97,7 +97,7 @@ export async function loadVan(
  *  touching it again here is exactly what made on-hand drift below reality. */
 export async function deliverFromVan(
   organizationId: number,
-  input: { facilityId: number; productId: number; qty: number; actorId: number | null },
+  input: { facilityId: number; productId: number; qty: number; actorId: number | null; stopId?: number },
 ): Promise<void> {
   if (input.qty <= 0) throw new VanStockError("مقدار باید بیشتر از صفر باشد");
   const db = getDb();
@@ -115,6 +115,7 @@ export async function deliverFromVan(
       base_qty: -input.qty,
       kind: "DELIVERY_OUT",
       ref_type: "van_delivery",
+      ref_id: input.stopId ?? null,
       occurred_at: now,
       created_by: input.actorId,
     },

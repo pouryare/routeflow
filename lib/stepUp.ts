@@ -1,9 +1,9 @@
 /** Step-up verification: the sensitive actions that ask for an authenticator code, who is asked, and
  *  how long a verified person stays trusted on a device.
  *
- *  Decided by the owner (2026-10-28): managers are asked for every action here, other roles only when
- *  editing or deleting a recorded payment; the code must be the person's own (the real person under
- *  Login-As); a verified device is trusted for 10 minutes and the trust ends at sign-out.
+ *  Managers are asked for every action here. Other roles are asked when changing a recorded payment or
+ *  issuing an API key. Under Login-As, the real person's code counts. A verified device stays trusted
+ *  for ten minutes or until sign-out.
  *  Pure, so the rules are tested before any route uses them. */
 
 import crypto from "node:crypto";
@@ -25,6 +25,7 @@ export const STEP_UP_ACTIONS = {
   order_change_delivered: { label: "لغو یا ویرایش سفارش تحویل‌شده", critical: false },
   payment_edit: { label: "ویرایش یا حذف پرداخت ثبت‌شده", critical: false },
   reopen_period: { label: "بازکردن ماه بسته‌شده", critical: false },
+  api_key_issue: { label: "صدور کلید API", critical: false, always: true },
   api_key_rotate: { label: "جایگزینی کلید API", critical: true, always: true },
   api_purge_key: { label: "صدور کلید حذف همیشگی", critical: true, always: true },
   hard_delete: { label: "حذف همیشگی", critical: true },
@@ -45,9 +46,13 @@ export const isStepUpAction = (v: unknown): v is StepUpAction =>
 export const alwaysAsked = (action: StepUpAction): boolean => "always" in STEP_UP_ACTIONS[action];
 
 /** Whether `role` is asked for a code before `action`. */
+export function verifiesApiKeyIssuance(action: StepUpAction): boolean {
+  return action === "api_key_issue" || action === "api_key_rotate" || action === "api_purge_key";
+}
+
 export function needsStepUp(role: string, action: StepUpAction): boolean {
   if ((MANAGE_ROLES as readonly string[]).includes(role) || role === "rep_manager") return true;
-  return action === "payment_edit" || action === "api_key_rotate";
+  return action === "payment_edit" || verifiesApiKeyIssuance(action);
 }
 
 export interface Trust {
