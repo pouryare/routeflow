@@ -1,3 +1,4 @@
+import { creditOnOrder } from "@/lib/repo/launchCredit";
 import { cache } from "react";
 import { isToman } from "@/lib/money";
 import type { CreatedSource } from "@/lib/createdSource";
@@ -176,7 +177,7 @@ export async function recomputeOrderPaymentTxn(
         )
         .get(orderId, organizationId) as { paid: number }
     ).paid
-  );
+  ) + await creditOnOrder(db,organizationId,orderId);
 
   const lines = await db
     .prepare(
@@ -255,7 +256,7 @@ async function validateAllocations(
         )
         .all(orderId) as unknown as LineSnapshot[];
       const total = lines.reduce((sum, l) => sum + lineTotalToman(l), 0);
-      if (existing + allocated > total) {
+      if (existing + allocated + await creditOnOrder(db,organizationId,orderId) > total) {
         throw new PaymentError("تخصیص از باقی‌ماندهٔ سفارش بیشتر است");
       }
     }

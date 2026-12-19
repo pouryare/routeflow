@@ -1,3 +1,4 @@
+import { launchCredit } from "@/lib/repo/launchCredit";
 import { getDb } from "@/lib/db";
 import { tehranTodayIso } from "@/lib/jalali";
 import { postJournal } from "@/lib/repo/ledgerCore";
@@ -7,6 +8,7 @@ import { LaunchError } from "@/lib/repo/launchSetup";
 export async function correctLaunchEntry(org: number, setup: string, by: number, input: { id: string; openingId: string; value: number; reason: string }) {
   const db = getDb();
   return await db.tx(async () => {
+    await db.prepare("SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))").get(`launch-credit:${org}`);
     const entry = await db.prepare(`
       SELECT e.kind,e.customer_id AS customer,e.facility_id AS facility,e.product_id AS product,
         CASE WHEN e.kind = 'credit' THEN -e.quantity ELSE COALESCE(e.quantity,0) END::float8 AS base
@@ -40,6 +42,8 @@ export async function correctLaunchEntry(org: number, setup: string, by: number,
       }]);
     } else {
       if (entry.customer === null || !Number.isSafeInteger(input.value)) throw new LaunchError("مانده به تومان نامعتبر است");
+      const credit = await launchCredit(db,org,entry.customer);
+      if (credit && credit.spent > Math.max(0,-input.value)) throw new LaunchError("ابتدا مصرف اعتبار آغاز دوره را بررسی کنید");
       const customer = await db.prepare("UPDATE customers SET opening_balance_toman = ? WHERE organization_id = ? AND id = ? RETURNING group_id")
         .get(input.value,org,entry.customer) as { group_id: number | null } | undefined;
       if (!customer) throw new LaunchError("مشتری در دوره جاری پیدا نشد");

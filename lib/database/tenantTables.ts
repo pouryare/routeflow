@@ -13,6 +13,7 @@
  *  and a second copy of the answer is a second thing to keep in step. */
 export const TENANT_TABLES = [
   "launch_setups",
+  "launch_credit_allocations",
   "launch_comparisons",
   "launch_investigation_events",
   "launch_reconciliation_preferences",
