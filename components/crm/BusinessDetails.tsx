@@ -65,11 +65,6 @@ export default function BusinessDetails({ business, canWrite, disabled, onPatch,
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   useProtectPendingEdit(Boolean(pending) || sending);
-  const valueOf = (key: DetailKey): string => {
-    if (key === "phone") return business.phone_norm ? `0${business.phone_norm}` : "";
-    if (key === "business_type" || key === "price_tier") return SELECT_LABEL[key]?.(String(business[key] ?? "")) ?? "";
-    return String(business[key as keyof Profile["business"]] ?? "");
-  };
   function send(row: Row, body: Record<string, unknown>, revision: string | undefined) {
     setSending(true);
     void (async () => {
@@ -149,7 +144,7 @@ export default function BusinessDetails({ business, canWrite, disabled, onPatch,
     </form>
   );
   const rowDisplay = (row: Row) => {
-    const v = valueOf(row.key);
+    const v = detailValue(business, row.key);
     const inner = <>
       <span><span className="k">{row.label}</span><span className={`v${v ? "" : " empty"}`}>{v || "ثبت نشده"}</span></span>
       {canWrite && <span className="cue">{v ? `ویرایش ${row.label}` : `افزودن ${row.label}`}</span>}
@@ -158,7 +153,7 @@ export default function BusinessDetails({ business, canWrite, disabled, onPatch,
     return (
       <button key={row.key} type="button" className={`field-row${v ? "" : " empty"}`} style={TOUCH} disabled={disabled || !!pending || sending}
         aria-label={`${v ? "ویرایش" : "افزودن"} ${row.label}`}
-        onClick={() => { setError(null); setEdit({ row, value: row.kind === "select" ? String(business[row.key as keyof typeof business] ?? "") : valueOf(row.key) }); }}>
+        onClick={() => { setError(null); setEdit({ row, value: row.kind === "select" ? String(business[row.key as keyof typeof business] ?? "") : detailValue(business, row.key) }); }}>
         <Icon name="phone" size="md" />
         {inner}
       </button>
@@ -214,4 +209,10 @@ function useProtectPendingEdit(busy: boolean) {
     document.addEventListener("click", navigate, true);
     return () => { window.removeEventListener("beforeunload", unload); document.removeEventListener("click", navigate, true); };
   }, [busy]);
+}
+
+function detailValue(business: Profile["business"], key: DetailKey): string {
+    if (key === "phone") return business.phone_norm ? `0${business.phone_norm}` : "";
+    if (key === "business_type" || key === "price_tier") return SELECT_LABEL[key]?.(String(business[key] ?? "")) ?? "";
+    return String(business[key as keyof Profile["business"]] ?? "");
 }

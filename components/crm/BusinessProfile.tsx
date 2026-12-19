@@ -94,9 +94,7 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
     if (lock.current) return;
     lock.current = true; setBusy(true); setError(null);
     try {
-      const r = await fetch(base + path, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-      const j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(friendlyError(j.error, "تغییر ثبت نشد؛ دوباره تلاش کنید"));
+      await writeProfile(base + path, method, body);
       setEdit(null); toast("ثبت شد", "success");
       try { await reload(); } catch { setError("تغییر ثبت شد، اما اطلاعات تازه خوانده نشد."); }
       return true;
@@ -108,9 +106,7 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
     if (lock.current) throw new Error("ثبت دیگری در جریان است؛ دوباره تلاش کنید");
     lock.current = true; setBusy(true);
     try {
-      const r = await fetch(base, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(friendlyError(j.error, "تغییر ثبت نشد؛ دوباره تلاش کنید"));
+      await writeProfile(base, "PATCH", body);
       try { await reload(); } catch { setError("تغییر ثبت شد، اما اطلاعات تازه خوانده نشد؛ بارگذاری دوباره را بزنید"); }
       toast("ثبت شد", "success");
     } finally { lock.current = false; setBusy(false); }
@@ -224,6 +220,12 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
       }} />}
   </main>;
 }
+async function writeProfile(url: string, method: string, body?: unknown) {
+  const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(friendlyError(result.error, "تغییر ثبت نشد؛ دوباره تلاش کنید"));
+}
+
 async function readHistory(base: string, filter: string, before?: string): Promise<History> {
   const query = new URLSearchParams(filter);
   if (before) query.set("before", before);

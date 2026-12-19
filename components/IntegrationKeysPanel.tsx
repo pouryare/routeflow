@@ -67,16 +67,6 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
     }
   }
 
-  async function copyMcpUrl() {
-    if (!mcpUrl) return;
-    try {
-      await navigator.clipboard.writeText(mcpUrl);
-      setMessage("نشانی اتصال کپی شد");
-    } catch {
-      setMessage("نشانی را انتخاب و کپی کنید");
-    }
-  }
-
   async function copyKey() {
     if (!secret) return;
     try {
@@ -105,14 +95,7 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
       <ToggleSwitch on={enabled} onChange={() => void update("PUT", { enabled: !enabled })} label="دسترسی API شرکت" disabled={busy} />
       <span>دسترسی API شرکت</span>
     </div>}
-    {!owner && enabled && mcpUrl && <div className="grid gap-2">
-      <SectionHead as="h3" title="اتصال دستیار هوش مصنوعی" />
-      <p className="m-0">این نشانی را در اتصال‌دهندهٔ دستیار وارد کنید و با حساب RouteFlow شرکت وارد شوید.</p>
-      <code dir="ltr" className="select-all break-all">{mcpUrl}</code>
-      <button type="button" className="btn touch justify-self-start" onClick={() => void copyMcpUrl()}>
-        <Icon name="copy" /> کپی نشانی اتصال
-      </button>
-    </div>}
+    {!owner && enabled && mcpUrl && <McpConnection url={mcpUrl} onMessage={setMessage} />}
     {!owner && (enabled ? <form onSubmit={issue} className="grid gap-2">
       <label className="grid gap-1">نام کلید<input value={name} maxLength={80} onChange={event => setName(event.target.value)} required /></label>
       <KeyAccessFields {...{ busy,duration,setDuration,customDays,setCustomDays,expiryPreview,scopes,regularScopes,selected,setSelected,chooseScope }} />
@@ -215,4 +198,24 @@ function KeyAccessFields({ busy, duration, setDuration, customDays, setCustomDay
       </div>}
     </fieldset>
   </>;
+}
+
+
+function McpConnection({ url, onMessage }: { url: string; onMessage: (message: string) => void }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      onMessage("نشانی اتصال کپی شد");
+    } catch {
+      onMessage("نشانی را انتخاب و کپی کنید");
+    }
+  }
+  return <div className="grid gap-2">
+    <SectionHead as="h3" title="اتصال دستیار هوش مصنوعی" />
+    <p className="m-0">این نشانی را در اتصال‌دهندهٔ دستیار وارد کنید و با حساب RouteFlow شرکت وارد شوید.</p>
+    <code dir="ltr" className="select-all break-all">{url}</code>
+    <button type="button" className="btn touch justify-self-start" onClick={() => void copy()}>
+      <Icon name="copy" /> کپی نشانی اتصال
+    </button>
+  </div>;
 }
