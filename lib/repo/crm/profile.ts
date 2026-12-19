@@ -36,6 +36,7 @@ export interface Profile {
     /** D7: economic code or national ID, needed for an official invoice. */
     tax_id: string | null;
   };
+  openingBalanceUnverified?: boolean;
   tags: string[];
   products: { id: number; name: string; price_toman: number | null }[];
   contacts: ContactRow[]; summary: CustomerSummary | null;
@@ -74,8 +75,15 @@ export async function profileFor(session: Session, id: number): Promise<Profile 
   if (!business) return null;
   const db = getDb();
   const org = business.organization_id;
-  const extra = await db.prepare(`SELECT secondary_phone, whatsapp, website, instagram, size_band, supply_channel, visit_window, visit_note, uses_products_json, COALESCE(temperature_manual, 0) AS temperature_manual, created_source, payment_terms_kind, payment_terms_days, credit_limit_toman, tax_id, delivery_instructions, delivery_code_required
+  const extra = await db.prepare(`SELECT EXISTS (
+      SELECT 1 FROM launch_setups s JOIN launch_opening_entries e
+        ON e.organization_id = s.organization_id AND e.setup_id = s.id
+      WHERE s.organization_id = customers.organization_id AND s.activated_at IS NOT NULL
+        AND e.customer_id = customers.id AND e.kind = 'unknown'
+        AND NOT EXISTS (SELECT 1 FROM launch_opening_corrections x WHERE x.organization_id = e.organization_id AND x.opening_id = e.id)
+    ) AS opening_unverified, secondary_phone, whatsapp, website, instagram, size_band, supply_channel, visit_window, visit_note, uses_products_json, COALESCE(temperature_manual, 0) AS temperature_manual, created_source, payment_terms_kind, payment_terms_days, credit_limit_toman, tax_id, delivery_instructions, delivery_code_required
     FROM customers WHERE id = ? AND organization_id = ?`).get(id, org) as {
+      opening_unverified: boolean;
       secondary_phone: string | null; whatsapp: string | null; website: string | null; instagram: string | null;
       size_band: string | null; supply_channel: string | null; visit_window: string | null; visit_note: string | null;
       uses_products_json: string | null; temperature_manual: number; created_source: string | null;
@@ -92,6 +100,7 @@ export async function profileFor(session: Session, id: number): Promise<Profile 
   const hold = [...MANAGE_ROLES, "phone_sales", "field_rep"].includes(session.role) ? await activeHold(org, id) : null;
   return structuredClone({
     business: { ...business, ...extra },
+    openingBalanceUnverified: Boolean(extra.opening_unverified),
     tags,
     products: await productsWithPrice(business.organization_id),
     contacts, summary: await readCustomerSummary(db, orderFilter(session), id),

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
 import { friendlyError } from "@/lib/userMessage";
 import { Icon } from "@/components/meridian/Icon";
 import { useRouter } from "next/navigation";
@@ -49,7 +50,15 @@ export default function AfterCallFlow({
   const router = useRouter();
   const { hold, cancel, flush } = useHeldSave();
   const [data, setData] = useState<{ business: BusinessRow; ctx: FlowContext } | null>(null);
-  const [state, setState] = useState<FlowState | null>(null);
+  const draft = useBusinessFormDraft("crm-after-call.v1", `${customerId}:${taskId ?? entry}`, () => ({ flow: null as FlowState | null }));
+  const [progress,setState] = draft.field("flow");
+  const [initial,setInitial] = useState<FlowState | null>(null);
+  const [confirmed,setConfirmed] = useState<FlowState | null>(null);
+  const state = confirmed ?? progress ?? initial;
+  const localDraft = useRef(draft);
+  const inFlight = useRef(false);
+  useEffect(() => { localDraft.current = draft; });
+  useEffect(() => () => { void flush(); }, [flush]);
 
   const [contextError, setContextError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -65,7 +74,7 @@ export default function AfterCallFlow({
         if (controller.signal.aborted) return;
         if (!j.ok || !j.business || !j.ctx) throw new Error(friendlyError(j.error, "اطلاعات مشتری خوانده نشد"));
         setData({ business: j.business, ctx: j.ctx });
-        setState(startFlow(afterCallFlow, j.ctx));
+        setInitial(startFlow(afterCallFlow, j.ctx));
       })
       .catch((error) => {
         if (!controller.signal.aborted) setContextError(friendlyError(error.message, "اطلاعات مشتری خوانده نشد"));
@@ -74,25 +83,48 @@ export default function AfterCallFlow({
   }, [customerId, entry, attempt]);
 
   const persist = useCallback(async (st: FlowState, uuid: string) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
     setSaveError("");
     try {
+      const scope = localDraft.current.scope;
       const res = await fetch(`/api/crm/businesses/${customerId}/flow`, {
-        method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+        method: "POST", keepalive: true, headers: {
+          "Content-Type": "application/json", "Idempotency-Key": uuid, ...(scope ? { "x-routeflow-sync-scope": scope } : {}),
+        },
         body: JSON.stringify({ answers: st.answers, entry, task_id: taskId, client_uuid: uuid }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !j.ok) throw new Error(friendlyError(j.error, "نتیجهٔ تماس ثبت نشد"));
+      setConfirmed(st);
+      localDraft.current.clearSubmitted(uuid);
       toast("نتیجهٔ تماس ثبت شد", "success");
       if (!st.acc.redial || !onRedial) onFinished(customerId);
     } catch (error) {
       const message = friendlyError(error instanceof Error ? error.message : null, "نتیجهٔ تماس ثبت نشد");
       setSaveError(message);
       toast(message, "error");
-    } finally { setSaving(false); }
+    } finally { inFlight.current = false; setSaving(false); }
   }, [customerId, entry, taskId, onFinished, onRedial, toast]);
 
-  const onSaved = useCallback((st: FlowState) => {
+  useEffect(() => {
+    if (!progress?.saved || confirmed) return;
+    const retry = () => {
+      const uuid = localDraft.current.revision();
+      if (!uuid || !navigator.onLine) return;
+      saveId.current = uuid;
+      void persist(progress, uuid);
+    };
+    const timer = draft.status === "restored" ? window.setTimeout(retry, 0) : undefined;
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [confirmed, draft.status, persist, progress]);
+
+  const onSaved = (st: FlowState) => {
     if (!data) return;
     const acc = st.acc;
     // Opened inside the tap, so the browser treats it as the user's own navigation.
@@ -100,7 +132,7 @@ export default function AfterCallFlow({
       const ids = (st.values.prods ?? "").split(",").filter(Boolean);
       window.open(shareUrl(acc.share, data.business.phone_norm, priceListText(data.ctx.products, ids)), "_blank", "noopener");
     }
-    const uuid = crypto.randomUUID();
+    const uuid = draft.revision() ?? crypto.randomUUID();
     saveId.current = uuid;
     setSaving(true);
     const phone = normPhone(st.values.new_phone);
@@ -117,7 +149,7 @@ export default function AfterCallFlow({
         if (cancel()) { setSaving(false); setState(backStep(afterCallFlow, data.ctx, st)); onReopen(); }
       },
     });
-  }, [data, customerId, hold, cancel, toast, onReopen, onRedial, persist]);
+  };
 
   if (!data || !state) return (
     <BottomSheet open={open} title="ثبت نتیجهٔ تماس" closeLabel="بستن فرم" onClose={onHide} live scrollKey="loading">
@@ -161,10 +193,11 @@ export default function AfterCallFlow({
             <PinStep api={api} allowApprox={false}
               initial={data.business.lat !== null && data.business.lng !== null ? { lat: data.business.lat, lng: data.business.lng } : null} />
           ) : null}
-        done={saveError ? <>
-          <p role="alert">{saveError}</p>
+        done={saveError || (draft.status === "restored" && !confirmed) ? <>
+          <p role="alert">{saveError || "نتیجهٔ تماس در انتظار ثبت است"}</p>
           <GoButton icon="refresh" isDisabled={saving} onPress={() => {
-            if (saveId.current) void persist(state, saveId.current);
+            const uuid = saveId.current ?? draft.revision();
+            if (uuid) void persist(state, uuid);
           }}>تلاش دوباره برای ثبت</GoButton>
         </> : <FlowDone key={state.answers.length} chips={chips} next={nextLabelFor(data, state)}
           actions={actions} onReturn={onHide} />}

@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/components/meridian/Icon";
+
 import { useCallback,useState,type FormEvent } from "react";
 import { FieldInput } from "@/components/FieldInput";
 import SectionHead from "@/components/meridian/SectionHead";
@@ -74,7 +76,7 @@ function ComparisonForm({ data,owner,save }: { data:Data;owner:boolean;save:Save
     <KeypadField label={stock ? "شمارش به واحد پایه" : "رقم دفتر موازی"} value={amount} decimal={stock}
       onChange={value => { setAmount(value); if (stock) { setDay(tehranTodayIso()); setCountedAt(new Date().toISOString()); } }} />
     <FieldInput aria-label="منبع رقم" placeholder="منبع رقم یا گزارش شمارش" value={source} maxLength={1000} onChange={e => setSource(e.target.value)} />
-    <button type="submit" className="btn primary touch justify-self-start" disabled={!amount || !source.trim()}>ثبت تطبیق</button>
+    <button type="submit" className="btn primary touch justify-self-start" disabled={!amount || !source.trim()}><Icon name="save" /> ثبت تطبیق</button>
     {error && <p role="status">{error}</p>}
   </form>;
 }
@@ -109,7 +111,7 @@ function Issue({ row,owner,book,save }: { row:Row;owner:boolean;book:Book | null
       {row.label || METRICS[row.metric]} · {faJalaliDate(row.day)} · {format(row.metric,row.difference)} · {STATUSES[row.status]}
     </summary>
     <p>دفتر {format(row.metric,row.observed)} · روت‌فلو {format(row.metric,row.expected)} · {row.source}</p>
-    <button type="button" className="btn ghost touch" onClick={() => void load()}>سوابق و گردش‌های احتمالی</button>
+    <button type="button" className="btn ghost touch" onClick={() => void load()}><Icon name="list" /> سوابق و گردش‌های احتمالی</button>
     {error && <p role="alert">{error}</p>}
     {details && <>
       <ul>{details.history.map(event => <li key={event.id}>{event.actor} · {STATUSES[event.status]} · {event.note} {event.evidence}</li>)}</ul>
@@ -125,7 +127,7 @@ function Issue({ row,owner,book,save }: { row:Row;owner:boolean;book:Book | null
         items={book?.staff ?? []} onChange={setAssignee} clearLabel="بدون مسئول" />}
       <FieldInput aria-label="شرح بررسی" placeholder="شرح بررسی" value={note} maxLength={1000} onChange={e => setNote(e.target.value)} />
       <FieldInput aria-label="مدرک" placeholder="شماره یا محل مدرک" value={evidence} maxLength={2000} onChange={e => setEvidence(e.target.value)} />
-      <button type="submit" className="btn primary touch" disabled={note.trim().length < 3}>ثبت گزارش بررسی</button>
+      <button type="submit" className="btn primary touch" disabled={note.trim().length < 3}><Icon name="save" /> ثبت گزارش بررسی</button>
     </form>}
   </details>;
 }
@@ -140,8 +142,8 @@ function ReviewEvidence({ id,save }: { id:string;save:Save }) {
   return <div className="grid gap-2 sm:grid-cols-2">
     <FieldInput aria-label="دلیل تصمیم" placeholder="دلیل تصمیم" value={note} maxLength={1000} onChange={e => setNote(e.target.value)} />
     <div className="flex gap-2">
-      <button type="button" className="btn primary touch" disabled={note.trim().length < 3} onClick={() => void review("accepted")}>تأیید مدرک</button>
-      <button type="button" className="btn ghost touch" disabled={note.trim().length < 3} onClick={() => void review("rejected")}>رد مدرک</button>
+      <button type="button" className="btn primary touch" disabled={note.trim().length < 3} onClick={() => void review("accepted")}><Icon name="check" /> تأیید مدرک</button>
+      <button type="button" className="btn ghost touch" disabled={note.trim().length < 3} onClick={() => void review("rejected")}><Icon name="x" /> رد مدرک</button>
     </div>
   </div>;
 }
@@ -186,7 +188,7 @@ function HistoryWorkspace({ data,save }: { data:Data;save:Save }) {
         value={amount} onChange={e => setAmount(e.target.value)} />
       <FieldInput aria-label="شناسه منبع" placeholder="شماره فاکتور، رسید یا پیام" value={reference} maxLength={200} onChange={e => setReference(e.target.value)} />
       <FieldInput aria-label="شرح و محل مدرک" placeholder="شرح و محل مدرک" value={evidence} maxLength={2000} onChange={e => setEvidence(e.target.value)} />
-      <button type="submit" className="btn primary touch" disabled={!amount || !reference || !day || !evidence}>ذخیره برای بررسی</button>
+      <button type="submit" className="btn primary touch" disabled={!amount || !reference || !day || !evidence}><Icon name="save" /> ذخیره برای بررسی</button>
       {error && <p role="status">{error}</p>}
     </form>
     <ul>{data.history?.comparison.map(row => <li key={`${row.customer}:${row.facility}:${row.product}`}>
@@ -224,7 +226,7 @@ function ReminderForm({ data,save }: { data:Data;save:Save }) {
     <label className="grid gap-1">ساعت هفتگی تهران<FieldInput dir="ltr" aria-label="ساعت هفتگی" placeholder="17:00"
       value={weeklyTime} maxLength={5} onChange={e => setWeeklyTime(e.target.value)} /></label>
     <label className="flex min-h-11 gap-2"><input type="checkbox" checked={push} onChange={e => setPush(e.target.checked)} /> اعلان مرورگر</label>
-    <button type="submit" className="btn primary touch">ذخیره یادآوری‌ها</button>
+    <button type="submit" className="btn primary touch"><Icon name="save" /> ذخیره یادآوری‌ها</button>
   </form>;
 }
 

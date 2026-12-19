@@ -30,7 +30,7 @@ export async function correctLaunchEntry(org: number, setup: string, by: number,
     `).get(org,input.openingId) as { qty: number } | undefined;
     const before = recent?.qty ?? entry.base;
     const delta = Number((input.value - before).toFixed(6));
-    if (!delta) throw new LaunchError("مقدار جدید با مقدار ثبت‌شده برابر است");
+    if (!delta && (entry.kind !== "unknown" || recent)) throw new LaunchError("مقدار جدید با مقدار ثبت‌شده برابر است");
     if (entry.kind === "stock" && entry.facility !== null && entry.product !== null) {
       if (input.value < 0 || await onHand(org,{ facility_id: entry.facility, product_id: entry.product }) + delta < 0) {
         throw new LaunchError("این اصلاح موجودی را منفی می‌کند");
@@ -40,7 +40,7 @@ export async function correctLaunchEntry(org: number, setup: string, by: number,
         kind: "ADJUSTMENT", ref_type: "launch_correction", occurred_at: new Date().toISOString(),
         created_by: by, notes: input.reason,
       }]);
-    } else {
+    } else if (delta) {
       if (entry.customer === null || !Number.isSafeInteger(input.value)) throw new LaunchError("مانده به تومان نامعتبر است");
       const credit = await launchCredit(db,org,entry.customer);
       if (credit && credit.spent > Math.max(0,-input.value)) throw new LaunchError("ابتدا مصرف اعتبار آغاز دوره را بررسی کنید");

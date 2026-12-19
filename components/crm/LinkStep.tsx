@@ -8,8 +8,7 @@ import { Icon } from "@/components/meridian/Icon";
 import type { CustomStepApi } from "@/components/tapflow/TapFlow";
 
 /** Paste a Google Maps / SnappFood / Instagram link; the server resolves name, pin and address. */
-export default function LinkStep({ api }: { api: CustomStepApi }) {
-  const [url, setUrl] = useState("");
+export default function LinkStep({ api, url, setUrl }: { api: CustomStepApi; url: string; setUrl: (value: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 

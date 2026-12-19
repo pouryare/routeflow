@@ -75,7 +75,7 @@ function OpeningForm({ book, stock, save }: { book: Book; stock: boolean; save: 
     {withAmount && <KeypadField label={stock ? "مقدار شمارش" : "مبلغ آغاز دوره"} value={amount} decimal={stock && method !== "packages"}
       onChange={value => { setAmount(value); if (stock) setCountedAt(new Date().toISOString()); }} />}
     <FieldInput aria-label="توضیح" placeholder="توضیح یا منبع رقم" value={note} maxLength={1000} onChange={event => setNote(event.target.value)} />
-    <button className="btn primary touch justify-self-start" type="submit"><Icon name="check" /> ذخیره در پیش‌نویس دوره</button>
+    <button className="btn primary touch justify-self-start" type="submit"><Icon name="save" /> ذخیره در پیش‌نویس دوره</button>
     {message && <p role="status" className="m-0">{message}</p>}
   </form>;
 }
@@ -119,7 +119,7 @@ function Assignment({ book, save }: { book: Book; save: Save }) {
     <SmartPicker scope="launch-assignment-target" label="مشتری یا انبار" items={target === "customer" ? book.customers : book.facilities}
       value={targetId} onChange={setTargetId} />
     <SmartPicker scope="launch-assignee" label="همکار مسئول" items={book.staff} value={assignee} onChange={setAssignee} clearLabel="بدون مسئول" />
-    <button type="submit" className="btn ghost touch" disabled={!targetId}><Icon name="send" /> ذخیره واگذاری</button>
+    <button type="submit" className="btn ghost touch" disabled={!targetId}><Icon name="save" /> ذخیره واگذاری</button>
   </form>;
 }
 
@@ -142,7 +142,7 @@ function Correction({ book, save }: { book: Book; save: Save }) {
     <FieldInput inputMode="decimal" aria-label="مقدار صحیح اول دوره" value={value} onChange={e => setValue(e.target.value)}
       placeholder="واحد پایه یا تومان · بستانکاری منفی" />
     <FieldInput aria-label="دلیل اصلاح" placeholder="دلیل اصلاح" value={reason} maxLength={1000} onChange={e => setReason(e.target.value)} />
-    <button type="submit" className="btn primary touch" disabled={!entry || !value || reason.trim().length < 3}>ثبت اصلاح</button>
+    <button type="submit" className="btn primary touch" disabled={!entry || !value || reason.trim().length < 3}><Icon name="edit" /> ثبت اصلاح</button>
   </form>;
 }
 
@@ -167,12 +167,12 @@ function Archive({ book }: { book: Book }) {
       value={kind} onChange={id => { setKind(id); setRows([]); setNext(null); }} />
     <FieldInput aria-label="جستجو در بایگانی" placeholder="نام، شناسه یا متن" value={query} maxLength={120}
       onChange={e => { setQuery(e.target.value); setNext(null); }} />
-    <button type="button" className="btn ghost touch justify-self-start" disabled={!kind} onClick={() => void load()}>جستجو</button>
+    <button type="button" className="btn ghost touch justify-self-start" disabled={!kind} onClick={() => void load()}><Icon name="search" /> جستجو</button>
     {message && <p role="status">{message}</p>}
     {rows.map(row => <details key={row.id}><summary className="min-h-11">رکورد {row.id}</summary>
       <pre className="max-h-72 overflow-auto text-xs" dir="ltr">{JSON.stringify(row.data,null,2)}</pre>
     </details>)}
-    {next && <button type="button" className="btn ghost touch" onClick={() => void load(next)}>صفحه بعد</button>}
+    {next && <button type="button" className="btn ghost touch" onClick={() => void load(next)}><Icon name="arrow-left" /> صفحه بعد</button>}
   </div>;
 }
 
@@ -219,7 +219,7 @@ export default function LaunchCenter({ owner = false, staging = false }: { owner
         if (await save({ action:"start",day })) draft.clearSubmitted(revision);
       }}>
         <PersianDateField ariaLabel="روز شروع دوره" placeholder="روز شروع دوره" value={day} onChange={setDay} />
-        <button type="submit" className="btn primary touch" disabled={!day}>ایجاد پیش‌نویس دوره</button>
+        <button type="submit" className="btn primary touch" disabled={!day}><Icon name="plus" /> ایجاد پیش‌نویس دوره</button>
       </form>}
       {book && setup && <>
         <p className="m-0">شروع {faJalaliDateTime(new Date(setup.cutoverAt).toISOString())} · نسخه {faNum(setup.revision)}</p>
@@ -238,12 +238,12 @@ export default function LaunchCenter({ owner = false, staging = false }: { owner
           {owner && <div className="flex flex-wrap gap-2">
             {setup.approvedAt
               ? <p>نسخه فعلی تأیید شده است</p>
-              : <button type="button" className="btn primary touch" onClick={() => void save({ action:"approve",setupId:setup.id,revision:setup.revision })}>تأیید نسخه فعلی</button>}
+              : <button type="button" className="btn primary touch" onClick={() => void save({ action:"approve",setupId:setup.id,revision:setup.revision })}><Icon name="check" /> تأیید نسخه فعلی</button>}
             {setup.approvedAt && staging && <button type="button" className="btn ghost touch" onClick={async () => {
               if (await save({ action:"rehearse",setupId:setup.id,revision:setup.revision })) setRehearsed(setup.revision);
-            }}>تمرین برگشت‌پذیر در آزمایشگاه</button>}
+            }}><Icon name="refresh" /> تمرین برگشت‌پذیر در آزمایشگاه</button>}
             {setup.approvedAt && staging && rehearsed === setup.revision && <button type="button" className="btn primary touch" onClick={() =>
-              void save({ action:"activate",setupId:setup.id,revision:setup.revision,confirmSetupId:setup.id })}>فعال‌سازی دوره آزمایشی</button>}
+              void save({ action:"activate",setupId:setup.id,revision:setup.revision,confirmSetupId:setup.id })}><Icon name="check" /> فعال‌سازی دوره آزمایشی</button>}
           </div>}
         </> : owner && <>
           <details><summary className="min-h-11">اصلاح مانده و موجودی آغاز دوره</summary><Correction book={book} save={save} /></details>

@@ -77,11 +77,12 @@ export default function AddLeadFlow({
   const [contextFailed, setContextFailed] = useState(false);
   const [ctx, setCtx] = useState<FlowContext | null>(null);
   const draft = useBusinessFormDraft("crm-intake.v1",prefillPhone ?? "new",() => ({
-    flow: null as FlowState | null, basics: null as ComponentProps<typeof BasicsStep>["input"], referral: "",
+    flow: null as FlowState | null, basics: null as NonNullable<ComponentProps<typeof BasicsStep>["input"]> | null, referral: "", link: "",
   }));
   const [progress,setState] = draft.field("flow");
   const [basicsInput,setBasicsInput] = draft.field("basics");
   const [referral,setReferral] = draft.field("referral");
+  const [url,setUrl] = draft.field("link");
   const [initial,setInitial] = useState<FlowState | null>(null);
   const [saved,setSaved] = useState<FlowState | null>(null);
   const state = saved ?? progress ?? initial;
@@ -107,8 +108,11 @@ export default function AddLeadFlow({
 
   const post = useCallback(async (st: FlowState, clientUuid: string): Promise<number | null> => {
     try {
+      const scope = localDraft.current.scope;
       const res = await fetch("/api/crm/businesses", {
-        method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+        method: "POST", keepalive: true, headers: {
+          "Content-Type": "application/json", "Idempotency-Key": clientUuid, ...(scope ? { "x-routeflow-sync-scope": scope } : {}),
+        },
         body: JSON.stringify({ answers: st.answers, client_uuid: clientUuid }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: number; error?: string };
@@ -190,7 +194,7 @@ export default function AddLeadFlow({
   const renderCustom = (api: CustomStepApi) => {
     switch (api.step.kind) {
       case "referral": return <ReferralStep api={api} name={referral} setName={setReferral} />;
-      case "link": return <LinkStep api={api} />;
+      case "link": return <LinkStep api={api} url={url} setUrl={setUrl} />;
       case "basics": return <BasicsStep api={api} prefillPhone={prefillPhone} input={basicsInput} setInput={setBasicsInput} onOpenExisting={(id) => { onHide(); onOpenExisting(id); }} onRequested={onHide} />;
       case "hours": return <HoursPicker api={api} />;
       case "pin": return <PinStep api={api} allowApprox={api.step.id === "pin"} initial={pinOf(api.state.values) ?? (api.step.id === "here" || api.state.acc.pin_mode === "gps" ? here : null)} />;

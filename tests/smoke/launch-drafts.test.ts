@@ -24,15 +24,20 @@ it.each([["desktop",1280,900],["mobile",390,844]] as const)("recovers a draft ac
     await input.fill(label);
     await page.waitForFunction(value => Object.keys(localStorage).some(key =>
       key.startsWith("routeflow.draft.group.v1:") && JSON.parse(localStorage.getItem(key) ?? "{}").values?.name === value),label);
+    const restored = page.locator("input").filter({ visible: true });
+    const waitForDraft = () => restored.evaluateAll((controls, value) =>
+      controls.some(control => control instanceof HTMLInputElement && control.value === value), label);
     await page.goto(`${BASE}/work/today`);
     await page.goBack();
-    await page.reload();
-    await page.waitForFunction(value => [...document.querySelectorAll("input")].some(control => control.value === value),label);
+    await page.waitForURL("**/people/groups", { waitUntil: "networkidle" });
+    await expect.poll(waitForDraft).toBe(true);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect.poll(waitForDraft).toBe(true);
     const saved = page.waitForResponse(r => r.url().endsWith("/api/admin/groups") && r.request().method() === "POST");
     await page.getByRole("button",{ name:"ساخت گروه",exact:true }).click();
     expect((await saved).ok()).toBe(true);
     await page.waitForFunction(() => !Object.keys(localStorage).some(key => key.startsWith("routeflow.draft.group.v1:")));
-    await page.reload();
-    expect(await input.inputValue()).toBe("");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect.poll(() => input.inputValue()).toBe("");
   } finally { await context.close(); }
 });

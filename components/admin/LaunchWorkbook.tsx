@@ -1,5 +1,7 @@
 "use client";
 
+import { Icon } from "@/components/meridian/Icon";
+
 import { useDraftFile } from "@/lib/useDraftFile";
 import { useState } from "react";
 import { sendUpload } from "@/lib/uploads/send";
@@ -42,7 +44,7 @@ export default function LaunchWorkbook({ setupId,onStaged }: { setupId:string; o
   return <details>
     <summary className="min-h-11">ورود اکسل مانده و شمارش</summary>
     <div className="grid gap-2">
-      <a className="btn ghost touch justify-self-start" href={`${path}?setupId=${setupId}`}>دانلود قالب و شناسه‌ها</a>
+      <a className="btn ghost touch justify-self-start" href={`${path}?setupId=${setupId}`}><Icon name="download" /> دانلود قالب و شناسه‌ها</a>
       <label className="grid gap-1">فایل اکسل<input type="file" accept=".xlsx" disabled={busy} onChange={e => {
         const chosen = e.target.files?.[0];
         if (chosen) void localFile.choose(chosen);
@@ -50,7 +52,7 @@ export default function LaunchWorkbook({ setupId,onStaged }: { setupId:string; o
       }} /></label>
       {file && <span>{file.name}</span>}
       {localFile.message && <p role="status">{localFile.message}</p>}
-      <button type="button" className="btn ghost touch justify-self-start" disabled={busy || !file} onClick={() => void upload(false)}>پیش‌نمایش فایل</button>
+      <button type="button" className="btn ghost touch justify-self-start" disabled={busy || !file} onClick={() => void upload(false)}><Icon name="eye" /> پیش‌نمایش فایل</button>
       {preview && <>
         <p>{faNum(preview.count)} ردیف خوانده شد</p>
         {preview.issues.length > 0 && <ul className="max-h-60 overflow-auto">{preview.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
@@ -59,7 +61,7 @@ export default function LaunchWorkbook({ setupId,onStaged }: { setupId:string; o
           {row.amount !== null && <> · {faNum(row.amount,{ maximumFractionDigits:6 })}</>}
         </li>)}</ul>
         <button type="button" className="btn primary touch justify-self-start" disabled={busy || !!preview.issues.length || !preview.count}
-          onClick={() => void upload(true)}>ذخیره در پیش‌نویس</button>
+          onClick={() => void upload(true)}><Icon name="save" /> ذخیره در پیش‌نویس</button>
       </>}
       {message && <p role="status">{message}</p>}
     </div>

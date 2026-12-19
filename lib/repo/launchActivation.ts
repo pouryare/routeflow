@@ -47,6 +47,13 @@ export async function launchActivation(org: number, user: number, id: string, re
       if (open) throw new LaunchError("ابتدا تکلیف سفارش‌های باز را مشخص کنید");
       await approveLaunchSetup(org,user,id,revision);
       const archiveRecords = Number(await capture(org,id));
+      await db.prepare(`
+        INSERT INTO launch_opening_entries (id,organization_id,setup_id,customer_id,kind,entered_by)
+        SELECT gen_random_uuid(),s.organization_id,s.id,c.id,'unknown',?
+        FROM launch_setups s JOIN customers c ON c.organization_id = s.organization_id AND c.id = ANY(s.retained_customers)
+        WHERE s.organization_id = ? AND s.id = ?::uuid
+        ON CONFLICT (organization_id,setup_id,customer_id,facility_id,product_id) DO NOTHING
+      `).run(user,org,id);
       await db.prepare("UPDATE launch_setups SET activated_at = now(), activated_by = ? WHERE organization_id = ? AND id = ?::uuid")
         .run(user,org,id);
       await db.prepare("DELETE FROM sales_daily WHERE organization_id = ?").run(org);

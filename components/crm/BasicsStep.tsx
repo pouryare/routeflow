@@ -21,8 +21,8 @@ import type { DupMatch } from "@/lib/repo/crm/dedupe";
 type BasicsInput = { name: string; phones: string[]; instagram: string; branchOf: number | null };
 
 export default function BasicsStep({ api, prefillPhone, input, setInput, onOpenExisting, onRequested }: {
-  api: CustomStepApi; prefillPhone?: string | null; input: BasicsInput | null;
-  setInput: Dispatch<SetStateAction<BasicsInput | null>>; onOpenExisting: (id: number) => void; onRequested: () => void;
+  api: CustomStepApi; prefillPhone?: string | null; input?: BasicsInput | null;
+  setInput?: Dispatch<SetStateAction<BasicsInput | null>>; onOpenExisting: (id: number) => void; onRequested: () => void;
 }) {
   const toast = useToast();
   const prior = basicsOf(api.state.values);
@@ -36,14 +36,16 @@ export default function BasicsStep({ api, prefillPhone, input, setInput, onOpenE
     instagram: prior?.instagram ?? (link && /instagram\.com\//.test(link.maps_url) ? link.maps_url : ""),
     branchOf: prior?.branch_of ?? null,
   };
-  const { name, phones, instagram, branchOf } = input ?? fallback;
-  const setName = (name: string) => setInput(previous => ({ ...(previous ?? fallback), name }));
-  const setPhones = (update: (phones: string[]) => string[]) => setInput(previous => {
+  const [local,setLocal] = useState<BasicsInput | null>(null);
+  const { name, phones, instagram, branchOf } = (setInput ? input : local) ?? fallback;
+  const updateInput = setInput ?? setLocal;
+  const setName = (name: string) => updateInput(previous => ({ ...(previous ?? fallback), name }));
+  const setPhones = (update: (phones: string[]) => string[]) => updateInput(previous => {
     const base = previous ?? fallback;
     return { ...base, phones: update(base.phones) };
   });
-  const setInstagram = (instagram: string) => setInput(previous => ({ ...(previous ?? fallback), instagram }));
-  const setBranchOf = (branchOf: number | null) => setInput(previous => ({ ...(previous ?? fallback), branchOf }));
+  const setInstagram = (instagram: string) => updateInput(previous => ({ ...(previous ?? fallback), instagram }));
+  const setBranchOf = (branchOf: number | null) => updateInput(previous => ({ ...(previous ?? fallback), branchOf }));
   const [touched, setTouched] = useState<number[]>([]);
   const updatePhone = (index: number, value: string) => {
     setPhones((previous) => previous.map((phone, i) => i === index ? sanitizePhoneInput(value) : phone));

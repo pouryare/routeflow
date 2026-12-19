@@ -5,6 +5,7 @@ import { historyEvidence,observation } from "@/lib/launch/reconciliation";
 import { decideLaunchEvidence,launchHistory,stageLaunchEvidence } from "@/lib/repo/launchHistory";
 import { saveLaunchComparison } from "@/lib/repo/launchReconciliation";
 import { openingEntry } from "@/lib/launch/inputs";
+import { correctLaunchEntry } from "@/lib/repo/launchCorrections";
 import { launchActivation } from "@/lib/repo/launchActivation";
 import { approveLaunchSetup,createLaunchSetup,launchSetup,selectLaunchRecords,stageOpeningEntry } from "@/lib/repo/launchSetup";
 import { onHand } from "@/lib/repo/stock";
@@ -22,7 +23,11 @@ it("rehearses and rolls back, then posts exactly one opening to the disposable c
     await db.prepare("INSERT INTO product_prices (product_id,packaging_id,price_toman,valid_from,created_at) VALUES (?,?,10000,'2026-01-01',?)")
       .run(a.productId,carton.id,at);
     await db.prepare("UPDATE orders SET status = 'CANCELLED' WHERE id = ?").run(a.orderId);
-    await selectLaunchRecords(a.orgId,setup.id,"customers",[a.customerId]);
+    const unverified = await db.prepare(`
+      INSERT INTO customers (organization_id,customer_code,business_name,synced_at)
+      VALUES (?,'UNVERIFIED','Unverified',?) RETURNING id
+    `).get(a.orgId, at) as { id: number };
+    await selectLaunchRecords(a.orgId,setup.id,"customers",[a.customerId, unverified.id]);
     await selectLaunchRecords(a.orgId,setup.id,"products",[a.productId]);
     const entry = openingEntry({ id:crypto.randomUUID(),kind:"stock",productId:a.productId,facilityId:warehouse.id,
       method:"packages",packagingId:carton.id,amount:2,countedAt:at })!;
@@ -38,6 +43,13 @@ it("rehearses and rolls back, then posts exactly one opening to the disposable c
     expect(await launchActivation(a.orgId,a.ownerId,setup.id,revision,false)).toEqual(active);
     expect(await onHand(a.orgId,{ product_id:a.productId })).toBe(24);
     expect(await customerDebt(a.orgId,a.customerId)).toMatchObject({ total:3000 });
+    const unknown = await db.prepare("SELECT id,kind,quantity FROM launch_opening_entries WHERE organization_id = ? AND customer_id = ?")
+      .get(a.orgId, unverified.id) as { id: string; kind: string; quantity: number | null };
+    expect(unknown).toMatchObject({ kind: "unknown", quantity: null });
+    const confirmation = { id: crypto.randomUUID(), openingId: unknown.id, value: 0, reason: "Verified zero against books" };
+    expect(await correctLaunchEntry(a.orgId, setup.id, a.ownerId, confirmation)).toBe(confirmation.id);
+    expect(await correctLaunchEntry(a.orgId, setup.id, a.ownerId, confirmation)).toBe(confirmation.id);
+    expect(await customerDebt(a.orgId,unverified.id)).toMatchObject({ total:0 });
     const evidence = historyEvidence({ id:crypto.randomUUID(),day:"2026-01-01",kind:"invoice",
       customerId:a.customerId,amount:50_000,currency:"rial",reference:"original-invoice",evidence:"archive copy" })!;
     await stageLaunchEvidence(a.orgId,a.ownerId,evidence);
