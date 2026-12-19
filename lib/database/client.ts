@@ -23,6 +23,9 @@ export interface Db {
   /** Runs `fn` in one transaction on this connection: every statement inside it, at any depth,
    *  commits together or not at all. A throw rolls back and rethrows. */
   tx<T>(fn: () => Promise<T>): Promise<T>;
+  /** Rolls back a failed unit of work while retaining earlier statements in the outer transaction.
+   * Call sequentially within the transaction. A throw rolls back the unit and rethrows. */
+  savepoint<T>(fn: () => Promise<T>): Promise<T>;
   /** Closes the connection pool; the next statement opens it again. Tests use it between suites. */
   close(): Promise<void>;
 }

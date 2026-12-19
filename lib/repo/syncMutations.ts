@@ -7,16 +7,22 @@ import { fileComplaint, type ComplaintCategory, type ComplaintSeverity } from "@
 const COMPLAINT_CATEGORIES: ComplaintCategory[] = ["spoilage", "packaging", "foreign_object", "short_weight", "wrong_product", "other"];
 const COMPLAINT_SEVERITIES: ComplaintSeverity[] = ["low", "medium", "high", "critical"];
 import { getDb } from "@/lib/db";
-import { createOrder, addLine, submitOrder, OrderError } from "@/lib/orders";
+import { createOrder, addLine, submitOrder } from "@/lib/orders";
 import { advanceOrder } from "@/lib/repo/orders";
-import { recordPayment, PaymentError } from "@/lib/repo/payments";
-import { completeDelivery, DeliveryError } from "@/lib/delivery";
+import { recordPayment } from "@/lib/repo/payments";
+import { completeDelivery } from "@/lib/delivery";
 import { isOfflineOp, type OfflineOp } from "@/lib/offline/safety";
 import { toServerTime } from "@/lib/offline/clock";
 import type { OrderRole } from "@/lib/orderStateMachine";
 import { everySeq } from "@/lib/seq";
 
 export class SyncError extends Error {}
+
+class RejectedMutation extends Error {
+  constructor(readonly verdict: Extract<MutationResult, { status: "failed" }>) {
+    super(verdict.error);
+  }
+}
 
 export interface IncomingMutation {
   client_uuid: string;
@@ -241,19 +247,18 @@ export async function applyMutations(
         now()
       );
 
-      await db.exec("SAVEPOINT rf_sync_mutation");
       let result: MutationResult;
       try {
-        result = await applyOne(db, organizationId, userId, auth.roles, auth.primary, mut, resolved, actorId);
+        result = await db.savepoint(async () => {
+          const outcome = await applyOne(db, organizationId, userId, auth.roles, auth.primary, mut, resolved, actorId);
+          if (outcome.status === "failed") throw new RejectedMutation(outcome);
+          // A delivery conflict can deliberately record a review reminder.
+          return outcome;
+        });
       } catch (e) {
-        result =
-          e instanceof OrderError || e instanceof PaymentError || e instanceof DeliveryError
-            ? { status: "failed", error: e.message }
-            : { status: "failed", error: e instanceof Error ? e.message : "خطای ناشناخته" };
+        result = e instanceof RejectedMutation ? e.verdict
+          : { status: "failed", error: e instanceof Error ? e.message : "خطای ناشناخته" };
       }
-
-      if (result.status !== "applied") await db.exec("ROLLBACK TO SAVEPOINT rf_sync_mutation");
-      await db.exec("RELEASE SAVEPOINT rf_sync_mutation");
       await db.prepare(
         `UPDATE sync_mutations SET status = ?, applied_at = ?, result_json = ?, error = ?
           WHERE organization_id = ? AND client_uuid = ?`

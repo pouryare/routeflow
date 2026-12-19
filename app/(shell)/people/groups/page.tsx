@@ -42,7 +42,8 @@ export default function AdminGroupsPage() {
   const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null);
   const [renameSaving, setRenameSaving] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
-  const [color,setColor] = draft.field("color");
+  const [selectedColor,setColor] = draft.field("color");
+  const color = selectedColor ?? palette[0] ?? null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -52,7 +53,6 @@ export default function AdminGroupsPage() {
     const dData = await dRes.json();
     setGroups(gData.groups ?? []);
     setPalette(gData.palette ?? []);
-    setColor((c) => c ?? gData.palette?.[0] ?? null);
     setDistricts(dData.districts ?? []);
   }, []);
 
@@ -76,7 +76,7 @@ export default function AdminGroupsPage() {
         setError(friendlyError(data.error, "گروه ساخته نشد؛ دوباره تلاش کنید"));
         return;
       }
-      draft.clearSubmitted(revision,{ name:"",color });
+      draft.clearSubmitted(revision);
       await load();
     } finally {
       setBusy(false);

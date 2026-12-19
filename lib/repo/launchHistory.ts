@@ -51,7 +51,7 @@ export async function decideLaunchEvidence(org:number,by:number,id:string,status
 
 export async function launchHistory(org:number,setup:string) {
   const db = getDb();
-  const [records,comparison,customers] = await Promise.all([
+  const [records,comparison,customers,products] = await Promise.all([
     db.prepare(`
       SELECT e.id,e.kind,e.business_day::text AS day,e.signed_qty::float8 AS amount,e.reference,e.evidence,e.status,e.decision_note AS decision,
         COALESCE(c.business_name,a.record_data->>'business_name',concat_ws(' · ',f.name,p.name)) AS label
@@ -93,10 +93,14 @@ export async function launchHistory(org:number,setup:string) {
           AND NOT EXISTS (SELECT 1 FROM customers c WHERE c.organization_id = a.organization_id AND c.id::text = a.record_key)
       ORDER BY label,id
     `).all(org,org,setup),
+    db.prepare(`SELECT id::text AS id,name || ' · ' || base_unit ||
+      CASE WHEN active = 1 THEN '' ELSE ' · غیرفعال' END AS label
+      FROM products WHERE organization_id = ? ORDER BY name,id`).all(org),
   ]);
   return {
     records:records as {id:string;kind:HistoryEvidence["kind"];day:string;amount:number;reference:string;evidence:string;status:string;decision:string | null;label:string}[],
     comparison:comparison as {label:string;amount:number;opening:number | null;files:number;customer:number | null;facility:number | null;product:number | null}[],
     customers:customers as {id:string;label:string}[],
+    products:products as {id:string;label:string}[],
   };
 }

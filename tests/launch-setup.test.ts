@@ -1,6 +1,9 @@
 import { expect,it } from "vitest";
 import { withDbScope } from "@/lib/database/scope";
 import { getDb } from "@/lib/db";
+import { historyEvidence,observation } from "@/lib/launch/reconciliation";
+import { decideLaunchEvidence,launchHistory,stageLaunchEvidence } from "@/lib/repo/launchHistory";
+import { saveLaunchComparison } from "@/lib/repo/launchReconciliation";
 import { openingEntry } from "@/lib/launch/inputs";
 import { launchActivation } from "@/lib/repo/launchActivation";
 import { approveLaunchSetup,createLaunchSetup,launchSetup,selectLaunchRecords,stageOpeningEntry } from "@/lib/repo/launchSetup";
@@ -35,6 +38,19 @@ it("rehearses and rolls back, then posts exactly one opening to the disposable c
     expect(await launchActivation(a.orgId,a.ownerId,setup.id,revision,false)).toEqual(active);
     expect(await onHand(a.orgId,{ product_id:a.productId })).toBe(24);
     expect(await customerDebt(a.orgId,a.customerId)).toMatchObject({ total:3000 });
+    const evidence = historyEvidence({ id:crypto.randomUUID(),day:"2026-01-01",kind:"invoice",
+      customerId:a.customerId,amount:50_000,currency:"rial",reference:"original-invoice",evidence:"archive copy" })!;
+    await stageLaunchEvidence(a.orgId,a.ownerId,evidence);
+    await decideLaunchEvidence(a.orgId,a.ownerId,evidence.id,"accepted","Verified invoice");
+    expect((await launchHistory(a.orgId,setup.id)).comparison).toEqual([
+      expect.objectContaining({ amount:5000,opening:3000,customer:a.customerId }),
+    ]);
+    expect(await customerDebt(a.orgId,a.customerId)).toMatchObject({ total:3000 });
+    const record = observation({ id:crypto.randomUUID(),metric:"receipts",day:"2026-02-03",
+      amount:0,currency:"toman",source:"Parallel books" })!;
+    const first = await saveLaunchComparison(a.orgId,a.ownerId,record,true);
+    expect(first).toMatchObject({ observed:0,expected:0,status:"accepted" });
+    expect(await saveLaunchComparison(a.orgId,a.ownerId,record,true)).toEqual(first);
     expect(await db.prepare("SELECT id FROM orders WHERE id = ?").get(a.orderId)).toBeUndefined();
     expect(await db.prepare("SELECT id FROM payments WHERE id = ?").get(a.paymentId)).toBeUndefined();
     expect(await db.prepare("SELECT id FROM orders WHERE id = ?").get(b.orderId)).toBeUndefined();

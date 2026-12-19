@@ -176,7 +176,7 @@ function HistoryWorkspace({ data,save }: { data:Data;save:Save }) {
       <PersianDateField ariaLabel="تاریخ مدرک" placeholder="تاریخ مدرک" value={day} onChange={setDay} />
       {kind === "stock" ? <>
         <SmartPicker scope="launch-history-stock-facility" label="انبار" value={facility} onChange={setFacility} items={data.book?.facilities ?? []} />
-        <SmartPicker scope="launch-history-stock-product" label="کالا" value={product} onChange={setProduct} items={data.book?.products ?? []} />
+        <SmartPicker scope="launch-history-stock-product" label="کالا" value={product} onChange={setProduct} items={data.history?.products ?? []} />
       </> : <>
         <SmartPicker scope="launch-history-customer" label="مشتری دوره یا بایگانی" value={customer} onChange={setCustomer}
           items={data.history?.customers ?? []} />

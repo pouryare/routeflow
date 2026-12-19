@@ -2,7 +2,7 @@
 
 import { useBusinessFormDraft } from "@/lib/useFormDraft";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { FieldInput } from "@/components/FieldInput";
 import { AnswerButton, GoButton } from "@/components/tapflow/Answer";
 import { friendlyError } from "@/lib/userMessage";
@@ -49,8 +49,7 @@ function summaryChips({ acc, values }: FlowState) {
   ].filter((x): x is string => !!x);
 }
 
-function ReferralStep({ api }: { api: CustomStepApi }) {
-  const [name, setName] = useState("");
+function ReferralStep({ api, name, setName }: { api: CustomStepApi; name: string; setName: (name: string) => void }) {
   return (
     <>
       {api.step.options.filter((option) => option.id !== "name").map((option) => (
@@ -77,8 +76,12 @@ export default function AddLeadFlow({
   const [contextAttempt, setContextAttempt] = useState(0);
   const [contextFailed, setContextFailed] = useState(false);
   const [ctx, setCtx] = useState<FlowContext | null>(null);
-  const draft = useBusinessFormDraft("crm-intake.v1",prefillPhone ?? "new",() => ({ flow:null as FlowState | null }));
+  const draft = useBusinessFormDraft("crm-intake.v1",prefillPhone ?? "new",() => ({
+    flow: null as FlowState | null, basics: null as ComponentProps<typeof BasicsStep>["input"], referral: "",
+  }));
   const [progress,setState] = draft.field("flow");
+  const [basicsInput,setBasicsInput] = draft.field("basics");
+  const [referral,setReferral] = draft.field("referral");
   const [initial,setInitial] = useState<FlowState | null>(null);
   const [saved,setSaved] = useState<FlowState | null>(null);
   const state = saved ?? progress ?? initial;
@@ -87,6 +90,7 @@ export default function AddLeadFlow({
   const [created, setCreated] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const saveId = useRef<string | null>(null);
+  const inFlight = useRef(false);
   useEffect(() => () => { void flush(); }, [flush]);
 
   useEffect(() => {
@@ -117,7 +121,9 @@ export default function AddLeadFlow({
   }, [toast]);
 
   const persist = useCallback(async (st: FlowState, uuid: string) => {
-    const id = await post(st, uuid);
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const id = await post(st, uuid).finally(() => { inFlight.current = false; });
     if (!id) { setFailed(true); return; }
     setSaved(st);
     localDraft.current.clearSubmitted(uuid);
@@ -125,6 +131,22 @@ export default function AddLeadFlow({
     onFinished(id);
     if (st.acc.handoff === "talked_now") { onHide(); onTalkedNow(id); }
   }, [post, onFinished, onHide, onTalkedNow]);
+
+  useEffect(() => {
+    if (!progress?.saved || created !== null) return;
+    const retry = () => {
+      const uuid = localDraft.current.revision();
+      if (!uuid || !navigator.onLine) return;
+      saveId.current = uuid;
+      void persist(progress, uuid);
+    };
+    const timer = draft.status === "restored" ? window.setTimeout(retry, 0) : undefined;
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [created, draft.status, persist, progress]);
 
   const onSaved = (st: FlowState) => {
     const uuid = draft.revision() ?? crypto.randomUUID();
@@ -167,9 +189,9 @@ export default function AddLeadFlow({
 
   const renderCustom = (api: CustomStepApi) => {
     switch (api.step.kind) {
-      case "referral": return <ReferralStep api={api} />;
+      case "referral": return <ReferralStep api={api} name={referral} setName={setReferral} />;
       case "link": return <LinkStep api={api} />;
-      case "basics": return <BasicsStep api={api} prefillPhone={prefillPhone} onOpenExisting={(id) => { onHide(); onOpenExisting(id); }} onRequested={onHide} />;
+      case "basics": return <BasicsStep api={api} prefillPhone={prefillPhone} input={basicsInput} setInput={setBasicsInput} onOpenExisting={(id) => { onHide(); onOpenExisting(id); }} onRequested={onHide} />;
       case "hours": return <HoursPicker api={api} />;
       case "pin": return <PinStep api={api} allowApprox={api.step.id === "pin"} initial={pinOf(api.state.values) ?? (api.step.id === "here" || api.state.acc.pin_mode === "gps" ? here : null)} />;
       default: return null;
@@ -190,13 +212,14 @@ export default function AddLeadFlow({
         done={created !== null ? (
           <FlowDone key={created} chips={summaryChips(state)} next={nextLabelFor(ctx, state)} actions={actions} onReturn={onHide}
             onAnother={() => { setSaved(null); setCreated(null); setState(startFlow(crmIntakeFlow, ctx)); }} />
-        ) : failed ? (
+        ) : failed || draft.status === "restored" ? (
           <>
             <p role="alert">پرونده ذخیره نشد.</p>
             <GoButton icon="refresh" onPress={() => {
-              if (!saveId.current) return;
+              const uuid = saveId.current ?? draft.revision();
+              if (!uuid) return;
               setFailed(false);
-              void persist(state, saveId.current);
+              void persist(state, uuid);
             }}>تلاش دوباره</GoButton>
             <AnswerButton onPress={() => setState(backStep(crmIntakeFlow, ctx, state))}>بازگشت به فرم</AnswerButton>
           </>

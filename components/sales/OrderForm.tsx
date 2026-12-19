@@ -202,23 +202,21 @@ export default function OrderForm({
   const product = products.find((p) => String(p.id) === pickProduct) ?? null;
   const packaging = product?.packagings.find((k) => String(k.id) === pickPackaging) ?? null;
 
-  const resolved = useMemo(
-    () =>
-      lines.map((line) => {
-        const p = products.find((x) => x.id === line.product_id)!;
-        const k = p.packagings.find((x) => x.id === line.packaging_id)!;
-        const uplift = upliftPercentFor(line.packs, { smallPacks: k.small_packs ?? null, percent: k.small_uplift_percent ?? null }, waiveUplift !== "");
-        return {
-          ...line,
-          product: p,
-          packaging: k,
-          uplift,
-          total: roundToman(line.packs * upliftedPrice(k.price_toman ?? 0, uplift)),
-          kg: line.packs * k.qty_per_pack * p.kg_per_base_unit,
-        };
-      }),
-    [lines, products, waiveUplift]
-  );
+  const resolved = lines.flatMap((line) => {
+    const p = products.find((item) => item.id === line.product_id);
+    const k = p?.packagings.find((pack) => pack.id === line.packaging_id);
+    if (!p || !k) return [];
+    const uplift = upliftPercentFor(line.packs, { smallPacks: k.small_packs ?? null, percent: k.small_uplift_percent ?? null }, waiveUplift !== "");
+    return [{
+      ...line,
+      product: p,
+      packaging: k,
+      uplift,
+      total: roundToman(line.packs * upliftedPrice(k.price_toman ?? 0, uplift)),
+      kg: line.packs * k.qty_per_pack * p.kg_per_base_unit,
+    }];
+  });
+  const unavailableLines = resolved.length !== lines.length;
 
   const total = resolved.reduce((sum, l) => sum + l.total, 0);
   const singleLinePacks = resolved.length === 1 ? resolved[0].packs : 0;
@@ -281,7 +279,7 @@ export default function OrderForm({
   const dayLoad = loadOf && loadOf.day === resolvedRequestedDay ? loadOf : null;
 
   async function submit(allowDuplicate = false) {
-    if (!customer || lines.length === 0) return;
+    if (!customer || lines.length === 0 || unavailableLines) return;
     if (belowMin(total, minOrderToman) && !belowReason) {
       setError("جمع سفارش از حداقل کمتر است؛ دلیل را انتخاب کنید");
       return;
@@ -576,7 +574,16 @@ export default function OrderForm({
         ) : null}
       </section>
 
-      {lines.length > 0 && (
+      {unavailableLines && (
+        <div role="alert" className="rounded-[var(--radius-md)] border border-[var(--danger)] p-[var(--space-3)]">
+          <p>برخی کالاها یا بسته‌های این پیش‌نویس دیگر در دسترس نیستند.</p>
+          <button type="button" className="btn ghost inline-flex items-center gap-[var(--space-2)]"
+            onClick={() => setLines(resolved.map(({ key, product_id, packaging_id, packs, preorder }) => ({ key, product_id, packaging_id, packs, preorder })))}>
+            <Icon name="trash" size="md" /> حذف اقلام ناموجود
+          </button>
+        </div>
+      )}
+      {resolved.length > 0 && (
         <DiscountSection draft={discount} onChange={setDiscount} total={total} singleLinePacks={singleLinePacks} payers={payers} needsApproval={!canDiscountFreely} />
       )}
 
@@ -641,7 +648,7 @@ export default function OrderForm({
         <button
           type="button"
           onClick={() => submit()}
-          disabled={busy || !customer || lines.length === 0}
+          disabled={busy || !customer || lines.length === 0 || unavailableLines}
           className="inline-flex items-center justify-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--accent)] bg-[var(--accent)] px-[var(--space-5)] py-[var(--space-3)] text-[length:var(--text-base)] font-medium text-accent-ink transition-[filter,transform] duration-[var(--dur-base)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40"
         >
           <BusyIcon busy={busy} done={done} name="check" />

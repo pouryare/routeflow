@@ -2,7 +2,7 @@
 
 import { FieldInput } from "@/components/FieldInput";
 import { AnswerButton, GoButton } from "@/components/tapflow/Answer";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import type { CustomStepApi } from "@/components/tapflow/TapFlow";
 import { useToast } from "@/components/ToastProvider";
@@ -18,8 +18,11 @@ import type { DupMatch } from "@/lib/repo/crm/dedupe";
  *  waits for blur so an unfinished number is never flagged mid-entry, and Continue stays
  *  disabled until the duplicate check for the CURRENT input resolves — a failed lookup
  *  shows a retry card instead of silently passing. */
-export default function BasicsStep({ api, prefillPhone, onOpenExisting, onRequested }: {
-  api: CustomStepApi; prefillPhone?: string | null; onOpenExisting: (id: number) => void; onRequested: () => void;
+type BasicsInput = { name: string; phones: string[]; instagram: string; branchOf: number | null };
+
+export default function BasicsStep({ api, prefillPhone, input, setInput, onOpenExisting, onRequested }: {
+  api: CustomStepApi; prefillPhone?: string | null; input: BasicsInput | null;
+  setInput: Dispatch<SetStateAction<BasicsInput | null>>; onOpenExisting: (id: number) => void; onRequested: () => void;
 }) {
   const toast = useToast();
   const prior = basicsOf(api.state.values);
@@ -27,15 +30,25 @@ export default function BasicsStep({ api, prefillPhone, onOpenExisting, onReques
   const pin = pinOf(api.state.values);
   const lat = pin?.lat ?? null;
   const lng = pin?.lng ?? null;
-  const [name, setName] = useState(prior?.name ?? link?.name ?? "");
-  const [phones, setPhones] = useState(() => [prior?.phone ?? prefillPhone ?? "", ...(prior?.extraPhones ?? [])]);
+  const fallback: BasicsInput = {
+    name: prior?.name ?? link?.name ?? "",
+    phones: [prior?.phone ?? prefillPhone ?? "", ...(prior?.extraPhones ?? [])],
+    instagram: prior?.instagram ?? (link && /instagram\.com\//.test(link.maps_url) ? link.maps_url : ""),
+    branchOf: prior?.branch_of ?? null,
+  };
+  const { name, phones, instagram, branchOf } = input ?? fallback;
+  const setName = (name: string) => setInput(previous => ({ ...(previous ?? fallback), name }));
+  const setPhones = (update: (phones: string[]) => string[]) => setInput(previous => {
+    const base = previous ?? fallback;
+    return { ...base, phones: update(base.phones) };
+  });
+  const setInstagram = (instagram: string) => setInput(previous => ({ ...(previous ?? fallback), instagram }));
+  const setBranchOf = (branchOf: number | null) => setInput(previous => ({ ...(previous ?? fallback), branchOf }));
   const [touched, setTouched] = useState<number[]>([]);
   const updatePhone = (index: number, value: string) => {
     setPhones((previous) => previous.map((phone, i) => i === index ? sanitizePhoneInput(value) : phone));
     setBranchOf(null);
   };
-  const [instagram, setInstagram] = useState(prior?.instagram ?? (link && /instagram\.com\//.test(link.maps_url) ? link.maps_url : ""));
-  const [branchOf, setBranchOf] = useState<number | null>(prior?.branch_of ?? null);
   const [matches, setMatches] = useState<DupMatch[]>([]);
   const [checkedKey, setCheckedKey] = useState("");
   const [checkFailed, setCheckFailed] = useState(false);
