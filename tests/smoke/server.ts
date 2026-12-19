@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import pg from "pg";
 
-const PORT = 3100;
+const PORT = Number(process.env.ROUTEFLOW_SMOKE_PORT ?? 3100);
 /* localhost, not 127.0.0.1: next dev refuses its dev assets and HMR socket to any origin
    but the one it started on (allowedDevOrigins), so on 127.0.0.1 every page rendered its
    server HTML and never hydrated. Geometry still passed; anything interactive could not. */

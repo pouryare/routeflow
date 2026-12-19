@@ -73,6 +73,19 @@ export function useFlowHost(cfg: FlowConfig, ctx: FlowContext, opts: FlowHostOpt
     return () => { window.clearTimeout(timer); window.removeEventListener("online",retry); };
   },[acknowledged,draft.status,enabled,retry,progress.saved]);
 
+  useEffect(() => {
+    if (!opts.draft || opts.draft.replay !== undefined || draft.status !== "restored" || !progress.saved) return;
+    const timer = window.setTimeout(() => {
+      try {
+        refs.current.setState(backStep(cfg, ctx, progress));
+        toast("پیش‌نویس بازیابی شد. پیش از ثبت دوباره، نتیجهٔ ثبت قبلی را بررسی کنید.", "info");
+      } catch {
+        toast("مرحلهٔ این پیش‌نویس تغییر کرده است. اطلاعات ثبت‌شده را بررسی کنید.", "error");
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [cfg, ctx, draft.status, opts.draft, progress, toast]);
+
   const onSaved = useCallback((flow:FlowState) => {
     const { draft:current,opts:options } = refs.current;
     const revision = current.revision();
