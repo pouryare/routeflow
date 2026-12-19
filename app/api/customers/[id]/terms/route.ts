@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { NextRequest, NextResponse } from "next/server";
 import { canReachGroup, requireRole } from "@/lib/session";
 import { MANAGE_ROLES } from "@/lib/roles";
@@ -7,7 +8,7 @@ import { customerGroupOf } from "@/lib/repo/payments";
 import { setCreditTerms } from "@/lib/repo/customers";
 
 /** D5: a manager sets how a customer pays: { kind: "cod" | "days" | "eom", days }. Applies to orders delivered from now on. */
-export async function PUT(req: NextRequest, ctx: RouteContext<"/api/customers/[id]/terms">) {
+async function put(req: NextRequest, ctx: RouteContext<"/api/customers/[id]/terms">) {
   const guard = await requireRole(req, MANAGE_ROLES);
   if (!guard.ok) return guard.response;
   const { id } = await ctx.params;
@@ -21,3 +22,5 @@ export async function PUT(req: NextRequest, ctx: RouteContext<"/api/customers/[i
   await setCreditTerms(guard.session.organizationId, Number(id), { payment_terms_kind: b!.kind as string, payment_terms_days: days });
   return NextResponse.json({ ok: true });
 }
+
+export const PUT = (req: NextRequest, ctx: RouteContext<"/api/customers/[id]/terms">) => onceDraft(req, () => put(req, ctx));

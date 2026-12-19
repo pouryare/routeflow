@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { tehranTodayIso } from "@/lib/jalali";
 import { NextRequest, NextResponse } from "next/server";
 import type { EntityType } from "@/lib/db";
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ ok: true, reminders: await listReminders(f, dueBy) });
 }
 
-export async function POST(req: NextRequest) {
+async function post(req: NextRequest) {
   const guard = await requireRole(req, MANAGE_ROLES);
   if (!guard.ok) return guard.response;
 
@@ -63,3 +64,5 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: true, id });
 }
+
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));

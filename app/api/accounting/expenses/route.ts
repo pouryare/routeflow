@@ -1,6 +1,6 @@
 import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
-import { once } from "@/lib/repo/idempotency";
+import { onceDraft } from "@/lib/repo/idempotency";
 import { parsePlace } from "@/lib/entryPlace";
 import { saveEntryPlace } from "@/lib/repo/entryPlaces";
 import { requireRole } from "@/lib/session";
@@ -77,4 +77,4 @@ async function post(req: NextRequest) {
 }
 
 /** Z2: a repeat with the same Idempotency-Key returns the first answer and saves nothing. */
-export const POST = (req: NextRequest) => once(req, () => post(req));
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));

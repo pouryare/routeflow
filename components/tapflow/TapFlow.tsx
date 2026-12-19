@@ -140,6 +140,8 @@ function StepBody({ flow, view, draft, changeDraft, submit, hours, onNavigate, n
       <div data-tour={`${flow}:${view.id}`}>
       <AmountStep
         prefill={raw ? Number(raw) : null}
+        input={draft.text}
+        onInput={setText}
         option={view.options[0]}
         label={view.input?.placeholder ?? "مبلغ"}
         unit={unit}

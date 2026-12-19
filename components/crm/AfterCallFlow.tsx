@@ -49,10 +49,9 @@ export default function AfterCallFlow({
   const toast = useToast();
   const router = useRouter();
   const { hold, cancel, flush } = useHeldSave();
-  const [data, setData] = useState<{ business: BusinessRow; ctx: FlowContext } | null>(null);
+  const { data, initial, contextError, retryContext } = useAfterCallContext(customerId, entry);
   const draft = useBusinessFormDraft("crm-after-call.v1", `${customerId}:${taskId ?? entry}`, () => ({ flow: null as FlowState | null }));
   const [progress,setState] = draft.field("flow");
-  const [initial,setInitial] = useState<FlowState | null>(null);
   const [confirmed,setConfirmed] = useState<FlowState | null>(null);
   const state = confirmed ?? progress ?? initial;
   const localDraft = useRef(draft);
@@ -60,27 +59,10 @@ export default function AfterCallFlow({
   useEffect(() => { localDraft.current = draft; });
   useEffect(() => () => { void flush(); }, [flush]);
 
-  const [contextError, setContextError] = useState("");
-  const [attempt, setAttempt] = useState(0);
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
   const saveId = useRef<string | null>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`/api/crm/businesses/${customerId}/context?entry=${entry}`, { signal: controller.signal })
-      .then((r) => r.json())
-      .then((j: { ok: boolean; business?: BusinessRow; ctx?: FlowContext; error?: string }) => {
-        if (controller.signal.aborted) return;
-        if (!j.ok || !j.business || !j.ctx) throw new Error(friendlyError(j.error, "اطلاعات مشتری خوانده نشد"));
-        setData({ business: j.business, ctx: j.ctx });
-        setInitial(startFlow(afterCallFlow, j.ctx));
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) setContextError(friendlyError(error.message, "اطلاعات مشتری خوانده نشد"));
-      });
-    return () => controller.abort();
-  }, [customerId, entry, attempt]);
 
   const persist = useCallback(async (st: FlowState, uuid: string) => {
     if (inFlight.current) return;
@@ -155,7 +137,7 @@ export default function AfterCallFlow({
     <BottomSheet open={open} title="ثبت نتیجهٔ تماس" closeLabel="بستن فرم" onClose={onHide} live scrollKey="loading">
       {contextError ? <>
         <p role="alert">{contextError}</p>
-        <GoButton icon="refresh" onPress={() => { setContextError(""); setAttempt((value) => value + 1); }}>تلاش دوباره</GoButton>
+        <GoButton icon="refresh" onPress={retryContext}>تلاش دوباره</GoButton>
       </> : <p role="status">در حال دریافت اطلاعات مشتری…</p>}
     </BottomSheet>
   );
@@ -167,15 +149,13 @@ export default function AfterCallFlow({
     acc.contact_role ? CONTACT_ROLE_LABEL[acc.contact_role] : null,
     o?.signal ? `دما: ${TEMPERATURE_LABEL[o.signal]}` : null,
   ].filter((x): x is string => !!x);
-  const actions = acc.open_order ? (
-    <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" onClick={async () => { await flush(); router.push(`/sales/orders?customer=${customerId}`); }}>
-    <Icon name="receipt" size="md" />
-    ثبت سفارش</button>
-  ) : acc.spawn_lead ? (
-    <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" onClick={async () => { await flush(); onSpawnLead?.(data.business.phone_norm); }}>
-    <Icon name="plus" size="md" />
-    افزودن سرنخ با این شماره</button>
-  ) : undefined;
+  const actions = acc.open_order ? <AfterCallAction kind="order" run={async () => {
+    await flush();
+    router.push(`/sales/orders?customer=${customerId}`);
+  }} /> : acc.spawn_lead ? <AfterCallAction kind="lead" run={async () => {
+    await flush();
+    onSpawnLead?.(data.business.phone_norm);
+  }} /> : undefined;
 
   return (
     <BottomSheet open={open} title={data.business.business_name}
@@ -204,4 +184,36 @@ export default function AfterCallFlow({
       />
     </BottomSheet>
   );
+}
+
+
+function AfterCallAction({ kind, run }: { kind: "order" | "lead"; run: () => Promise<void> }) {
+  return <button type="button" className="btn solid inline-flex items-center gap-[var(--space-2)]" onClick={() => void run()}>
+    <Icon name={kind === "order" ? "receipt" : "plus"} size="md" />
+    {kind === "order" ? "ثبت سفارش" : "افزودن سرنخ با این شماره"}
+  </button>;
+}
+
+function useAfterCallContext(customerId: number, entry: "call" | "talked_now") {
+  const [data, setData] = useState<{ business: BusinessRow; ctx: FlowContext } | null>(null);
+  const [contextError, setContextError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/crm/businesses/${customerId}/context?entry=${entry}`, { signal: controller.signal })
+      .then((r) => r.json())
+      .then((j: { ok: boolean; business?: BusinessRow; ctx?: FlowContext; error?: string }) => {
+        if (controller.signal.aborted) return;
+        if (!j.ok || !j.business || !j.ctx) throw new Error(friendlyError(j.error, "اطلاعات مشتری خوانده نشد"));
+        setData({ business: j.business, ctx: j.ctx });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setContextError(friendlyError(error.message, "اطلاعات مشتری خوانده نشد"));
+      });
+    return () => controller.abort();
+  }, [customerId, entry, attempt]);
+  return { data, initial: data && startFlow(afterCallFlow, data.ctx), contextError, retryContext: () => {
+    setContextError("");
+    setAttempt(value => value + 1);
+  } };
 }

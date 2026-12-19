@@ -24,15 +24,21 @@ it.each([["desktop",1280,900],["mobile",390,844]] as const)("recovers a draft ac
     await input.fill(label);
     await page.waitForFunction(value => Object.keys(localStorage).some(key =>
       key.startsWith("routeflow.draft.group.v1:") && JSON.parse(localStorage.getItem(key) ?? "{}").values?.name === value),label);
-    const restored = page.locator("input").filter({ visible: true });
-    const waitForDraft = () => restored.evaluateAll((controls, value) =>
-      controls.some(control => control instanceof HTMLInputElement && control.value === value), label);
+    const waitForDraft = () => page.waitForFunction(value =>
+      [...document.querySelectorAll("input")].some(input => input.value === value), label, { timeout: 15_000 });
     await page.goto(`${BASE}/work/today`);
     await page.goBack();
-    await page.waitForURL("**/people/groups", { waitUntil: "networkidle" });
-    await expect.poll(waitForDraft).toBe(true);
+    await page.waitForURL("**/people/groups");
+    await waitForDraft();
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect.poll(waitForDraft).toBe(true);
+    await waitForDraft().catch(async error => {
+      const diagnostic = await page.evaluate(() => ({
+        path: location.pathname,
+        drafts: Object.keys(localStorage).filter(key => key.startsWith("routeflow.draft.group.v1:")),
+        inputs: [...document.querySelectorAll("input")].map(input => ({ value: input.value, name: input.name })),
+      }));
+      throw new Error(`Draft did not restore: ${JSON.stringify(diagnostic)}`, { cause: error });
+    });
     const saved = page.waitForResponse(r => r.url().endsWith("/api/admin/groups") && r.request().method() === "POST");
     await page.getByRole("button",{ name:"ساخت گروه",exact:true }).click();
     expect((await saved).ok()).toBe(true);

@@ -51,38 +51,7 @@ export default function BasicsStep({ api, prefillPhone, input, setInput, onOpenE
     setPhones((previous) => previous.map((phone, i) => i === index ? sanitizePhoneInput(value) : phone));
     setBranchOf(null);
   };
-  const [matches, setMatches] = useState<DupMatch[]>([]);
-  const [checkedKey, setCheckedKey] = useState("");
-  const [checkFailed, setCheckFailed] = useState(false);
-
-  const [checkAttempt, setCheckAttempt] = useState(0);
-  const params = new URLSearchParams();
-  for (const phone of new Set(phones.map(normPhone))) {
-    if (phone) params.append("phone", phone);
-  }
-  if (instagram.trim()) params.set("instagram", instagram.trim());
-  if (name.trim()) params.set("name", name.trim());
-  if (lat !== null && lng !== null) { params.set("lat", String(lat)); params.set("lng", String(lng)); }
-  const query = params.toString();
-  const emptyKey = !query;
-  const queryKey = `${checkAttempt}:${query}`;
-  useEffect(() => {
-    if (!query) return;
-    let cancelled = false;
-    const t = window.setTimeout(async () => {
-      const j = (await fetch(`/api/crm/businesses/dedupe?${query}`).then((r) => r.json()).catch(() => null)) as { ok?: boolean; matches?: DupMatch[] } | null;
-      if (cancelled) return;
-      if (j?.ok) { setMatches(j.matches ?? []); setCheckedKey(queryKey); setCheckFailed(false); }
-      else setCheckFailed(true);
-    }, 400);
-    return () => { cancelled = true; window.clearTimeout(t); };
-  }, [query, queryKey]);
-  // Derived, not set: an empty query shows no results, and results from a previous query
-  // stay hidden (and non-blocking) while the new check is in flight.
-  const checkPending = !emptyKey && checkedKey !== queryKey;
-  const checkFailedShown = !emptyKey && checkFailed;
-
-  const shown = emptyKey || checkPending ? [] : matches;
+  const { shown, checkPending, checkFailedShown, retry } = useDuplicateCheck({ name, phones, instagram, lat, lng });
   const phoneHits = shown.filter((m) => m.kind === "phone" || m.kind === "instagram");
   const nameHits = shown.filter((m) => m.kind === "name");
   const matchKey = (match: DupMatch) => match.phone ?? match.kind;
@@ -127,7 +96,7 @@ export default function BasicsStep({ api, prefillPhone, input, setInput, onOpenE
         <div className="tf-card block">
           <b>بررسی تکراری‌بودن انجام نشد</b>
           <span>اتصال برقرار نشد؛ پیش از ذخیره دوباره بررسی کنید.</span>
-          <div className="acts"><button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" onClick={() => { setCheckFailed(false); setCheckAttempt((attempt) => attempt + 1); }}>
+          <div className="acts"><button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" onClick={retry}>
           <Icon name="refresh" size="md" />
           بررسی دوباره</button></div>
         </div>
@@ -182,4 +151,45 @@ export default function BasicsStep({ api, prefillPhone, input, setInput, onOpenE
       }}>ادامه به سؤال بعد</GoButton>
     </>
   );
+}
+
+
+function useDuplicateCheck({ name, phones, instagram, lat, lng }: {
+  name: string; phones: string[]; instagram: string; lat: number | null; lng: number | null;
+}) {
+  const [matches, setMatches] = useState<DupMatch[]>([]);
+  const [checkedKey, setCheckedKey] = useState("");
+  const [checkFailed, setCheckFailed] = useState(false);
+
+  const [checkAttempt, setCheckAttempt] = useState(0);
+  const params = new URLSearchParams();
+  for (const phone of new Set(phones.map(normPhone))) {
+    if (phone) params.append("phone", phone);
+  }
+  if (instagram.trim()) params.set("instagram", instagram.trim());
+  if (name.trim()) params.set("name", name.trim());
+  if (lat !== null && lng !== null) { params.set("lat", String(lat)); params.set("lng", String(lng)); }
+  const query = params.toString();
+  const emptyKey = !query;
+  const queryKey = `${checkAttempt}:${query}`;
+  useEffect(() => {
+    if (!query) return;
+    let cancelled = false;
+    const t = window.setTimeout(async () => {
+      const j = (await fetch(`/api/crm/businesses/dedupe?${query}`).then((r) => r.json()).catch(() => null)) as { ok?: boolean; matches?: DupMatch[] } | null;
+      if (cancelled) return;
+      if (j?.ok) { setMatches(j.matches ?? []); setCheckedKey(queryKey); setCheckFailed(false); }
+      else setCheckFailed(true);
+    }, 400);
+    return () => { cancelled = true; window.clearTimeout(t); };
+  }, [query, queryKey]);
+  // Derived, not set: an empty query shows no results, and results from a previous query
+  // stay hidden (and non-blocking) while the new check is in flight.
+  const checkPending = !emptyKey && checkedKey !== queryKey;
+  const checkFailedShown = !emptyKey && checkFailed;
+
+  return { shown: emptyKey || checkPending ? [] : matches, checkPending, checkFailedShown, retry: () => {
+    setCheckFailed(false);
+    setCheckAttempt(attempt => attempt + 1);
+  } };
 }

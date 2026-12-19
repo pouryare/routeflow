@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { NextRequest, NextResponse } from "next/server";
 import { assignedGroupIds, requireRole } from "@/lib/session";
 import { listTasks, createTask, assigneeInOrg, taskEntityValid, TaskError } from "@/lib/repo/tasks";
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-export async function POST(req: NextRequest) {
+async function post(req: NextRequest) {
   const guard = await requireRole(req, [...MANAGE_ROLES, "phone_sales", "rep_manager"]);
   if (!guard.ok) return guard.response;
   const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
@@ -74,3 +75,5 @@ export async function POST(req: NextRequest) {
     throw e;
   }
 }
+
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));

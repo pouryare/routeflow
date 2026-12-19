@@ -36,13 +36,16 @@ export function useDraftFile(form:string,record:string) {
   const key = scope ? `${form}:${scope}:${record}` : "";
   const [selected,setSelected] = useState<StoredFile | null>(null);
   const [message,setMessage] = useState("");
+  const [loaded,setLoaded] = useState("");
   const selection = selected?.key === key ? selected : null;
   useEffect(() => {
     if (!key) return;
     let active = true;
     void fileTransaction("readonly",store => store.get(key) as IDBRequest<StoredFile | undefined>).then(file => {
       if (active && file) setSelected(current => current?.key === key ? current : file);
-    }).catch(() => { if (active) setMessage("ذخیره محلی فایل در دسترس نیست"); });
+    }).catch(() => { if (active) setMessage("ذخیره محلی فایل در دسترس نیست"); }).finally(() => {
+      if (active) setLoaded(key);
+    });
     return () => { active = false; };
   },[key]);
 
@@ -68,5 +71,5 @@ export function useDraftFile(form:string,record:string) {
     await fileTransaction("readwrite",store => store.put(row)).catch(() => setMessage("ذخیره محلی فایل انجام نشد"));
   }
 
-  return { selection,choose,clear,message };
+  return { selection,choose,clear,message,ready: loaded === key };
 }

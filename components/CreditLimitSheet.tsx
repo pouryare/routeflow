@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { useState } from "react";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import KeypadField from "@/components/mobile/KeypadField";
@@ -20,8 +22,11 @@ export default function CreditLimitSheet({ open, onClose, customerId, name, limi
   isOwner: boolean;
   onDone: () => void;
 }) {
-  const [n, setN] = useState(limit === null ? "" : String(limit));
-  const [reason, setReason] = useState("");
+  const draft = useBusinessFormDraft("customer-credit-limit.v1", String(customerId), () => ({
+    amount: limit === null ? "" : String(limit), reason: "",
+  }));
+  const [n, setN] = draft.field("amount");
+  const [reason, setReason] = draft.field("reason");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,12 +34,14 @@ export default function CreditLimitSheet({ open, onClose, customerId, name, limi
   const waits = !isOwner && needsSignOff(limit, value);
 
   async function save() {
+    const revision = draft.revision();
     setBusy(true);
     setError(null);
     const res = await fetch(`/api/customers/${customerId}/credit-limit`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limit: value, reason }) }).catch(() => null);
     const j = (await res?.json().catch(() => ({}))) as { error?: string; result?: string } | undefined;
     setBusy(false);
     if (!res?.ok) return setError(friendlyError(j?.error, "ذخیره نشد؛ دوباره تلاش کنید"));
+    draft.clearSubmitted(revision);
     onDone();
     if (j?.result === "pending") setMessage("درخواست برای تأیید مالک فرستاده شد.");
     else onClose();

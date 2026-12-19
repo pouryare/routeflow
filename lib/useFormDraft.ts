@@ -119,5 +119,10 @@ export function useBusinessFormDraft<T extends object>(form: string, record: str
     update({ key, values: defaults.current, status: "empty" });
   }
 
-  return { key, scope, field, revision, clearSubmitted, status: view.key === key ? view.status : "empty" };
+  function requestHeaders(submitted: string | undefined): Record<string, string> {
+    if (!submitted || !scope) return {};
+    return { "Idempotency-Key": submitted, "x-routeflow-sync-scope": scope };
+  }
+
+  return { key, scope, field, revision, clearSubmitted, requestHeaders, status: view.key === key ? view.status : "empty" };
 }

@@ -2,27 +2,29 @@
 
 import { Icon } from "@/components/meridian/Icon";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
 import { useState } from "react";
 import SmartPicker from "@/components/mobile/SmartPicker";
 import { HISTORICAL_CUSTOMER_ACTIVITY } from "@/lib/historicalEntry";
 import PersianDateField from "@/components/PersianDateField";
 
 export default function HistoricalNoteForm({ customerId, onSaved }: { customerId: number; onSaved: () => void }) {
-  const [kind, setKind] = useState("note");
-  const [date, setDate] = useState("");
-  const [note, setNote] = useState("");
-  const [source, setSource] = useState("");
-  const [observed, setObserved] = useState(false);
+  const draft = useBusinessFormDraft("historical-customer-note.v1", String(customerId), () => ({
+    kind: "note", date: "", note: "", source: "", observed: false,
+  }));
+  const [kind, setKind] = draft.field("kind");
+  const [date, setDate] = draft.field("date");
+  const [note, setNote] = draft.field("note");
+  const [source, setSource] = draft.field("source");
+  const [observed, setObserved] = draft.field("observed");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [retry, setRetry] = useState<{ payload: string; requestId: string } | null>(null);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     const fields = { date, note, source, kind, dateBasis: observed ? "observed" : "occurred" };
-    const payload = JSON.stringify(fields);
-    const requestId = retry?.payload === payload ? retry.requestId : crypto.randomUUID();
-    setRetry({ payload, requestId });
+    const revision = draft.revision();
+    const requestId = revision ?? crypto.randomUUID();
     setBusy(true);
     setMessage("");
     try {
@@ -32,9 +34,7 @@ export default function HistoricalNoteForm({ customerId, onSaved }: { customerId
         body: JSON.stringify({ ...fields, requestId }),
       });
       if (!response.ok) throw new Error((await response.json()).error);
-      setNote("");
-      setSource("");
-      setRetry(null);
+      draft.clearSubmitted(revision, { date, kind, observed, note: "", source: "" });
       setMessage("یادداشت تاریخی ثبت شد");
       onSaved();
     } catch (error) {

@@ -12,7 +12,7 @@ import { wantsSlide } from "@/lib/slideConfirm";
 
 /** One number, prefilled, with the likeliest alternatives as chips. The prefill is shown, never
  *  applied silently: the tap on the confirm button is the person's confirmation. */
-export default function AmountStep({ prefill, chips, option, label, unit = "تومان", decimal = false, allowZero = false, submit }: {
+export default function AmountStep({ prefill, chips, option, label, unit = "تومان", decimal = false, allowZero = false, input, onInput, submit }: {
   prefill: number | null;
   chips?: { label: string; value: number }[];
   option: ResolvedOption;
@@ -24,9 +24,13 @@ export default function AmountStep({ prefill, chips, option, label, unit = "تو
   decimal?: boolean;
   /** Zero is a real answer (a shelf that is empty), not a missing one. */
   allowZero?: boolean;
+  input?: string;
+  onInput?: (value: string) => void;
   submit: (optionId: string, value: string) => void;
 }) {
-  const [text, setText] = useState(prefill === null ? "" : String(prefill));
+  const [local,setLocal] = useState(prefill === null ? "" : String(prefill));
+  const text = input ?? local;
+  const setText = onInput ?? setLocal;
   const n = text === "" ? NaN : Number(text);
   const valid = Number.isFinite(n) && (allowZero ? n >= 0 : n > 0);
   /* A big moment (a delivery, a large payment) is slid, not tapped, and Enter on the keypad does not skip it. */

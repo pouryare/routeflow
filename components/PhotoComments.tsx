@@ -7,20 +7,20 @@ import { FieldArea } from "@/components/FieldInput";
 import { Icon } from "@/components/meridian/Icon";
 import { MAX_CHAT_CHARS } from "@/lib/chat";
 import { faJalaliDateTime } from "@/lib/jalali";
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
 import { useRunAfterMount } from "@/lib/useRunAfterMount";
 
 interface Comment { id: number; author: string; body: string; created_at: string }
-const newKey = () => `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
 
 /** A photo keeps its comments when it is restored from the trash. */
 export default function PhotoComments({ photo, onClose }: { photo: { id: number; caption: string | null }; onClose: () => void }) {
   const [comments, setComments] = useState<Comment[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
-  const [body, setBody] = useState("");
+  const draft = useBusinessFormDraft("photo-comment.v1", String(photo.id), () => ({ body: "" }));
+  const [body, setBody] = draft.field("body");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const sending = useRef(false);
-  const draft = useRef<{ body: string; key: string } | null>(null);
   const url = `/api/photos/${photo.id}/comments`;
   const load = useCallback(async () => {
     const response = await fetch(url, { cache: "no-store" }).catch(() => null);
@@ -34,15 +34,15 @@ export default function PhotoComments({ photo, onClose }: { photo: { id: number;
     const text = body.trim();
     if (!text || sending.current) return;
     sending.current = true; setBusy(true); setError("");
-    if (draft.current?.body !== text) draft.current = { body: text, key: newKey() };
+    const revision = draft.revision();
     const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body: text, clientKey: draft.current.key }) }).catch(() => null);
+      body: JSON.stringify({ body: text, clientKey: revision ?? crypto.randomUUID() }) }).catch(() => null);
     sending.current = false; setBusy(false);
     if (!response?.ok) { setError("دیدگاه ثبت نشد؛ اتصال را بررسی و دوباره تلاش کنید."); return; }
-    draft.current = null; setBody(""); await load();
+    draft.clearSubmitted(revision); await load();
   }
 
-  return <BottomSheet open title="دیدگاه‌های عکس" closeLabel="بستن دیدگاه‌های عکس" dirty={!!body.trim()} onClose={() => { if (!busy) onClose(); }}>
+  return <BottomSheet open title="دیدگاه‌های عکس" closeLabel="بستن دیدگاه‌های عکس" dirty={!!body.trim() && draft.status === "unavailable"} onClose={() => { if (!busy) onClose(); }}>
     <div className="grid gap-3" dir="rtl">
       <Image unoptimized width={320} height={200} className="max-h-48 w-full rounded-lg object-contain" src={`/api/photos/${photo.id}/file?size=thumb`} alt={photo.caption || "عکس بازدید"} />
       {photo.caption && <p className="m-0">{photo.caption}</p>}

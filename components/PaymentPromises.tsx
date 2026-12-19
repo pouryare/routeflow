@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { useState } from "react";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import DayChips from "@/components/mobile/DayChips";
@@ -32,21 +34,23 @@ export default function PaymentPromises({ customerId, name, risk, promises, canP
   onChanged: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(tehranTodayIso());
+  const draft = useBusinessFormDraft("customer-payment-promise.v1", String(customerId), () => ({ amount: "", date: tehranTodayIso() }));
+  const [amount, setAmount] = draft.field("amount");
+  const [date, setDate] = draft.field("date");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const amountN = toNumber(amount);
 
   async function save() {
+    const revision = draft.revision();
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/customers/${customerId}/promises`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: amountN, date }) }).catch(() => null);
+    const res = await fetch(`/api/customers/${customerId}/promises`, { method: "POST", headers: { "Content-Type": "application/json", ...draft.requestHeaders(revision) }, body: JSON.stringify({ amount: amountN, date }) }).catch(() => null);
     const j = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
     setBusy(false);
     if (res?.ok) {
       setOpen(false);
-      setAmount("");
+      draft.clearSubmitted(revision, { amount: "", date: tehranTodayIso() });
       onChanged();
     } else setError(friendlyError(j?.error, "ذخیره نشد؛ دوباره تلاش کنید"));
   }

@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { NextRequest, NextResponse } from "next/server";
 import { canReachGroup, requireRole } from "@/lib/session";
 import { MANAGE_ROLES } from "@/lib/roles";
@@ -6,7 +7,7 @@ import { customerGroupOf } from "@/lib/repo/payments";
 import { createPromise } from "@/lib/repo/promises";
 
 /** F50: note a customer's promise to pay { amount, date }. Managers and the people who sell to the customer. */
-export async function POST(req: NextRequest, ctx: RouteContext<"/api/customers/[id]/promises">) {
+async function post(req: NextRequest, ctx: RouteContext<"/api/customers/[id]/promises">) {
   const guard = await requireRole(req, [...MANAGE_ROLES, "phone_sales", "field_rep"]);
   if (!guard.ok) return guard.response;
   const { id } = await ctx.params;
@@ -17,3 +18,5 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/customers/[
   const refused = await createPromise(guard.session.organizationId, Number(id), b.amount, b.date, guard.session.user.id);
   return refused ? NextResponse.json({ ok: false, error: refused }, { status: 400 }) : NextResponse.json({ ok: true });
 }
+
+export const POST = (req: NextRequest, ctx: RouteContext<"/api/customers/[id]/promises">) => onceDraft(req, () => post(req, ctx));
