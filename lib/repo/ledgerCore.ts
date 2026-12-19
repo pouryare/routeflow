@@ -136,7 +136,12 @@ export async function postJournal(db: Db, input: PostInput): Promise<number> {
   // is what makes this read-then-write atomic -- and the reason postJournal refuses to
   // run outside one.
   const seqRow = await db
-    .prepare("SELECT COALESCE(MAX(seq), 0) + 1 AS next FROM journals WHERE organization_id = ?")
+    .prepare(`WITH target AS (SELECT ?::bigint AS org)
+      SELECT COALESCE(MAX(n),0) + 1 AS next FROM (
+        SELECT j.seq AS n FROM journals j, target t WHERE j.organization_id = t.org
+        UNION ALL SELECT (a.record_data->>'seq')::bigint FROM launch_archive_records a, target t
+          WHERE a.organization_id = t.org AND a.record_kind = 'journals'
+      ) numbered`)
     .get(orgId) as { next: number };
   const now = new Date().toISOString();
 
