@@ -1,8 +1,10 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { Icon } from "@/components/meridian/Icon";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import PersianDateField from "@/components/PersianDateField";
 import KeypadField from "@/components/mobile/KeypadField";
@@ -18,28 +20,29 @@ type Preview = { revenueToman: number; invoiceToman: number; taxToman: number; o
 export default function HistoricalSaleForm({ customers, staff, facilities, packagings, batches }: {
   customers: Item[];
 } & Awaited<ReturnType<typeof historicalSaleOptions>>) {
-  const [customer, setCustomer] = useState("");
-  const [facility, setFacility] = useState("");
-  const [seller, setSeller] = useState("");
-  const [driver, setDriver] = useState("");
-  const [orderDate, setOrderDate] = useState("");
-  const [deliveryDate, setDeliveryDate] = useState("");
-  const [invoiceReference, setInvoice] = useState("");
-  const [source, setSource] = useState("");
-  const [tax, setTax] = useState("");
-  const [discount, setDiscount] = useState("");
-  const [lines, setLines] = useState([blankLine(0)]);
-  const [paid, setPaid] = useState(false);
-  const [paymentDate, setPaymentDate] = useState("");
-  const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState("CARD_TO_CARD");
-  const [reference, setReference] = useState("");
+  const draft = useBusinessFormDraft("historical-sale.v1", "new", () => ({
+    customer: "", facility: "", seller: "", driver: "", orderDate: "", deliveryDate: "", invoiceReference: "", source: "", tax: "", discount: "", lines: [blankLine(0)], paid: false, paymentDate: "", amount: "", method: "CARD_TO_CARD", reference: "",
+  }));
+  const [customer, setCustomer] = draft.field("customer");
+  const [facility, setFacility] = draft.field("facility");
+  const [seller, setSeller] = draft.field("seller");
+  const [driver, setDriver] = draft.field("driver");
+  const [orderDate, setOrderDate] = draft.field("orderDate");
+  const [deliveryDate, setDeliveryDate] = draft.field("deliveryDate");
+  const [invoiceReference, setInvoice] = draft.field("invoiceReference");
+  const [source, setSource] = draft.field("source");
+  const [tax, setTax] = draft.field("tax");
+  const [discount, setDiscount] = draft.field("discount");
+  const [lines, setLines] = draft.field("lines");
+  const [paid, setPaid] = draft.field("paid");
+  const [paymentDate, setPaymentDate] = draft.field("paymentDate");
+  const [amount, setAmount] = draft.field("amount");
+  const [method, setMethod] = draft.field("method");
+  const [reference, setReference] = draft.field("reference");
   const [checked, setChecked] = useState<{ fingerprint: string; result: Preview } | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const retry = useRef<{ fingerprint: string; id: string } | null>(null);
-  const nextLine = useRef(1);
 
   const sale = {
     customerId: Number(customer), facilityId: Number(facility),
@@ -59,19 +62,19 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
   const preview = checked?.fingerprint === fingerprint ? checked.result : null;
 
   async function submit(isPreview: boolean) {
+    const revision = draft.revision();
     setBusy(true);
     setMessage("");
     try {
-      if (!isPreview && retry.current?.fingerprint !== fingerprint) retry.current = { fingerprint, id: crypto.randomUUID() };
       const response = await fetch("/api/sales/historical-sales", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(!isPreview && retry.current ? { "Idempotency-Key": retry.current.id } : {}) },
+        headers: { "Content-Type": "application/json", ...(!isPreview ? { "Idempotency-Key": revision ?? crypto.randomUUID() } : {}) },
         body: JSON.stringify({ sale, preview: isPreview }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "ثبت فروش تاریخی انجام نشد");
       if (isPreview) setChecked({ fingerprint, result: data });
-      else setSaved(data.orderId);
+      else { draft.clearSubmitted(revision); setSaved(data.orderId); }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ارتباط برقرار نشد");
     } finally {
@@ -99,8 +102,7 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
     {saved ? <div className="grid gap-2">
       <Link href={`/sales/orders/${saved}`}>مشاهدهٔ سفارش ثبت‌شده</Link>
       <button type="button" className="btn ghost touch justify-self-start" onClick={() => {
-        setSaved(null); setChecked(null); setInvoice(""); setSource(""); setPaid(false);
-        setReference(""); setAmount(""); setTax(""); setDiscount(""); setLines([blankLine(nextLine.current++)]);
+        setSaved(null); setChecked(null);
       }}><Icon name="plus" /> ثبت فروش دیگری</button>
     </div> : <form onSubmit={event => { event.preventDefault(); void submit(true); }} className="grid gap-3"
       ref={form => { if (form) form.inert = busy; }}>
@@ -130,8 +132,7 @@ export default function HistoricalSaleForm({ customers, staff, facilities, packa
         {lines.length > 1 && <button type="button" className="btn ghost touch" onClick={() => setLines(lines.filter(item => item.key !== line.key))}><Icon name="trash" /> حذف قلم</button>}
       </fieldset>)}
       <button type="button" className="btn ghost touch justify-self-start" disabled={lines.length >= 50} onClick={() => {
-        const next = blankLine(nextLine.current++);
-        setLines(current => [...current, next]);
+        setLines(current => [...current, blankLine(Math.max(-1, ...current.map(line => line.key)) + 1)]);
       }}><Icon name="plus" /> افزودن قلم</button>
       <KeypadField label="تخفیف کل" unit="تومان" value={discount} onChange={setDiscount} />
       <KeypadField label="مالیات منظورشده در مبلغ فاکتور (اختیاری)" unit="تومان" value={tax} onChange={setTax} />

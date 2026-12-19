@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { FieldInput } from "@/components/FieldInput";
 import { useUndoableAction } from "@/components/tapflow/useUndoableAction";
 import { useCallback, useState } from "react";
@@ -31,8 +33,11 @@ interface StoredHoliday {
  *  lands on the wrong day of Eid is worse than an empty one, because it looks authoritative. */
 export default function AdminHolidaysPage() {
   const [rows, setRows] = useState<StoredHoliday[] | null>(null);
-  const [iso, setIso] = useState("");
-  const [title, setTitle] = useState("");
+  const draft = useBusinessFormDraft("holiday-create.v1", "new", () => ({
+    iso: "", title: "",
+  }));
+  const [iso, setIso] = draft.field("iso");
+  const [title, setTitle] = draft.field("title");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -51,6 +56,7 @@ export default function AdminHolidaysPage() {
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
+    const revision = draft.revision();
     setBusy(true);
     try {
       const res = await fetch("/api/admin/holidays", {
@@ -64,8 +70,7 @@ export default function AdminHolidaysPage() {
         return;
       }
       setError(null);
-      setIso("");
-      setTitle("");
+      draft.clearSubmitted(revision);
       await load();
     } finally {
       setBusy(false);

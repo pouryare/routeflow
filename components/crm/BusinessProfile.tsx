@@ -1,4 +1,6 @@
 "use client";
+
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
 import { FieldInput } from "@/components/FieldInput";
 import { ChipGroup } from "@/components/mobile/FilterChips";
 import { useRef, useState } from "react";
@@ -95,9 +97,12 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
       const r = await fetch(base + path, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
       const j = await r.json();
       if (!r.ok || !j.ok) throw new Error(friendlyError(j.error, "تغییر ثبت نشد؛ دوباره تلاش کنید"));
-      setEdit(null); toast("ثبت شد", "success"); await reload();
+      setEdit(null); toast("ثبت شد", "success");
+      try { await reload(); } catch { setError("تغییر ثبت شد، اما اطلاعات تازه خوانده نشد."); }
+      return true;
     } catch (e) { setError(e instanceof Error ? e.message : "اتصال برقرار نشد. اینترنت را بررسی کنید و دوباره تلاش کنید."); }
     finally { lock.current = false; setBusy(false); }
+    return false;
   }
   async function patch(body: Record<string, unknown>) {
     if (lock.current) throw new Error("ثبت دیگری در جریان است؛ دوباره تلاش کنید");
@@ -295,12 +300,19 @@ function CustomerHistory({ history, customerId, canWrite, canManagePhotos, canRe
   </>;
 }
 
-function ProfileEditor({ edit, busy, onClose, onSave, profile }: { edit: Edit; busy: boolean; onClose: () => void; onSave: (path: string, method: string, body?: unknown) => Promise<void>; profile: Profile }) {
+function ProfileEditor({ edit, busy, onClose, onSave, profile }: { edit: Edit; busy: boolean; onClose: () => void; onSave: (path: string, method: string, body?: unknown) => Promise<boolean | undefined>; profile: Profile }) {
   const c = edit.kind === "contact" ? edit.contact : null;
-  const [value, setValue] = useState(edit.kind === "business" ? edit.value : "");
-  const [tags, setTags] = useState(profile.tags.join("، "));
-  const [name, setName] = useState(c?.name ?? ""), [phone, setPhone] = useState(c?.phone_norm ? `0${c.phone_norm}` : "");
-  const [role, setRole] = useState(c?.role ?? "OTHER"), [primary, setPrimary] = useState(!!c?.is_primary);
+  const target = edit.kind === "business" ? edit.field : edit.kind === "contact" ? `contact:${c?.id ?? "new"}` : edit.kind;
+  const draft = useBusinessFormDraft("crm-profile-editor.v1", `${profile.business.id}:${target}`, () => ({
+    value: edit.kind === "business" ? edit.value : "", tags: profile.tags.join("، "),
+    name: c?.name ?? "", phone: c?.phone_norm ? `0${c.phone_norm}` : "", role: c?.role ?? "OTHER", primary: !!c?.is_primary,
+  }));
+  const [value, setValue] = draft.field("value");
+  const [tags, setTags] = draft.field("tags");
+  const [name, setName] = draft.field("name");
+  const [phone, setPhone] = draft.field("phone");
+  const [role, setRole] = draft.field("role");
+  const [primary, setPrimary] = draft.field("primary");
   const [touched, setTouched] = useState(false), [archive, setArchive] = useState(false);
   const isPhone = edit.kind === "contact" || (edit.kind === "business" && edit.field === "phone");
   const currentPhone = edit.kind === "contact" ? phone : value;
@@ -310,12 +322,16 @@ function ProfileEditor({ edit, busy, onClose, onSave, profile }: { edit: Edit; b
     : edit.kind === "tags" ? tags !== profile.tags.join("، ")
     : edit.kind === "contact" ? name !== (c?.name ?? "") || phone !== (c?.phone_norm ? `0${c.phone_norm}` : "") || role !== (c?.role ?? "OTHER") || primary !== !!c?.is_primary
     : false;
-  return <BottomSheet open title={title} onClose={() => { if (!busy) onClose(); }} closeLabel="بستن ویرایش" bodyClassName="profile-edit-sheet" dirty={dirty}>
+  async function commit(path: string, method: string, body?: unknown) {
+    const revision = draft.revision();
+    if (await onSave(path, method, body)) draft.clearSubmitted(revision);
+  }
+  return <BottomSheet open title={title} onClose={() => { if (!busy) onClose(); }} closeLabel="بستن ویرایش" bodyClassName="profile-edit-sheet" dirty={dirty && draft.status === "unavailable"}>
     <form onSubmit={e => { e.preventDefault(); if (bad || busy) return;
-      if (edit.kind === "verify") void onSave("/verify", "POST", { confirmed: true });
-      else if (edit.kind === "tags") void onSave("/tags", "PUT", { tags: tags.split(/[,،]/).map(t => t.trim()).filter(Boolean) });
-      else if (edit.kind === "business") void onSave("", "PATCH", { [edit.field]: value || null });
-      else void onSave(c ? `/contacts/${c.id}` : "/contacts", c ? "PATCH" : "POST", { name: name || null, phone: phone || null, role, is_primary: primary });
+      if (edit.kind === "verify") void commit("/verify", "POST", { confirmed: true });
+      else if (edit.kind === "tags") void commit("/tags", "PUT", { tags: tags.split(/[,،]/).map(t => t.trim()).filter(Boolean) });
+      else if (edit.kind === "business") void commit("", "PATCH", { [edit.field]: value || null });
+      else void commit(c ? `/contacts/${c.id}` : "/contacts", c ? "PATCH" : "POST", { name: name || null, phone: phone || null, role, is_primary: primary });
     }} style={{ display: "grid", gap: 12 }}>
       {edit.kind === "tags" && <FieldInput autoFocus  aria-label="برچسب‌ها" value={tags} onChange={e => setTags(e.target.value)} placeholder="با ویرگول جدا کنید" />}
       {edit.kind === "business" && (edit.field === "business_type" ? <ChipGroup wrap group={{ id: "business_type", label: "نوع کسب‌وکار", mode: "single", value, onChange: v => setValue(v as string), options: BUSINESS_TYPES.map(t => ({ id: t, label: BUSINESS_TYPE_LABEL[t] })) }} /> : <FieldInput autoFocus  aria-label={title} value={value} required={edit.field === "business_name"} inputMode={isPhone ? "tel" : "text"} dir={isPhone ? "ltr" : "rtl"} aria-invalid={touched && bad} onBlur={() => setTouched(true)} onChange={e => setValue(isPhone ? sanitizePhoneInput(e.target.value) : e.target.value)} />)}
@@ -327,7 +343,7 @@ function ProfileEditor({ edit, busy, onClose, onSave, profile }: { edit: Edit; b
       <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" style={TOUCH} disabled={busy} onClick={onClose}>
       <Icon name="x" size="md" />
       انصراف از ویرایش</button>
-      {c && <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" style={TOUCH} disabled={busy} onClick={() => archive ? void onSave(`/contacts/${c.id}`, "DELETE") : setArchive(true)}>
+      {c && <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" style={TOUCH} disabled={busy} onClick={() => archive ? void commit(`/contacts/${c.id}`, "DELETE") : setArchive(true)}>
       <Icon name="archive" size="md" />
       {archive ? "بله، مخاطب بایگانی شود" : "بایگانی مخاطب"}</button>}
     </form></BottomSheet>;

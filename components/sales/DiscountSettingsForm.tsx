@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { toNumber } from "@/lib/money";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -22,10 +24,13 @@ const blankPolicy: DiscountPolicy = {
 /** The two company discount settings, each a keypad field; one save bar at the bottom. */
 export default function DiscountSettingsForm({ initial }: { initial: DiscountSettings }) {
   const router = useRouter();
-  const [auto, setAuto] = useState(String(initial.auto_pass_pct));
-  const [commission, setCommission] = useState(String(initial.commission_pct));
-  const [policy, setPolicy] = useState(initial.policy ?? blankPolicy);
-  const [advanced, setAdvanced] = useState(!!initial.policy);
+  const draft = useBusinessFormDraft("discount-settings.v1", "company", () => ({
+    auto: String(initial.auto_pass_pct), commission: String(initial.commission_pct), policy: initial.policy ?? blankPolicy, advanced: !!initial.policy,
+  }));
+  const [auto, setAuto] = draft.field("auto");
+  const [commission, setCommission] = draft.field("commission");
+  const [policy, setPolicy] = draft.field("policy");
+  const [advanced, setAdvanced] = draft.field("advanced");
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -40,6 +45,7 @@ export default function DiscountSettingsForm({ initial }: { initial: DiscountSet
       setMsg({ ok: false, text: "مقدار نامعتبر است" });
       return;
     }
+    const revision = draft.revision();
     setBusy(true);
     setMsg(null);
     try {
@@ -50,6 +56,7 @@ export default function DiscountSettingsForm({ initial }: { initial: DiscountSet
       });
       const j = (await res.json().catch(() => null)) as { error?: string } | null;
       if (res.ok) {
+        draft.clearSubmitted(revision, { auto, commission, policy, advanced });
         setMsg({ ok: true, text: "ذخیره شد" });
         setOpen(false);
         router.refresh();
@@ -64,10 +71,6 @@ export default function DiscountSettingsForm({ initial }: { initial: DiscountSet
   const close = () => {
     if (busy) return;
     setOpen(false);
-    setAuto(String(initial.auto_pass_pct));
-    setCommission(String(initial.commission_pct));
-    setPolicy(initial.policy ?? blankPolicy);
-    setAdvanced(Boolean(initial.policy));
     setMsg(null);
   };
 
@@ -80,7 +83,7 @@ export default function DiscountSettingsForm({ initial }: { initial: DiscountSet
         </button>
         {msg?.ok && <p role="status" className="m-0 text-good">{msg.text}</p>}
       </div>
-      <BottomSheet open={open} title="تنظیمات تخفیف" closeLabel="بستن تنظیمات تخفیف" dirty={dirty && !busy}
+      <BottomSheet open={open} title="تنظیمات تخفیف" closeLabel="بستن تنظیمات تخفیف" dirty={dirty && !busy && draft.status === "unavailable"}
         onClose={close} expandable wide>
       <form className="flex flex-col gap-[var(--space-4)] p-[var(--space-4)]" dir="rtl" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={advanced} onChange={(e) => setAdvanced(e.target.checked)} /> سقف جداگانه برای هر نقش</label>

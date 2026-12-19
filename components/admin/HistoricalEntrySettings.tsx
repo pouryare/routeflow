@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import SectionHead from "@/components/meridian/SectionHead";
 import { Icon } from "@/components/meridian/Icon";
 
@@ -10,12 +12,16 @@ import { HISTORICAL_ENTRY_ROLES, type HistoricalEntryPolicy } from "@/lib/histor
 import { ROLE_LABEL } from "@/lib/roles";
 
 export default function HistoricalEntrySettings({ initial }: { initial: HistoricalEntryPolicy }) {
-  const [policy, setPolicy] = useState(initial);
+  const draft = useBusinessFormDraft("historical-settings.v1", "company", () => ({
+    policy: initial,
+  }));
+  const [policy, setPolicy] = draft.field("policy");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
+    const revision = draft.revision();
     setBusy(true);
     setMessage("");
     try {
@@ -25,6 +31,7 @@ export default function HistoricalEntrySettings({ initial }: { initial: Historic
         body: JSON.stringify(policy),
       });
       if (!response.ok) throw new Error((await response.json()).error);
+      draft.clearSubmitted(revision, { policy });
       setMessage("تنظیمات ثبت تاریخی ذخیره شد");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ذخیره نشد");

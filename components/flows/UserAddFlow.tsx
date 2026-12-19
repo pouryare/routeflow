@@ -48,6 +48,7 @@ export default function UserAddFlow({
   );
 
   const { state, setState, onSaved, flush } = useFlowHost(flow, ctx, {
+    draft: { form: "staff-create-mobile.v1", record: "new" },
     send: async (st) => {
       const res = await fetch("/api/admin/users", {
         method: "POST",

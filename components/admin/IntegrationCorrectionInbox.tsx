@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Icon } from "@/components/meridian/Icon";
@@ -17,6 +19,8 @@ const draftLabels = { new_contact: "مخاطب جدید", order_draft: "پیش�
 
 export default function IntegrationCorrectionInbox({ items }: { items: CorrectionReview[] }) {
   const router = useRouter();
+  const draft = useBusinessFormDraft("integration-correction.v1", "pending", () => ({ answers: {} as Record<string, string> }));
+  const [answers,setAnswers] = draft.field("answers");
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState("");
 
@@ -32,6 +36,7 @@ export default function IntegrationCorrectionInbox({ items }: { items: Correctio
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
+      removeAnswer(id);
       const ids = result.review.result?.ids?.join("، ");
       setMessage(ids ? `ثبت شد · شناسه‌ها ${ids}` : "تصمیم ثبت شد");
       router.refresh();
@@ -40,6 +45,10 @@ export default function IntegrationCorrectionInbox({ items }: { items: Correctio
     } finally {
       setBusy(false);
     }
+  }
+
+  function removeAnswer(id: string) {
+    setAnswers(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)));
   }
 
   return <section className="card mb-3 grid gap-3 p-3">
@@ -61,10 +70,10 @@ export default function IntegrationCorrectionInbox({ items }: { items: Correctio
           item.payload.subject === "currency" && item.payload.sourceKey
             ? <fieldset className="flex flex-wrap gap-3">
                 <legend>ارز منبع</legend>
-                <label className="flex min-h-11 items-center gap-2"><input type="radio" name="answer" value="rial" required /> ریال</label>
-                <label className="flex min-h-11 items-center gap-2"><input type="radio" name="answer" value="toman" required /> تومان</label>
+                <label className="flex min-h-11 items-center gap-2"><input type="radio" name="answer" value="rial" checked={answers[item.id] === "rial"} onChange={() => setAnswers(current => ({ ...current, [item.id]: "rial" }))} required /> ریال</label>
+                <label className="flex min-h-11 items-center gap-2"><input type="radio" name="answer" value="toman" checked={answers[item.id] === "toman"} onChange={() => setAnswers(current => ({ ...current, [item.id]: "toman" }))} required /> تومان</label>
               </fieldset>
-            : <label className="grid gap-1">پاسخ مالک<input name="answer" maxLength={500} required /></label>
+            : <label className="grid gap-1">پاسخ مالک<input name="answer" maxLength={500} required value={answers[item.id] ?? ""} onChange={event => { const answer = event.target.value; setAnswers(current => ({ ...current, [item.id]: answer })); }} /></label>
         )}
         <div className="flex flex-wrap gap-2">
           <button name="decision" value="posted" type="submit" className="btn primary touch" disabled={busy}>

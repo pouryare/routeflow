@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { useState, type FormEvent } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import SectionHead from "@/components/meridian/SectionHead";
@@ -15,11 +17,14 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
 }) {
   const [enabled, setEnabled] = useState(initialEnabled);
   const [keys, setKeys] = useState(initialKeys);
-  const [name, setName] = useState("");
-  const [selected, setSelected] = useState<IntegrationScope[]>([]);
+  const issueDraft = useBusinessFormDraft("integration-key-settings.v1", "new", () => ({
+    name: "", scopes: [] as IntegrationScope[], duration: DEFAULT_INTEGRATION_KEY_DAYS as number | "custom", customDays: "",
+  }));
+  const [name, setName] = issueDraft.field("name");
+  const [selected, setSelected] = issueDraft.field("scopes");
   const [openedAt] = useState(() => Date.now());
-  const [duration, setDuration] = useState<number | "custom">(DEFAULT_INTEGRATION_KEY_DAYS);
-  const [customDays, setCustomDays] = useState("");
+  const [duration, setDuration] = issueDraft.field("duration");
+  const [customDays, setCustomDays] = issueDraft.field("customDays");
   const [manualCopy, setManualCopy] = useState(false);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [secret, setSecret] = useState<{ key: string; expiresAt: string } | null>(null);
@@ -33,6 +38,7 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
   const url = owner ? "/api/admin/api-keys" : "/api/me/api-keys";
 
   async function update(method: string, body: object) {
+    const revision = issueDraft.revision();
     setBusy(true);
     setMessage("");
     try {
@@ -42,8 +48,7 @@ export default function IntegrationKeysPanel({ owner = false, initialEnabled, in
       if (typeof data.key === "string") {
         setManualCopy(false);
         setSecret({ key: data.key, expiresAt: data.expiresAt });
-        setName("");
-        setSelected([]);
+        issueDraft.clearSubmitted(revision);
       }
       if (typeof data.enabled === "boolean") setEnabled(data.enabled);
       if ("action" in body && body.action === "revoke" && "id" in body) {

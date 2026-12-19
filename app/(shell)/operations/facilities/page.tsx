@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { FieldInput } from "@/components/FieldInput";
 import PlaceEntry from "@/components/flows/PlaceEntry";
 import { useRunAfterMount } from "@/lib/useRunAfterMount";
@@ -59,12 +61,15 @@ export default function FacilitiesPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [picker, setPicker] = useState<PickerTarget>(null);
-  const [newName, setNewName] = useState("");
-  const [newKind, setNewKind] = useState<FacilityKind>("warehouse");
+  const createDraft = useBusinessFormDraft("facility-create.v1", "new", () => ({
+    name: "", kind: "warehouse" as FacilityKind, icon: defaultIconFor("warehouse"),
+  }));
+  const [newName, setNewName] = createDraft.field("name");
+  const [newKind, setNewKind] = createDraft.field("kind");
   // Seeded from the kind and re-seeded whenever it changes, so the radio group always shows
   // a valid selection for the kind currently chosen -- including after the kind is edited
   // on an existing place, where the stored icon may belong to the old kind's options.
-  const [newIconKey, setNewIconKey] = useState(defaultIconFor("warehouse"));
+  const [newIconKey, setNewIconKey] = createDraft.field("icon");
   const [renamingId, setRenamingId] = useState<number | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const toast = useToast();
@@ -118,6 +123,7 @@ export default function FacilitiesPage() {
   }
 
   async function createFacility(lat: number, lng: number) {
+    const revision = createDraft.revision();
     const name = newName.trim();
     if (!name) {
       toast("نام مکان را وارد کنید", "error");
@@ -132,7 +138,7 @@ export default function FacilitiesPage() {
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(friendlyError(data.error, "مکان اضافه نشد؛ دوباره تلاش کنید"));
       toast("مکان اضافه شد", "success");
-      setNewName("");
+      createDraft.clearSubmitted(revision, { name: "", kind: newKind, icon: newIconKey });
       setPicker(null);
       await load();
     } catch (e) {

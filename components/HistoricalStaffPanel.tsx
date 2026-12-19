@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { Icon } from "@/components/meridian/Icon";
 
 import { useState } from "react";
@@ -14,20 +16,22 @@ export default function HistoricalStaffPanel({ userId, rows, canWrite }: {
   userId: number; rows: Awaited<ReturnType<typeof historicalStaffFor>>; canWrite: boolean;
 }) {
   const router = useRouter();
-  const [kind, setKind] = useState("employment");
-  const [from, setFrom] = useState("");
-  const [through, setThrough] = useState("");
-  const [detail, setDetail] = useState("");
-  const [source, setSource] = useState("");
+  const draft = useBusinessFormDraft("historical-staff.v1", String(userId), () => ({
+    kind: "employment", from: "", through: "", detail: "", source: "",
+  }));
+  const [kind, setKind] = draft.field("kind");
+  const [from, setFrom] = draft.field("from");
+  const [through, setThrough] = draft.field("through");
+  const [detail, setDetail] = draft.field("detail");
+  const [source, setSource] = draft.field("source");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
-  const [retry, setRetry] = useState<{ body: string; key: string } | null>(null);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     const body = JSON.stringify({ kind, from, through: through || null, detail, source });
-    const key = retry?.body === body ? retry.key : crypto.randomUUID();
-    setRetry({ body, key });
+    const revision = draft.revision();
+    const key = revision ?? crypto.randomUUID();
     setBusy(true);
     setStatus("");
     try {
@@ -36,8 +40,7 @@ export default function HistoricalStaffPanel({ userId, rows, canWrite }: {
       });
       if (!response.ok) throw new Error((await response.json()).error);
       setStatus("سابقه ثبت شد");
-      setDetail("");
-      setSource("");
+      draft.clearSubmitted(revision);
       router.refresh();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "سابقه ثبت نشد");
