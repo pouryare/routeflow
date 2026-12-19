@@ -1,3 +1,4 @@
+import { launchIntegrationPrepare,launchIntegrationRead } from "@/lib/repo/launchIntegration";
 import { MCP_SCOPES, type IntegrationScope } from "@/lib/integrationScopes";
 import { isIntegrationKeyId } from "@/lib/integrationHttp";
 import { parseHistoricalSale } from "@/lib/historicalSale";
@@ -56,7 +57,24 @@ function tool(scope: IntegrationScope | readonly IntegrationScope[], description
 }
 
 const salesDraftScopes = ["drafts:sales", "history:proposals"] as const;
+const launchMoney = { enum: ["rial", "toman"] };
+const toolAmount = { type: "number" };
 const tools: Record<string, Tool> = {
+  launch_status: tool("launch:read", "Read the launch setup and discrepancies, with optional daily and weekly live figures.",
+    { day:date }, [], (session,args) => launchIntegrationRead(session,args.day)),
+  stage_opening_entry: tool("launch:prepare", "Stage a verified net customer balance or physical count for owner approval.",
+    { setupId:uuid,id:uuid,kind:{ enum:["unknown","settled","debt","credit","stock"] },customerId:integer,facilityId:integer,
+      productId:integer,method:{ enum:["units","kg","packages"] },packagingId:integer,amount:toolAmount,currency:launchMoney,
+      countedAt:{ type:"string",format:"date-time" },note:str },
+    ["setupId","id","kind"], (session,args) => launchIntegrationPrepare(session,{ ...args,action:"opening" }),false),
+  record_launch_comparison: tool("launch:prepare", "Record a confirmed parallel-book figure or physical stock count without changing live transactions.",
+    { id:uuid,day:date,metric:{ enum:["sales","receipts","deliveries","stock"] },period:{ enum:["day","week"] },amount:toolAmount,
+      currency:launchMoney,source:str,facilityId:integer,productId:integer,countedAt:{ type:"string",format:"date-time" } },
+    ["id","day","metric","amount","source"], (session,args) => launchIntegrationPrepare(session,{ ...args,action:"comparison" }),false),
+  stage_launch_history: tool("launch:prepare", "Stage pre-cutover invoices, receipts, credits or stock movements for review in the separate history workspace.",
+    { id:uuid,day:date,kind:{ enum:["invoice","receipt","credit","stock"] },amount:toolAmount,currency:launchMoney,
+      customerId:integer,facilityId:integer,productId:integer,reference:str,evidence:str },
+    ["id","day","kind","amount","reference","evidence"], (session,args) => launchIntegrationPrepare(session,{ ...args,action:"history" }),false),
   get_my_profile: tool(MCP_SCOPES, "Verify which RouteFlow staff account and company this connection is using.",
     {}, [], async s => ({ userId:s.user.id, name:s.user.display_name, role:s.role, companyId:s.organizationId })),
   find_products: tool(["drafts:sales", "operations:read", "history:proposals"], "Find active products and packaging by name or SKU, with the catalogue price on a date. Order drafts calculate quantity-dependent pricing.",
