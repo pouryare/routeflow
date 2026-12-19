@@ -1,4 +1,6 @@
 "use client";
+
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
 import { FieldInput } from "@/components/FieldInput";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Profile } from "@/lib/repo/crm/profile";
@@ -54,30 +56,35 @@ export default function BusinessDetails({ business, canWrite, disabled, onPatch,
   onPatch: (body: Record<string, unknown>) => Promise<void>; onHours: () => void;
 }) {
   const [edit, setEdit] = useState<{ row: Row; value: string } | null>(null);
+  const draft = useBusinessFormDraft("crm-inline-details.v1", String(business.id), () => ({ entries: {} as Partial<Record<DetailKey, string>> }));
+  const [entries, setEntries] = draft.field("entries");
+  const entered = edit ? entries[edit.row.key] ?? edit.value : "";
   const [pending, setPending] = useState<{ row: Row; prev: string; body: Record<string, unknown> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  useEffect(() => {
-    if (!pending && !sending) return;
-    const unload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    const navigate = (e: MouseEvent) => {
-      if ((e.target as Element)?.closest("a[href]")) { e.preventDefault(); e.stopPropagation(); }
-    };
-    window.addEventListener("beforeunload", unload);
-    document.addEventListener("click", navigate, true);
-    return () => { window.removeEventListener("beforeunload", unload); document.removeEventListener("click", navigate, true); };
-  }, [pending, sending]);
+  useProtectPendingEdit(Boolean(pending) || sending);
   const valueOf = (key: DetailKey): string => {
     if (key === "phone") return business.phone_norm ? `0${business.phone_norm}` : "";
     if (key === "business_type" || key === "price_tier") return SELECT_LABEL[key]?.(String(business[key] ?? "")) ?? "";
     return String(business[key as keyof Profile["business"]] ?? "");
   };
-  function send(row: Row, body: Record<string, unknown>) {
+  function send(row: Row, body: Record<string, unknown>, revision: string | undefined) {
     setSending(true);
     void (async () => {
-      try { await onPatch(body); setPending(null); }
+      try {
+        await onPatch(body);
+        const remaining = { ...entries };
+        delete remaining[row.key];
+        if (Object.keys(remaining).length) setEntries(current => {
+          const all = { ...current };
+          if (all[row.key] === entries[row.key]) delete all[row.key];
+          return all;
+        });
+        else draft.clearSubmitted(revision);
+        setPending(null);
+      }
       catch (e) {
         setPending(null); setError(e instanceof Error ? e.message : "اتصال برقرار نشد. اینترنت را بررسی کنید و دوباره تلاش کنید.");
         setEdit({ row, value: String(body[row.key] ?? "") });
@@ -86,12 +93,14 @@ export default function BusinessDetails({ business, canWrite, disabled, onPatch,
   }
   function commit(row: Row, prev: string, body: Record<string, unknown>) {
     if (timer.current) clearTimeout(timer.current);
+    const revision = draft.revision();
     setPending({ row, prev, body });
-    timer.current = setTimeout(() => { setPending(null); send(row, body); }, 5000);
+    timer.current = setTimeout(() => { setPending(null); send(row, body, revision); }, 5000);
   }
   function submit() {
     if (!edit || disabled || pending || sending) return;
-    const { row, value } = edit;
+    const { row } = edit;
+    const value = entered;
     const text = row.kind === "phone" ? sanitizePhoneInput(value).trim() : value.trim();
     if (row.key === "business_name" && text.length < 2) { setError("نام کسب‌وکار را وارد کنید"); return; }
     if (row.kind === "phone" && text && !normPhone(text)) { setError("شماره تلفن معتبر نیست"); return; }
@@ -116,7 +125,7 @@ export default function BusinessDetails({ business, canWrite, disabled, onPatch,
             {(row.options ?? []).map(o => {
               const on = o === value;
               return <button key={o} type="button" role="radio" aria-checked={on} className={`choicechip${on ? " on" : ""}`} disabled={disabled || !!pending || sending}
-                onClick={() => { setError(null); setEdit({ row, value: o }); }}>
+                onClick={() => { setError(null); setEntries(current => ({ ...current, [row.key]: o })); }}>
                 <Icon name="user" size="md" />
                 {SELECT_LABEL[row.key]?.(o)}</button>;
             })}
@@ -124,7 +133,7 @@ export default function BusinessDetails({ business, canWrite, disabled, onPatch,
         ) : (
           <FieldInput autoFocus  aria-label={row.label} value={value} inputMode={row.kind === "phone" ? "tel" : "text"}
             dir={row.kind === "phone" ? "ltr" : undefined}
-            onChange={e => setEdit(cur => cur && { ...cur, value: row.kind === "phone" ? sanitizePhoneInput(e.target.value) : e.target.value })} />
+            onChange={e => { const value = row.kind === "phone" ? sanitizePhoneInput(e.target.value) : e.target.value; setEntries(current => ({ ...current, [row.key]: value })); }} />
         )}
       </label>
       {row.kind === "phone" && !error ? <FieldShapeHint hint={phoneHint(value)} /> : null}
@@ -171,7 +180,7 @@ export default function BusinessDetails({ business, canWrite, disabled, onPatch,
             </div>
             <p className="section-hint">{g.hint}</p>
             <div className="field-list">
-              {g.rows.map(row => (edit && edit.row.key === row.key ? <div key={row.key}>{rowEditor(row, edit.value)}</div> : rowDisplay(row)))}
+              {g.rows.map(row => (edit && edit.row.key === row.key ? <div key={row.key}>{rowEditor(row, entered)}</div> : rowDisplay(row)))}
               {g.icon === "map-pin" && <>
           <div className="field-list">
             {canWrite ? (
@@ -192,4 +201,17 @@ export default function BusinessDetails({ business, canWrite, disabled, onPatch,
       </div>
     </section>
   );
+}
+
+function useProtectPendingEdit(busy: boolean) {
+  useEffect(() => {
+    if (!busy) return;
+    const unload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    const navigate = (e: MouseEvent) => {
+      if ((e.target as Element)?.closest("a[href]")) { e.preventDefault(); e.stopPropagation(); }
+    };
+    window.addEventListener("beforeunload", unload);
+    document.addEventListener("click", navigate, true);
+    return () => { window.removeEventListener("beforeunload", unload); document.removeEventListener("click", navigate, true); };
+  }, [busy]);
 }

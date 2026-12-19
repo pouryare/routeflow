@@ -71,7 +71,8 @@ export default function FacilitiesPage() {
   // on an existing place, where the stored icon may belong to the old kind's options.
   const [newIconKey, setNewIconKey] = createDraft.field("icon");
   const [renamingId, setRenamingId] = useState<number | null>(null);
-  const [renameDraft, setRenameDraft] = useState("");
+  const rename = useBusinessFormDraft("facility-rename.v1", String(renamingId ?? ""), () => ({ name: null as string | null }));
+  const [renameDraft, setRenameDraft] = rename.field("name");
   const toast = useToast();
 
   // /operations/facilities?f=3 -- the link the map popup and the copy button hand out. Read once:
@@ -115,6 +116,7 @@ export default function FacilitiesPage() {
       if (!res.ok || !data.ok) throw new Error(friendlyError(data.error, "مکان به‌روز نشد؛ دوباره تلاش کنید"));
       toast(successMsg, "success");
       await load();
+      return true;
     } catch (e) {
       toast(e instanceof Error ? e.message : "مکان به‌روز نشد؛ دوباره تلاش کنید", "error");
     } finally {
@@ -280,16 +282,19 @@ export default function FacilitiesPage() {
                   <div className="min-w-0 flex-1">
                     {renamingId === f.id ? (
                       <form
-                        onSubmit={(e) => {
+                        onSubmit={async (e) => {
                           e.preventDefault();
-                          const name = renameDraft.trim();
+                          const name = (renameDraft ?? f.name).trim();
+                          if (!name) return;
+                          const revision = rename.revision();
+                          if (name !== f.name && !await patch(f.id, { name }, "نام مکان تغییر کرد")) return;
+                          rename.clearSubmitted(revision);
                           setRenamingId(null);
-                          if (name && name !== f.name) patch(f.id, { name }, "نام مکان تغییر کرد");
                         }}
                         className="flex flex-wrap items-center gap-2"
                       >
                         <FieldInput
-                          value={renameDraft}
+                          value={renameDraft ?? f.name}
                           onChange={(e) => setRenameDraft(e.target.value)}
                           autoFocus
                           onKeyDown={(e) => e.key === "Escape" && setRenamingId(null)}
@@ -315,7 +320,6 @@ export default function FacilitiesPage() {
                       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                         <button
                           onClick={() => {
-                            setRenameDraft(f.name);
                             setRenamingId(f.id);
                           }}
                           title="تغییر نام"
