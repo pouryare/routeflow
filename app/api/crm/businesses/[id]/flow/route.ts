@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
+import { onceDraft } from "@/lib/repo/idempotency";
 import { applyFlow } from "@/lib/repo/crm/write";
 import { CRM_ROLES, crmErrorResponse, idParam } from "@/lib/repo/crm/http";
 
-export async function POST(req: NextRequest, ctx: RouteContext<"/api/crm/businesses/[id]/flow">) {
+async function post(req: NextRequest, ctx: RouteContext<"/api/crm/businesses/[id]/flow">) {
   const guard = await requireRole(req, [...CRM_ROLES]);
   if (!guard.ok) return guard.response;
   const id = idParam((await ctx.params).id);
@@ -20,3 +21,5 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/crm/busines
     return crmErrorResponse(e);
   }
 }
+
+export const POST = (req: NextRequest, ctx: RouteContext<"/api/crm/businesses/[id]/flow">) => onceDraft(req, () => post(req, ctx));

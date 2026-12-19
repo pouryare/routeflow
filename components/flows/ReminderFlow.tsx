@@ -59,6 +59,7 @@ export default function ReminderFlow({
 
   const noun = kind === "note" ? "یادداشت" : "یادآوری";
   const { state, setState, onSaved } = useFlowHost(reminderFlow, ctx, {
+    draft:{ form:"mobile-reminder.v1",record:`${kind}:${entity?.type ?? ""}:${entity?.id ?? ""}` },
     send: async (st) => {
       const req = reminderRequest(ctx, st);
       const res = await fetch(req.url, {

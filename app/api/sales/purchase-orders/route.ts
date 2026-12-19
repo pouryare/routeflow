@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { once } from "@/lib/repo/idempotency";
+import { onceDraft } from "@/lib/repo/idempotency";
 import { requireRole } from "@/lib/session";
 import { OWNER_ROLES } from "@/lib/roles";
 import { createPurchaseOrder, listPurchaseOrders, PurchaseOrderError } from "@/lib/repo/purchaseOrders";
@@ -32,4 +32,4 @@ async function post(req: NextRequest) {
     throw e;
   }
 }
-export const POST = (req: NextRequest) => once(req, () => post(req));
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));

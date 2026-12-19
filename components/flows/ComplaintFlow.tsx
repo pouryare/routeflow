@@ -1,5 +1,7 @@
 "use client";
 
+import { getSyncEngine } from "@/lib/offline/syncEngine";
+
 import { useMemo } from "react";
 import TapFlow from "@/components/tapflow/TapFlow";
 import FlowDone from "@/components/tapflow/FlowDone";
@@ -62,8 +64,16 @@ export default function ComplaintFlow({
 
   const toast = useToast();
   const { state, setState, onSaved } = useFlowHost(complaintFlow, ctx, {
-    send: async (st) => {
+    draft: { form:"mobile-complaint.v1",record:`${customerId ?? ""}:${orderId ?? ""}`,replay:true },
+    send: async (st,submission) => {
       const body = complaintPayload(ctx, st);
+      if (submission) {
+        if (!await getSyncEngine().queueDraft("/api/sales/complaints",body as Record<string,unknown>,submission)) {
+          return { ok:false,error:"شکایت در صف ذخیره نشد" };
+        }
+        toast(QUEUED_MESSAGE,"info");
+        return { ok:true,queued:true };
+      }
       if (await queueIfOffline("/api/sales/complaints", body as Record<string, unknown>)) {
         toast(QUEUED_MESSAGE, "info");
         return { ok: true };

@@ -410,6 +410,7 @@ export interface FeedGroup {
 }
 
 function notificationHref(row: { type_code: string; entity_type: string | null; entity_id: number | null }): string | null {
+  if (row.type_code === "launch.reconciliation") return "/admin/data";
   if (row.type_code === "owner.digest") return "/work/today";
   const id = Number(row.entity_id);
   if (!Number.isSafeInteger(id) || id <= 0) return null;

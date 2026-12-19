@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import { createBatch, listBatches, expiringBatches, BatchError } from "@/lib/repo/batches";
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-export async function POST(req: NextRequest) {
+async function post(req: NextRequest) {
   const guard = await requireRole(req, MANAGE_ROLES);
   if (!guard.ok) return guard.response;
 
@@ -64,3 +65,5 @@ export async function POST(req: NextRequest) {
     throw e;
   }
 }
+
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));

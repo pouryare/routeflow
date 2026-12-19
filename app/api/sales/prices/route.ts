@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { NextRequest, NextResponse } from "next/server";
 import { orgScopeId, requireRole } from "@/lib/session";
@@ -9,7 +10,7 @@ import { guardStepUp } from "@/lib/repo/stepUp";
 /** Setting a price is an INSERT, never an update. There is no PATCH or DELETE on this
  *  route, and that absence is the feature: a price row that could be edited would take
  *  every order priced from it with it. */
-export async function POST(req: NextRequest) {
+async function post(req: NextRequest) {
   const guard = await requireRole(req, OWNER_ROLES);
   if (!guard.ok) return guard.response;
   const stepUp = await guardStepUp(req, guard.session, "price_change");
@@ -70,3 +71,5 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: true, id }, { status: 201 });
 }
+
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));

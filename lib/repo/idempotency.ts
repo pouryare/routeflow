@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { withSyncPeriod } from "@/lib/repo/syncAccount";
 /* Z2: no double save. A money form sends an `Idempotency-Key` header (one per form opening). The first request
  * with a key runs and its answer is kept; a repeat gets that answer and saves nothing. A repeat that arrives while
  * the first is still running gets 409. A failed first try (status >= 400) forgets the key so the user can fix and
@@ -64,7 +66,7 @@ export async function onceAtomic(req: NextRequest, run: () => Promise<NextRespon
   if (!session) return await run();
   const db = getDb();
   try {
-    return await db.tx(async () => {
+    return await db.tx(() => db.savepoint(async () => {
       const claimed = await db.prepare(
         `INSERT INTO idempotency_keys (organization_id, key, user_id, path, created_at) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT (organization_id, key) DO NOTHING`,
@@ -86,9 +88,30 @@ export async function onceAtomic(req: NextRequest, run: () => Promise<NextRespon
       await db.prepare("UPDATE idempotency_keys SET status = ?, response_json = ? WHERE organization_id = ? AND key = ?")
         .run(response.status, await response.clone().text(), session.organizationId, key);
       return response;
-    });
+    }));
   } catch (error) {
     if (error instanceof AtomicRefusal) return error.response;
     throw error;
   }
+}
+
+/** A recovered draft revision may replay only the original request in its account. */
+export async function onceDraft(req: NextRequest, run: () => Promise<NextResponse>) {
+  const scope = req.headers.get("x-routeflow-sync-scope");
+  const key = req.headers.get("idempotency-key");
+  const runOnce = async (account?: string) => {
+    if (!key || !KEY.test(key)) return await run();
+    const body = await req.clone().text();
+    const fingerprint = `${account ?? ""}:${req.nextUrl.pathname}:${createHash("sha256").update(body).digest("hex")}`;
+    return await onceAtomic(req, run, { key, fingerprint });
+  };
+  if (!scope) return await runOnce();
+  const session = await getSession(req);
+  if (!session) return NextResponse.json({ ok: false }, { status: 401 });
+  return await withSyncPeriod(session, async current => {
+    if (current.key !== scope) {
+      return NextResponse.json({ ok: false, error: "حساب فرم تغییر کرده است" }, { status: 409 });
+    }
+    return await runOnce(current.key);
+  });
 }

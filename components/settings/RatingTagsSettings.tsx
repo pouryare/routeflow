@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import SectionHead from "@/components/meridian/SectionHead";
@@ -19,8 +21,11 @@ const LISTS = [
  *  Add with the field, take off with a tag's ×, one save bar at the bottom. */
 export default function RatingTagsSettings({ initial }: { initial: RatingTags }) {
   const router = useRouter();
-  const [tags, setTags] = useState<RatingTags>(initial);
-  const [draft, setDraft] = useState<Record<keyof RatingTags, string>>({ good: "", low: "" });
+  const recovery = useBusinessFormDraft("rating-tags.v1", "company", () => ({
+    tags: initial, draft: { good: "", low: "" } as Record<keyof RatingTags, string>,
+  }));
+  const [tags, setTags] = recovery.field("tags");
+  const [draft, setDraft] = recovery.field("draft");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const dirty = JSON.stringify(tags) !== JSON.stringify(initial);
@@ -33,6 +38,7 @@ export default function RatingTagsSettings({ initial }: { initial: RatingTags })
   };
 
   const save = async () => {
+    const revision = recovery.revision();
     setBusy(true);
     setMsg(null);
     const res = await fetch("/api/admin/rating-tags", {
@@ -43,6 +49,7 @@ export default function RatingTagsSettings({ initial }: { initial: RatingTags })
     const j = (await res?.json().catch(() => null)) as { error?: string } | null;
     setBusy(false);
     if (res?.ok) {
+      recovery.clearSubmitted(revision, { tags, draft: { good: "", low: "" } });
       setMsg({ ok: true, text: "ذخیره شد" });
       router.refresh();
     } else setMsg({ ok: false, text: j?.error ?? "ذخیره نشد؛ دوباره تلاش کنید" });

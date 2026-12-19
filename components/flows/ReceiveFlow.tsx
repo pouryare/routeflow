@@ -54,6 +54,7 @@ export default function ReceiveFlow({
   );
 
   const { state, setState, onSaved } = useFlowHost(receiveFlow, ctx, {
+    draft:{ form:"purchase-receive.v1",record:"new" },
     send: async (st) => {
       const res = await fetch("/api/sales/purchases", {
         method: "POST",

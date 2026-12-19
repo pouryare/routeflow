@@ -1,14 +1,14 @@
 "use client";
 
 import { FieldInput } from "@/components/FieldInput";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Button } from "@heroui/react";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import { Icon } from "@/components/meridian/Icon";
 import { faNum } from "@/lib/format";
 import { PersianCalendar } from "@/components/PersianDateField";
 import { answerStep, backStep, SKIP, viewStep } from "@/lib/crm/flows/machine";
-import type { FlowConfig, FlowContext, FlowState, ResolvedOption, ResolvedStep } from "@/lib/crm/flows/types";
+import type { FlowConfig, FlowContext, FlowState, FlowStepDraft, ResolvedOption, ResolvedStep } from "@/lib/crm/flows/types";
 import { labelDue, resolveDue } from "@/lib/crm/due";
 import { nextOpenAt, type WorkingHours } from "@/lib/crm/hours";
 import { useChoiceFeedback } from "./useChoiceFeedback";
@@ -70,6 +70,12 @@ export function TapFlowBody(p: Omit<TapFlowProps, "open" | "title" | "subtitle" 
   const view = p.state.saved ? null : viewStep(p.config, p.ctx, p.state);
   // A flow with a mis-set budget should still render one mark rather than none.
   const totalSteps = Math.max(1, p.config.budget?.longest ?? 1);
+  const stepKey = view ? `${view.id}-${p.state.answers.length}` : "";
+  const draft = p.state.stepDrafts?.[stepKey] ?? {};
+  const changeDraft = (update: FlowStepDraft) => p.onState({
+    ...p.state,
+    stepDrafts: { ...p.state.stepDrafts, [stepKey]: { ...draft, ...update } },
+  });
   const submit = (optionId: string, value?: string) => {
     const next = answerStep(p.config, p.ctx, p.state, optionId, value);
     p.onState(next);
@@ -101,7 +107,7 @@ export function TapFlowBody(p: Omit<TapFlowProps, "open" | "title" | "subtitle" 
               {view.sub ? <p className="tf-sub">{view.sub}</p> : null}
               {CUSTOM.has(view.kind)
                 ? p.renderCustom?.({ step: view, state: p.state, submit })
-                : <StepBody flow={p.config.id} key={`${view.id}-${p.state.answers.length}`} view={view} submit={submit} hours={p.hours} onNavigate={navigate} navigateUrl={p.navigateUrl} vars={p.ctx.vars} items={p.ctx.items ?? []} suggest={p.suggest} />}
+                : <StepBody flow={p.config.id} key={stepKey} view={view} draft={draft} changeDraft={changeDraft} submit={submit} hours={p.hours} onNavigate={navigate} navigateUrl={p.navigateUrl} vars={p.ctx.vars} items={p.ctx.items ?? []} suggest={p.suggest} />}
               {p.renderAfterStep?.(view)}
               {view && (view.skipable || view.timeStep) ? (
                   <Button variant="ghost" className="flow-drawer__skip" onPress={() => submit(SKIP)}>
@@ -115,11 +121,13 @@ export function TapFlowBody(p: Omit<TapFlowProps, "open" | "title" | "subtitle" 
   );
 }
 
-function StepBody({ flow, view, submit, hours, onNavigate, navigateUrl, vars, items, suggest }: { flow: string; suggest?: string[]; view: ResolvedStep; submit: (id: string, value?: string) => void; hours?: WorkingHours; onNavigate?: (url: string) => void; navigateUrl?: string; vars: Record<string, string>; items: FlowItem[] }) {
-  const [text, setText] = useState("");
-  const [picked, setPicked] = useState<string[]>([]);
-  const [pickFor, setPickFor] = useState<string | null>(null);
-  const [date, setDate] = useState("");
+function StepBody({ flow, view, draft, changeDraft, submit, hours, onNavigate, navigateUrl, vars, items, suggest }: {
+  flow: string; view: ResolvedStep; draft: FlowStepDraft; changeDraft: (update: FlowStepDraft) => void;
+  submit: (id: string, value?: string) => void; hours?: WorkingHours; onNavigate?: (url: string) => void;
+  navigateUrl?: string; vars: Record<string, string>; items: FlowItem[]; suggest?: string[];
+}) {
+  const { text = "", picked = [], pickFor = null, date = "" } = draft;
+  const setText = (value: string) => changeDraft({ text: value });
   const feedback = useChoiceFeedback();
   const now = new Date().toISOString();
 
@@ -132,6 +140,8 @@ function StepBody({ flow, view, submit, hours, onNavigate, navigateUrl, vars, it
       <div data-tour={`${flow}:${view.id}`}>
       <AmountStep
         prefill={raw ? Number(raw) : null}
+        input={draft.text}
+        onInput={setText}
         option={view.options[0]}
         label={view.input?.placeholder ?? "مبلغ"}
         unit={unit}
@@ -149,12 +159,12 @@ function StepBody({ flow, view, submit, hours, onNavigate, navigateUrl, vars, it
   if (pickFor) {
     return (
       <div className="tf-grid one">
-        <PersianCalendar value={date} onChange={setDate} ariaLabel="روز" />
+        <PersianCalendar value={date} onChange={value => changeDraft({ date: value })} ariaLabel="روز" />
         <Button variant="primary" size="lg" fullWidth isDisabled={!date} onPress={() => submit(pickFor, date)}>
           <Icon name="calendar" size="md" />
           همین روز
         </Button>
-        <SkipButton icon="arrow-right" onPress={() => setPickFor(null)}>برگشت</SkipButton>
+        <SkipButton icon="arrow-right" onPress={() => changeDraft({ pickFor: null })}>برگشت</SkipButton>
       </div>
     );
   }
@@ -170,7 +180,7 @@ function StepBody({ flow, view, submit, hours, onNavigate, navigateUrl, vars, it
   };
   const tap = (o: ResolvedOption) => {
     if (view.id === "navigate" && onNavigate && navigateUrl) { onNavigate(navigateUrl); submit(o.id); return; }
-    if (o.due?.kind === "pick") { setPickFor(o.id); return; }
+    if (o.due?.kind === "pick") { changeDraft({ pickFor: o.id }); return; }
     const value = view.kind === "multi" ? picked.join(",") : view.input ? text.trim() : "";
     feedback.choose(o.id, (id) => submit(id, value || undefined));
   };
@@ -221,7 +231,7 @@ function StepBody({ flow, view, submit, hours, onNavigate, navigateUrl, vars, it
         <div className={`tf-grid one${view.id === "tags" ? " tf-popin" : ""}`}>
           {view.choices.map((c) => (
             <AnswerButton key={c.id} icon="check" selected={picked.includes(c.id)}
-              onPress={() => setPicked((xs) => (xs.includes(c.id) ? xs.filter((x) => x !== c.id) : [...xs, c.id]))}>
+              onPress={() => changeDraft({ picked: picked.includes(c.id) ? picked.filter(id => id !== c.id) : [...picked, c.id] })}>
               {c.label}
             </AnswerButton>
           ))}

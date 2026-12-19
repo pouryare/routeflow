@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { RETRY_CAP_MS } from "@/lib/offline/constants";
 import { Outbox, MemoryOutboxStore, OfflineError } from "@/lib/offline/outbox";
 
 let clock = 1_700_000_000_000;
@@ -85,4 +86,19 @@ describe("Outbox", () => {
     await box.applyResults({ [a.id]: { status: "applied", server_id: 1 } });
     expect(await box.pendingCount()).toBe(1);
   });
+
+  it("reuses one draft revision after a crash during submission", async () => {
+    const draft = { key:"routeflow.draft.payment:v1",revision:"5496f6a6-422d-4a7a-bfec-ed67493c144a" };
+    const first = await box.enqueue("payment.record",{ amount:500 },{ draft });
+    expect(await box.enqueue("payment.record",{ amount:500 },{ draft })).toEqual(first);
+    clock += 9000;
+    await box.releaseHeld();
+    await box.markSending([first.id]);
+    expect(await box.nextBatch()).toEqual([]);
+    clock += RETRY_CAP_MS;
+    expect((await box.nextBatch()).map(record => record.id)).toEqual([draft.revision]);
+    await box.applyResults({ [draft.revision]:{ status:"duplicate",server_id:24 } });
+    expect(await box.nextBatch()).toEqual([]);
+  });
+
 });

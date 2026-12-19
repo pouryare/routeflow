@@ -12,6 +12,16 @@
  *  Child tables are absent on purpose -- order_lines reaches its tenant through orders,
  *  and a second copy of the answer is a second thing to keep in step. */
 export const TENANT_TABLES = [
+  "launch_setups",
+  "launch_credit_allocations",
+  "launch_comparisons",
+  "launch_investigation_events",
+  "launch_reconciliation_preferences",
+  "launch_history_evidence",
+  "launch_opening_entries",
+  "launch_opening_corrections",
+  "launch_assignments",
+  "launch_archive_records",
   "cash_handovers",
   "bank_accounts",
   "period_openings",

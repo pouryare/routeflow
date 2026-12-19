@@ -2,7 +2,7 @@
 
 import { FieldInput } from "@/components/FieldInput";
 import { AnswerButton, GoButton } from "@/components/tapflow/Answer";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import type { CustomStepApi } from "@/components/tapflow/TapFlow";
 import { useToast } from "@/components/ToastProvider";
@@ -18,8 +18,11 @@ import type { DupMatch } from "@/lib/repo/crm/dedupe";
  *  waits for blur so an unfinished number is never flagged mid-entry, and Continue stays
  *  disabled until the duplicate check for the CURRENT input resolves — a failed lookup
  *  shows a retry card instead of silently passing. */
-export default function BasicsStep({ api, prefillPhone, onOpenExisting, onRequested }: {
-  api: CustomStepApi; prefillPhone?: string | null; onOpenExisting: (id: number) => void; onRequested: () => void;
+type BasicsInput = { name: string; phones: string[]; instagram: string; branchOf: number | null };
+
+export default function BasicsStep({ api, prefillPhone, input, setInput, onOpenExisting, onRequested }: {
+  api: CustomStepApi; prefillPhone?: string | null; input?: BasicsInput | null;
+  setInput?: Dispatch<SetStateAction<BasicsInput | null>>; onOpenExisting: (id: number) => void; onRequested: () => void;
 }) {
   const toast = useToast();
   const prior = basicsOf(api.state.values);
@@ -27,47 +30,28 @@ export default function BasicsStep({ api, prefillPhone, onOpenExisting, onReques
   const pin = pinOf(api.state.values);
   const lat = pin?.lat ?? null;
   const lng = pin?.lng ?? null;
-  const [name, setName] = useState(prior?.name ?? link?.name ?? "");
-  const [phones, setPhones] = useState(() => [prior?.phone ?? prefillPhone ?? "", ...(prior?.extraPhones ?? [])]);
+  const fallback: BasicsInput = {
+    name: prior?.name ?? link?.name ?? "",
+    phones: [prior?.phone ?? prefillPhone ?? "", ...(prior?.extraPhones ?? [])],
+    instagram: prior?.instagram ?? (link && /instagram\.com\//.test(link.maps_url) ? link.maps_url : ""),
+    branchOf: prior?.branch_of ?? null,
+  };
+  const [local,setLocal] = useState<BasicsInput | null>(null);
+  const { name, phones, instagram, branchOf } = (setInput ? input : local) ?? fallback;
+  const updateInput = setInput ?? setLocal;
+  const setName = (name: string) => updateInput(previous => ({ ...(previous ?? fallback), name }));
+  const setPhones = (update: (phones: string[]) => string[]) => updateInput(previous => {
+    const base = previous ?? fallback;
+    return { ...base, phones: update(base.phones) };
+  });
+  const setInstagram = (instagram: string) => updateInput(previous => ({ ...(previous ?? fallback), instagram }));
+  const setBranchOf = (branchOf: number | null) => updateInput(previous => ({ ...(previous ?? fallback), branchOf }));
   const [touched, setTouched] = useState<number[]>([]);
   const updatePhone = (index: number, value: string) => {
     setPhones((previous) => previous.map((phone, i) => i === index ? sanitizePhoneInput(value) : phone));
     setBranchOf(null);
   };
-  const [instagram, setInstagram] = useState(prior?.instagram ?? (link && /instagram\.com\//.test(link.maps_url) ? link.maps_url : ""));
-  const [branchOf, setBranchOf] = useState<number | null>(prior?.branch_of ?? null);
-  const [matches, setMatches] = useState<DupMatch[]>([]);
-  const [checkedKey, setCheckedKey] = useState("");
-  const [checkFailed, setCheckFailed] = useState(false);
-
-  const [checkAttempt, setCheckAttempt] = useState(0);
-  const params = new URLSearchParams();
-  for (const phone of new Set(phones.map(normPhone))) {
-    if (phone) params.append("phone", phone);
-  }
-  if (instagram.trim()) params.set("instagram", instagram.trim());
-  if (name.trim()) params.set("name", name.trim());
-  if (lat !== null && lng !== null) { params.set("lat", String(lat)); params.set("lng", String(lng)); }
-  const query = params.toString();
-  const emptyKey = !query;
-  const queryKey = `${checkAttempt}:${query}`;
-  useEffect(() => {
-    if (!query) return;
-    let cancelled = false;
-    const t = window.setTimeout(async () => {
-      const j = (await fetch(`/api/crm/businesses/dedupe?${query}`).then((r) => r.json()).catch(() => null)) as { ok?: boolean; matches?: DupMatch[] } | null;
-      if (cancelled) return;
-      if (j?.ok) { setMatches(j.matches ?? []); setCheckedKey(queryKey); setCheckFailed(false); }
-      else setCheckFailed(true);
-    }, 400);
-    return () => { cancelled = true; window.clearTimeout(t); };
-  }, [query, queryKey]);
-  // Derived, not set: an empty query shows no results, and results from a previous query
-  // stay hidden (and non-blocking) while the new check is in flight.
-  const checkPending = !emptyKey && checkedKey !== queryKey;
-  const checkFailedShown = !emptyKey && checkFailed;
-
-  const shown = emptyKey || checkPending ? [] : matches;
+  const { shown, checkPending, checkFailedShown, retry } = useDuplicateCheck({ name, phones, instagram, lat, lng });
   const phoneHits = shown.filter((m) => m.kind === "phone" || m.kind === "instagram");
   const nameHits = shown.filter((m) => m.kind === "name");
   const matchKey = (match: DupMatch) => match.phone ?? match.kind;
@@ -112,7 +96,7 @@ export default function BasicsStep({ api, prefillPhone, onOpenExisting, onReques
         <div className="tf-card block">
           <b>بررسی تکراری‌بودن انجام نشد</b>
           <span>اتصال برقرار نشد؛ پیش از ذخیره دوباره بررسی کنید.</span>
-          <div className="acts"><button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" onClick={() => { setCheckFailed(false); setCheckAttempt((attempt) => attempt + 1); }}>
+          <div className="acts"><button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" onClick={retry}>
           <Icon name="refresh" size="md" />
           بررسی دوباره</button></div>
         </div>
@@ -167,4 +151,45 @@ export default function BasicsStep({ api, prefillPhone, onOpenExisting, onReques
       }}>ادامه به سؤال بعد</GoButton>
     </>
   );
+}
+
+
+function useDuplicateCheck({ name, phones, instagram, lat, lng }: {
+  name: string; phones: string[]; instagram: string; lat: number | null; lng: number | null;
+}) {
+  const [matches, setMatches] = useState<DupMatch[]>([]);
+  const [checkedKey, setCheckedKey] = useState("");
+  const [checkFailed, setCheckFailed] = useState(false);
+
+  const [checkAttempt, setCheckAttempt] = useState(0);
+  const params = new URLSearchParams();
+  for (const phone of new Set(phones.map(normPhone))) {
+    if (phone) params.append("phone", phone);
+  }
+  if (instagram.trim()) params.set("instagram", instagram.trim());
+  if (name.trim()) params.set("name", name.trim());
+  if (lat !== null && lng !== null) { params.set("lat", String(lat)); params.set("lng", String(lng)); }
+  const query = params.toString();
+  const emptyKey = !query;
+  const queryKey = `${checkAttempt}:${query}`;
+  useEffect(() => {
+    if (!query) return;
+    let cancelled = false;
+    const t = window.setTimeout(async () => {
+      const j = (await fetch(`/api/crm/businesses/dedupe?${query}`).then((r) => r.json()).catch(() => null)) as { ok?: boolean; matches?: DupMatch[] } | null;
+      if (cancelled) return;
+      if (j?.ok) { setMatches(j.matches ?? []); setCheckedKey(queryKey); setCheckFailed(false); }
+      else setCheckFailed(true);
+    }, 400);
+    return () => { cancelled = true; window.clearTimeout(t); };
+  }, [query, queryKey]);
+  // Derived, not set: an empty query shows no results, and results from a previous query
+  // stay hidden (and non-blocking) while the new check is in flight.
+  const checkPending = !emptyKey && checkedKey !== queryKey;
+  const checkFailedShown = !emptyKey && checkFailed;
+
+  return { shown: emptyKey || checkPending ? [] : matches, checkPending, checkFailedShown, retry: () => {
+    setCheckFailed(false);
+    setCheckAttempt(attempt => attempt + 1);
+  } };
 }

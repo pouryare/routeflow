@@ -139,7 +139,16 @@ export const EMPTY_CONTEXT: FlowContext = {
 };
 
 export interface FlowAnswer { step: string; option: string; value?: string }
-export interface FlowState { stack: string[]; answers: FlowAnswer[]; acc: FlowSet; values: Record<string, string>; saved: boolean }
+export type FlowStepDraft = { text?: string; picked?: string[]; pickFor?: string | null; date?: string };
+
+export interface FlowState {
+  stack: string[];
+  answers: FlowAnswer[];
+  acc: FlowSet;
+  values: Record<string, string>;
+  saved: boolean;
+  stepDrafts?: Record<string, FlowStepDraft>;
+}
 
 export interface ResolvedOption { id: string; label: string; sub?: string; tone?: "rec" | "bad"; group?: string; due?: DueSpec; saves: boolean; url?: string; slide?: true | { over: number } }
 export interface ResolvedStep {

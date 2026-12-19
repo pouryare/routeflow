@@ -1,4 +1,6 @@
 "use client";
+
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
 import { FieldInput } from "@/components/FieldInput";
 import { ChipGroup } from "@/components/mobile/FilterChips";
 import { useRef, useState } from "react";
@@ -92,20 +94,19 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
     if (lock.current) return;
     lock.current = true; setBusy(true); setError(null);
     try {
-      const r = await fetch(base + path, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
-      const j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(friendlyError(j.error, "تغییر ثبت نشد؛ دوباره تلاش کنید"));
-      setEdit(null); toast("ثبت شد", "success"); await reload();
+      await writeProfile(base + path, method, body);
+      setEdit(null); toast("ثبت شد", "success");
+      try { await reload(); } catch { setError("تغییر ثبت شد، اما اطلاعات تازه خوانده نشد."); }
+      return true;
     } catch (e) { setError(e instanceof Error ? e.message : "اتصال برقرار نشد. اینترنت را بررسی کنید و دوباره تلاش کنید."); }
     finally { lock.current = false; setBusy(false); }
+    return false;
   }
   async function patch(body: Record<string, unknown>) {
     if (lock.current) throw new Error("ثبت دیگری در جریان است؛ دوباره تلاش کنید");
     lock.current = true; setBusy(true);
     try {
-      const r = await fetch(base, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(friendlyError(j.error, "تغییر ثبت نشد؛ دوباره تلاش کنید"));
+      await writeProfile(base, "PATCH", body);
       try { await reload(); } catch { setError("تغییر ثبت شد، اما اطلاعات تازه خوانده نشد؛ بارگذاری دوباره را بزنید"); }
       toast("ثبت شد", "success");
     } finally { lock.current = false; setBusy(false); }
@@ -178,6 +179,7 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
       <Icon name="plus" size="md" />
       افزودن مخاطب</button>}
     </section><CustomerBento data={profile.summary} />
+    {profile.openingBalanceUnverified && <p role="status" className="card p-3">ماندهٔ آغاز دورهٔ این مشتری هنوز بررسی نشده است.</p>}
     {profile.open && <CustomerOpenItems data={profile.open} />}
     <CustomerPriceHistory customerId={profile.business.id} />
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Link className="btn ghost" style={TOUCH} href={`/sales/orders?customer=${profile.business.id}`}><Icon name="receipt" size="md" />همهٔ سفارش‌ها</Link>{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="payment-terms" onClick={() => setTermsOpen(true)}><Icon name="calendar" size="md" />شرایط پرداخت: {termLabel(isTermKind(profile.business.payment_terms_kind) ? profile.business.payment_terms_kind : "days", profile.business.payment_terms_days)}</button>}{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="credit-limit" onClick={() => setLimitOpen(true)}><Icon name="receipt" size="md" />سقف اعتبار: {profile.business.credit_limit_toman === null ? "بدون سقف" : faToman(profile.business.credit_limit_toman)}</button>}{profile.canSetTerms && <button type="button" className="btn ghost" style={TOUCH} data-tour="customer-tax-id" onClick={() => setTaxOpen(true)}><Icon name="receipt" size="md" />کد اقتصادی: {profile.business.tax_id ?? "ثبت نشده"}</button>}</div><PaymentPromises customerId={profile.business.id} name={profile.business.business_name} risk={profile.risk} promises={profile.promises} canPromise={profile.canPromise} onChanged={() => void reload().catch(() => undefined)} />{profile.canInstruct && <CustomerInstructions customerId={profile.business.id} name={profile.business.business_name} text={profile.deliveryInstructions} codeRequired={profile.deliveryCodeRequired} onChanged={() => void reload().catch(() => undefined)} />}{profile.canPromise && <CustomerHold customerId={profile.business.id} name={profile.business.business_name} hold={profile.hold} canRelease={profile.holdCanRelease} onChanged={() => void reload().catch(() => undefined)} />}{profile.canChat && <RecordChat type="customer" id={profile.business.id} name={profile.business.business_name} />}{profile.customFields.length > 0 && <CustomFieldsCard customerId={profile.business.id} fields={profile.customFields} canEdit={profile.canPromise} onChanged={() => void reload().catch(() => undefined)} />}{taxOpen && <TaxIdSheet open onClose={() => setTaxOpen(false)} customerId={profile.business.id} name={profile.business.business_name} taxId={profile.business.tax_id} onDone={() => void reload().catch(() => undefined)} />}{limitOpen && <CreditLimitSheet open onClose={() => setLimitOpen(false)} customerId={profile.business.id} name={profile.business.business_name} limit={profile.business.credit_limit_toman} isOwner={profile.isOwner} onDone={() => void reload().catch(() => undefined)} />}{termsOpen && <PaymentTermsSheet open onClose={() => setTermsOpen(false)} customerId={profile.business.id} name={profile.business.business_name} kind={profile.business.payment_terms_kind} days={profile.business.payment_terms_days} onDone={() => void reload().catch(() => undefined)} />}
@@ -218,6 +220,12 @@ export default function BusinessProfile({ initial, initialTimeline, canOrder, ca
       }} />}
   </main>;
 }
+async function writeProfile(url: string, method: string, body?: unknown) {
+  const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error(friendlyError(result.error, "تغییر ثبت نشد؛ دوباره تلاش کنید"));
+}
+
 async function readHistory(base: string, filter: string, before?: string): Promise<History> {
   const query = new URLSearchParams(filter);
   if (before) query.set("before", before);
@@ -294,12 +302,19 @@ function CustomerHistory({ history, customerId, canWrite, canManagePhotos, canRe
   </>;
 }
 
-function ProfileEditor({ edit, busy, onClose, onSave, profile }: { edit: Edit; busy: boolean; onClose: () => void; onSave: (path: string, method: string, body?: unknown) => Promise<void>; profile: Profile }) {
+function ProfileEditor({ edit, busy, onClose, onSave, profile }: { edit: Edit; busy: boolean; onClose: () => void; onSave: (path: string, method: string, body?: unknown) => Promise<boolean | undefined>; profile: Profile }) {
   const c = edit.kind === "contact" ? edit.contact : null;
-  const [value, setValue] = useState(edit.kind === "business" ? edit.value : "");
-  const [tags, setTags] = useState(profile.tags.join("، "));
-  const [name, setName] = useState(c?.name ?? ""), [phone, setPhone] = useState(c?.phone_norm ? `0${c.phone_norm}` : "");
-  const [role, setRole] = useState(c?.role ?? "OTHER"), [primary, setPrimary] = useState(!!c?.is_primary);
+  const target = edit.kind === "business" ? edit.field : edit.kind === "contact" ? `contact:${c?.id ?? "new"}` : edit.kind;
+  const draft = useBusinessFormDraft("crm-profile-editor.v1", `${profile.business.id}:${target}`, () => ({
+    value: edit.kind === "business" ? edit.value : "", tags: profile.tags.join("، "),
+    name: c?.name ?? "", phone: c?.phone_norm ? `0${c.phone_norm}` : "", role: c?.role ?? "OTHER", primary: !!c?.is_primary,
+  }));
+  const [value, setValue] = draft.field("value");
+  const [tags, setTags] = draft.field("tags");
+  const [name, setName] = draft.field("name");
+  const [phone, setPhone] = draft.field("phone");
+  const [role, setRole] = draft.field("role");
+  const [primary, setPrimary] = draft.field("primary");
   const [touched, setTouched] = useState(false), [archive, setArchive] = useState(false);
   const isPhone = edit.kind === "contact" || (edit.kind === "business" && edit.field === "phone");
   const currentPhone = edit.kind === "contact" ? phone : value;
@@ -309,12 +324,16 @@ function ProfileEditor({ edit, busy, onClose, onSave, profile }: { edit: Edit; b
     : edit.kind === "tags" ? tags !== profile.tags.join("، ")
     : edit.kind === "contact" ? name !== (c?.name ?? "") || phone !== (c?.phone_norm ? `0${c.phone_norm}` : "") || role !== (c?.role ?? "OTHER") || primary !== !!c?.is_primary
     : false;
-  return <BottomSheet open title={title} onClose={() => { if (!busy) onClose(); }} closeLabel="بستن ویرایش" bodyClassName="profile-edit-sheet" dirty={dirty}>
+  async function commit(path: string, method: string, body?: unknown) {
+    const revision = draft.revision();
+    if (await onSave(path, method, body)) draft.clearSubmitted(revision);
+  }
+  return <BottomSheet open title={title} onClose={() => { if (!busy) onClose(); }} closeLabel="بستن ویرایش" bodyClassName="profile-edit-sheet" dirty={dirty && draft.status === "unavailable"}>
     <form onSubmit={e => { e.preventDefault(); if (bad || busy) return;
-      if (edit.kind === "verify") void onSave("/verify", "POST", { confirmed: true });
-      else if (edit.kind === "tags") void onSave("/tags", "PUT", { tags: tags.split(/[,،]/).map(t => t.trim()).filter(Boolean) });
-      else if (edit.kind === "business") void onSave("", "PATCH", { [edit.field]: value || null });
-      else void onSave(c ? `/contacts/${c.id}` : "/contacts", c ? "PATCH" : "POST", { name: name || null, phone: phone || null, role, is_primary: primary });
+      if (edit.kind === "verify") void commit("/verify", "POST", { confirmed: true });
+      else if (edit.kind === "tags") void commit("/tags", "PUT", { tags: tags.split(/[,،]/).map(t => t.trim()).filter(Boolean) });
+      else if (edit.kind === "business") void commit("", "PATCH", { [edit.field]: value || null });
+      else void commit(c ? `/contacts/${c.id}` : "/contacts", c ? "PATCH" : "POST", { name: name || null, phone: phone || null, role, is_primary: primary });
     }} style={{ display: "grid", gap: 12 }}>
       {edit.kind === "tags" && <FieldInput autoFocus  aria-label="برچسب‌ها" value={tags} onChange={e => setTags(e.target.value)} placeholder="با ویرگول جدا کنید" />}
       {edit.kind === "business" && (edit.field === "business_type" ? <ChipGroup wrap group={{ id: "business_type", label: "نوع کسب‌وکار", mode: "single", value, onChange: v => setValue(v as string), options: BUSINESS_TYPES.map(t => ({ id: t, label: BUSINESS_TYPE_LABEL[t] })) }} /> : <FieldInput autoFocus  aria-label={title} value={value} required={edit.field === "business_name"} inputMode={isPhone ? "tel" : "text"} dir={isPhone ? "ltr" : "rtl"} aria-invalid={touched && bad} onBlur={() => setTouched(true)} onChange={e => setValue(isPhone ? sanitizePhoneInput(e.target.value) : e.target.value)} />)}
@@ -326,7 +345,7 @@ function ProfileEditor({ edit, busy, onClose, onSave, profile }: { edit: Edit; b
       <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" style={TOUCH} disabled={busy} onClick={onClose}>
       <Icon name="x" size="md" />
       انصراف از ویرایش</button>
-      {c && <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" style={TOUCH} disabled={busy} onClick={() => archive ? void onSave(`/contacts/${c.id}`, "DELETE") : setArchive(true)}>
+      {c && <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" style={TOUCH} disabled={busy} onClick={() => archive ? void commit(`/contacts/${c.id}`, "DELETE") : setArchive(true)}>
       <Icon name="archive" size="md" />
       {archive ? "بله، مخاطب بایگانی شود" : "بایگانی مخاطب"}</button>}
     </form></BottomSheet>;

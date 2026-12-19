@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { Button } from "@heroui/react";
 import CardTable from "@/components/CardTable";
 import RoleHierarchy from "@/components/admin/RoleHierarchy";
@@ -218,7 +220,6 @@ function AvatarCell({
 
 const EMPTY = {
   username: "",
-  password: "",
   display_name: "",
   roles: ["delivery_driver"] as Role[],
   group_ids: [] as number[],
@@ -236,7 +237,12 @@ function groupsForRoles(roles: Role[], ids: number[]): number[] {
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<UserRow[] | null>(null);
   const [groups, setGroups] = useState<GroupRow[]>([]);
-  const [form, setForm] = useState(EMPTY);
+  const draft = useBusinessFormDraft("staff-create.v1", "new", () => ({ details: null as typeof EMPTY | null }));
+  const [details, setDetails] = draft.field("details");
+  const [password, setPassword] = useState("");
+  const form = details ?? (users?.length === 0 ? { ...EMPTY, roles: ["owner"] as Role[] } : EMPTY);
+  const setForm = (change: typeof EMPTY | ((previous: typeof EMPTY) => typeof EMPTY)) =>
+    setDetails(previous => typeof change === "function" ? change(previous ?? form) : change);
   const params = useSearchParams();
   const filterRoles = ASSIGNABLE_ROLES(ROLES);
   const roleFilter = filterRoles.find((role) => role === params.get("role")) ?? "";
@@ -303,7 +309,7 @@ export default function AdminUsersPage() {
       setUsers(uData.users);
       setGroups(gData.groups);
       /* Prepare the first owner only after observing an empty company. */
-      if (uData.users.length === 0) setForm((f) => (f.password || f.username ? f : { ...f, roles: ["owner"], group_ids: [], password: generatePassword(undefined, 14) }));
+      if (uData.users.length === 0) setPassword(current => current || generatePassword(undefined, 14));
     } catch {
       setLoadFailed(true);
     }
@@ -379,14 +385,16 @@ export default function AdminUsersPage() {
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (!canCreate || busy) return;
+    const revision = draft.revision();
     setBusy(true);
     try {
       const ok = await send("/api/admin/users", "POST", {
         ...form,
+        password,
         staff_code: form.staff_code || null,
         phone: form.phone || null,
       });
-      if (ok) setForm(EMPTY);
+      if (ok) { draft.clearSubmitted(revision); setPassword(""); }
     } finally {
       setBusy(false);
     }
@@ -545,8 +553,8 @@ export default function AdminUsersPage() {
           <PasswordInput
             label="رمز عبور"
             autoComplete="new-password"
-            value={form.password}
-            onChange={(password) => setForm({ ...form, password })}
+            value={password}
+            onChange={setPassword}
             placeholder="حداقل ۸ نویسه"
             className="mb-0"
           />

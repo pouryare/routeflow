@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { FieldInput } from "@/components/FieldInput";
 import { useRunAfterMount } from "@/lib/useRunAfterMount";
 import { friendlyError } from "@/lib/userMessage";
@@ -33,13 +35,15 @@ export default function AdminGroupsPage() {
   const [groups, setGroups] = useState<GroupRow[] | null>(null);
   const [palette, setPalette] = useState<string[]>([]);
   const [districts, setDistricts] = useState<DistrictProperties[]>([]);
-  const [name, setName] = useState("");
+  const draft = useBusinessFormDraft("group.v1","new",() => ({ name:"",color:null as string | null }));
+  const [name,setName] = draft.field("name");
   // Deleting a group cannot be undone, so it takes a second tap on an explicitly worded button.
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null);
   const [renameSaving, setRenameSaving] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
-  const [color, setColor] = useState<string | null>(null);
+  const [selectedColor,setColor] = draft.field("color");
+  const color = selectedColor ?? palette[0] ?? null;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -49,7 +53,6 @@ export default function AdminGroupsPage() {
     const dData = await dRes.json();
     setGroups(gData.groups ?? []);
     setPalette(gData.palette ?? []);
-    setColor((c) => c ?? gData.palette?.[0] ?? null);
     setDistricts(dData.districts ?? []);
   }, []);
 
@@ -58,12 +61,14 @@ export default function AdminGroupsPage() {
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
+    const revision = draft.revision();
     setBusy(true);
     setError(null);
     try {
       const res = await fetch("/api/admin/groups", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type":"application/json", ...(revision ? { "Idempotency-Key":revision } : {}),
+          ...(draft.scope ? { "x-routeflow-sync-scope":draft.scope } : {}) },
         body: JSON.stringify({ name: name.trim(), color }),
       });
       const data = await res.json();
@@ -71,7 +76,7 @@ export default function AdminGroupsPage() {
         setError(friendlyError(data.error, "گروه ساخته نشد؛ دوباره تلاش کنید"));
         return;
       }
-      setName("");
+      draft.clearSubmitted(revision);
       await load();
     } finally {
       setBusy(false);

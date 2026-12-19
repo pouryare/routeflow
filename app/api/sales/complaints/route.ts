@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import {
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-export async function POST(req: NextRequest) {
+async function post(req: NextRequest) {
   const guard = await requireRole(req, [...MANAGE_ROLES, "phone_sales"]);
   if (!guard.ok) return guard.response;
 
@@ -78,3 +79,5 @@ export async function POST(req: NextRequest) {
   });
   return NextResponse.json({ ok: true, id }, { status: 201 });
 }
+
+export const POST = (req: NextRequest) => onceDraft(req,() => post(req));

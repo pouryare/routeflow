@@ -1,3 +1,4 @@
+import { withSyncPeriod } from "@/lib/repo/syncAccount";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { hasSyncClient } from "@/lib/roles";
@@ -15,22 +16,24 @@ export async function POST(req: NextRequest) {
   if (!hasSyncClient(session.role)) {
     return NextResponse.json({ ok: false, error: "این حساب همگام‌سازی ندارد" }, { status: 403 });
   }
-
   const body = (await req.json().catch(() => null)) as {
     device_id?: string;
     mutations?: IncomingMutation[];
   } | null;
   const muts = Array.isArray(body?.mutations) ? body!.mutations : [];
-  if (muts.length === 0) {
-    return NextResponse.json({ ok: true, results: {}, server_time: new Date().toISOString() });
-  }
   if (muts.length > 200) {
     return NextResponse.json({ ok: false, error: "دستهٔ همگام‌سازی خیلی بزرگ است" }, { status: 413 });
   }
 
   const stamped = muts.map((m) => ({ ...m, device_id: m.device_id ?? body?.device_id ?? null }));
-  /* The impersonator rides along: this is an OFFLINE client, so a write queued in the
-     * founder's browser under a driver's name must still record that the founder was there. */
-  const results = await applyMutations(session.organizationId, session.user.id, stamped, session.actorId);
-  return NextResponse.json({ ok: true, results, server_time: new Date().toISOString() });
+  return await withSyncPeriod(session, async scope => {
+    const requestedScope = req.headers.get("x-routeflow-sync-scope");
+    if ((scope.requiresScope || requestedScope !== null) && requestedScope !== scope.key) {
+      return NextResponse.json({ ok: false, error: "حساب همگام‌سازی تغییر کرده است" }, { status: 409 });
+    }
+    if (!stamped.length) return NextResponse.json({ ok: true, results: {}, server_time: new Date().toISOString() });
+    /* The impersonator rides along so a write queued under a driver's name keeps its attribution. */
+    const results = await applyMutations(session.organizationId, session.user.id, stamped, session.actorId);
+    return NextResponse.json({ ok: true, results, server_time: new Date().toISOString() });
+  });
 }

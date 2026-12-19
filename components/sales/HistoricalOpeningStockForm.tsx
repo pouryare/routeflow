@@ -2,6 +2,7 @@
 
 import { Icon } from "@/components/meridian/Icon";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import PersianDateField from "@/components/PersianDateField";
@@ -13,24 +14,26 @@ type Item = { id: string; label: string };
 
 export default function HistoricalOpeningStockForm({ products, facilities, batches }: { products: Item[]; facilities: Item[]; batches: (Item & { productId: number })[] }) {
   const router = useRouter();
-  const [kind, setKind] = useState("opening");
-  const [destination, setDestination] = useState("");
-  const [date, setDate] = useState("");
-  const [productId, setProduct] = useState("");
-  const [batchId, setBatch] = useState("");
-  const [facilityId, setFacility] = useState("");
-  const [remove, setRemove] = useState(false);
-  const [quantity, setQuantity] = useState("");
-  const [source, setSource] = useState("");
-  const [retry, setRetry] = useState<{ key: string; body: string } | null>(null);
+  const draft = useBusinessFormDraft("historical-stock.v1", "new", () => ({
+    kind: "opening", destination: "", date: "", productId: "", batchId: "", facilityId: "", remove: false, quantity: "", source: "",
+  }));
+  const [kind, setKind] = draft.field("kind");
+  const [destination, setDestination] = draft.field("destination");
+  const [date, setDate] = draft.field("date");
+  const [productId, setProduct] = draft.field("productId");
+  const [batchId, setBatch] = draft.field("batchId");
+  const [facilityId, setFacility] = draft.field("facilityId");
+  const [remove, setRemove] = draft.field("remove");
+  const [quantity, setQuantity] = draft.field("quantity");
+  const [source, setSource] = draft.field("source");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     const body = JSON.stringify({ date, kind, destinationId: kind === "transfer" ? Number(destination) : null, productId: Number(productId), batchId: batchId ? Number(batchId) : null, facilityId: Number(facilityId), quantity: kind === "adjustment" && remove && toNumber(quantity) !== null ? -Number(toNumber(quantity)) : toNumber(quantity), source });
-    const key = retry?.body === body ? retry.key : crypto.randomUUID();
-    setRetry({ key, body });
+    const revision = draft.revision();
+    const key = revision ?? crypto.randomUUID();
     setBusy(true);
     setMessage("");
     try {
@@ -41,9 +44,7 @@ export default function HistoricalOpeningStockForm({ products, facilities, batch
       });
       if (!response.ok) throw new Error((await response.json()).error);
       setMessage("موجودی تاریخی ثبت شد");
-      setQuantity("");
-      setSource("");
-      setRetry(null);
+      draft.clearSubmitted(revision, { kind, destination, date, productId, batchId, facilityId, remove, quantity: "", source: "" });
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "ثبت انجام نشد");

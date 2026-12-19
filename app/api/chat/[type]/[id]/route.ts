@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import { isId } from "@/lib/inputChecks";
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/chat/[type]/
 }
 
 /** FB9: write in the thread { body, clientKey? }. Anyone who may see the record may write. */
-export async function POST(req: NextRequest, ctx: RouteContext<"/api/chat/[type]/[id]">) {
+async function post(req: NextRequest, ctx: RouteContext<"/api/chat/[type]/[id]">) {
   const guard = await requireRole(req, CHAT_ROLES);
   if (!guard.ok) return guard.response;
   const { type, id } = await ctx.params;
@@ -37,3 +38,5 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/chat/[type]
   if (!(await canSeeRecord(guard.session, type, Number(id)))) return notFound();
   return NextResponse.json({ ok: true, id: await postMessage(guard.session, type, Number(id), body, key, chatTextStyle(b?.textStyle), ranges) });
 }
+
+export const POST = (req: NextRequest, ctx: RouteContext<"/api/chat/[type]/[id]">) => onceDraft(req, () => post(req, ctx));

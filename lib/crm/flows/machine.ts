@@ -92,12 +92,12 @@ export function answerStep(cfg: FlowConfig, ctx: FlowContext, st: FlowState, opt
   }
   const answer: FlowAnswer = has ? { step: stepId, option: optionId, value } : { step: stepId, option: optionId };
   const answers = [...st.answers, answer];
-  if (opt.save) return { stack: st.stack, answers, acc, values, saved: true };
+  if (opt.save) return { ...st, answers, acc, values, saved: true };
 
   const nextId = typeof opt.next === "function" ? opt.next(ctx, { acc, values }) : opt.next;
   if (!nextId) throw new FlowError(`option ${optionId} at ${stepId} neither saves nor continues`);
   stepOf(cfg, nextId);
-  return { stack: [...st.stack, nextId], answers, acc, values, saved: false };
+  return { ...st, stack: [...st.stack, nextId], answers, acc, values, saved: false };
 }
 
 export function replayAnswers(cfg: FlowConfig, ctx: FlowContext, answers: FlowAnswer[]): FlowState {
@@ -113,5 +113,5 @@ export function replayAnswers(cfg: FlowConfig, ctx: FlowContext, answers: FlowAn
 /** Up one step, keeping every earlier answer -- also how undo reopens the last question. */
 export function backStep(cfg: FlowConfig, ctx: FlowContext, st: FlowState): FlowState {
   if (st.answers.length === 0) return st;
-  return replayAnswers(cfg, ctx, st.answers.slice(0, -1));
+  return { ...replayAnswers(cfg, ctx, st.answers.slice(0, -1)), ...(st.stepDrafts && { stepDrafts: st.stepDrafts }) };
 }

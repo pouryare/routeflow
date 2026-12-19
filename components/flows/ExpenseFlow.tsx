@@ -6,15 +6,18 @@ import { useMyPosition } from "@/components/MyPositionProvider";
 import { withPlace } from "@/lib/entryPlace";
 import { Button } from "@heroui/react";
 import { FileTrigger } from "react-aria-components";
-import { SkipButton } from "@/components/tapflow/Answer";
-import { useMemo, useRef, useState } from "react";
+import { GoButton, SkipButton } from "@/components/tapflow/Answer";
+import { useMemo, useState } from "react";
 import { idemKeeper } from "@/lib/idemKey";
+import { useDraftScope } from "@/lib/useFormDraft";
+import { useToast } from "@/components/ToastProvider";
+import { useDraftFile } from "@/lib/useDraftFile";
 import { useRouter } from "next/navigation";
 import TapFlow, { type CustomStepApi } from "@/components/tapflow/TapFlow";
 import { Icon } from "@/components/meridian/Icon";
 import FlowDone from "@/components/tapflow/FlowDone";
 import { useFlowHost } from "@/components/tapflow/useFlowHost";
-import { EMPTY_CONTEXT, type FlowContext } from "@/lib/crm/flows/types";
+import { EMPTY_CONTEXT, type FlowContext, type FlowState } from "@/lib/crm/flows/types";
 import { expenseChips, expenseFlow, expenseRequest, hasPhoto, repeatAnswers } from "@/lib/flows/expense";
 import { tehranTodayIso } from "@/lib/jalali";
 import { readLastMethod, writeLastMethod } from "@/lib/lastMethod";
@@ -71,31 +74,37 @@ export default function ExpenseFlow({
     };
   }, [categories, suppliers, today, repeatSupplier, lastMethod]);
 
-  /* The receipt picture lives here, not in the flow state: a File is not an answer. It is taken on
-     the photo step and sent to the new expense once the expense itself is saved. */
-  const receipt = useRef<File | null>(null);
+  const record = historical?.date ?? "new";
+  const receipt = useDraftFile("expense-receipt.v1", record);
+  const scope = useDraftScope();
+  const toast = useToast();
   const { position } = useMyPosition();
-  const { state, setState, onSaved, restart } = useFlowHost(expenseFlow, ctx, {
-    send: async (st) => {
+  const { state, setState, onSaved, restart, saveFailed, retry } = useFlowHost(expenseFlow, ctx, {
+    draft: { form: "expense-entry.v1", record, replay: receipt.ready },
+    send: async (st, submission) => {
+      if (!st.values.expenseRequest) return { ok: false, error: "برای ثبت هزینه دوباره مرحلهٔ آخر را تأیید کنید." };
+      if (hasPhoto(st) && !receipt.ready) return { ok: false, error: "رسید در حال بازیابی است." };
       writeLastMethod("expense", st.values.method);
-      const entry = expenseRequest(ctx, st);
-      const body = historical ? { ...entry, incurred_at: historical.date, memo: [entry.memo, historical.source].filter(Boolean).join(" · ") } : entry;
       const res = await fetch("/api/accounting/expenses", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...idem.headers() },
-        body: JSON.stringify(withPlace({ body }, historical ? null : position).body),
+        headers: {
+          "Content-Type": "application/json",
+          ...(submission ? { "Idempotency-Key": submission.revision } : idem.headers()),
+          ...(scope ? { "x-routeflow-sync-scope": scope } : {}),
+        },
+        body: st.values.expenseRequest,
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string; id?: number };
       if (!res.ok) return { ok: false, error: json.error };
       idem.renew();
-      const file = hasPhoto(st) ? receipt.current : null;
-      if (file && typeof json.id === "number") {
-        // The expense is saved either way; a failed picture is reported but does not undo it.
+      const photo = hasPhoto(st) ? receipt.selection : null;
+      if (photo && typeof json.id === "number") {
         const form = new FormData();
-        form.append("file", await shrinkPhoto(file));
+        form.append("file", photo.file);
         const up = await sendUpload(`/api/accounting/expenses/${json.id}/receipt`, form).catch(() => null);
-        if (!up || !up.ok) return { ok: false, error: "هزینه ثبت شد ولی عکس رسید ارسال نشد؛ از صفحهٔ دفتر دوباره بفرستید." };
-      }
+        if (!up?.ok) return { ok: false, error: "هزینه ثبت شد ولی عکس رسید ارسال نشد؛ دوباره تلاش کنید." };
+        await receipt.clear(photo.revision);
+      } else if (hasPhoto(st)) toast("هزینه ثبت شد. عکس رسید را در دفتر هزینه دوباره پیوست کنید.", "info");
       return { ok: true };
     },
     summary: (st) => `هزینه ثبت شد · ${expenseChips(ctx, st).join(" · ")}`,
@@ -105,28 +114,20 @@ export default function ExpenseFlow({
     start: repeat ? repeatAnswers(ctx, repeat) : undefined,
   });
 
-  const renderCustom = (api: CustomStepApi) =>
-    api.step.kind === "photo" ? (
-      <div className="tf-grid one">
-        {/* The camera on a phone (capture), the file picker on a desk. The pick itself is the answer. */}
-        <FileTrigger
-          acceptedFileTypes={["image/*"]}
-          defaultCamera="environment"
-          onSelect={(files) => {
-            const f = files?.[0];
-            if (!f) return;
-            receipt.current = f;
-            api.submit("take");
-          }}
-        >
-          <Button variant="secondary" className="tf-opt rec">
-            <Icon name="camera" size="md" />
-            عکس رسید
-          </Button>
-        </FileTrigger>
-        <SkipButton icon="arrow-left" onPress={() => api.submit("none")}>بدون عکس</SkipButton>
-      </div>
-    ) : null;
+  function submit(flow: FlowState) {
+    const entry = expenseRequest(ctx, flow);
+    const body = historical ? { ...entry, incurred_at: historical.date, memo: [entry.memo, historical.source].filter(Boolean).join(" · ") } : entry;
+    const staged = { ...flow, values: { ...flow.values, expenseRequest: JSON.stringify(withPlace({ body }, historical ? null : position).body) } };
+    setState(staged);
+    onSaved(staged);
+  }
+
+  const renderCustom = (api: CustomStepApi) => api.step.kind === "photo"
+    ? <ExpensePhoto choose={async file => {
+      await receipt.choose(await shrinkPhoto(file));
+      api.submit("take");
+    }} skip={() => api.submit("none")} />
+    : null;
 
   return (
     <TapFlow
@@ -137,9 +138,25 @@ export default function ExpenseFlow({
       ctx={ctx}
       state={state}
       onState={setState}
-      onSaved={onSaved}
+      onSaved={submit}
       onClose={onClose}
-      done={<FlowDone key={state.answers.length} chips={expenseChips(ctx, state)} onReturn={onClose} onAnother={restart} />}
+      done={saveFailed ? <GoButton icon="refresh" onPress={retry}>تلاش دوباره برای ثبت</GoButton>
+        : <FlowDone key={state.answers.length} chips={expenseChips(ctx, state)} onReturn={onClose} onAnother={restart} />}
     />
   );
+}
+
+
+function ExpensePhoto({ choose, skip }: { choose: (file: File) => Promise<void>; skip: () => void }) {
+  return <div className="tf-grid one">
+    <FileTrigger acceptedFileTypes={["image/*"]} defaultCamera="environment" onSelect={files => {
+      const file = files?.[0];
+      if (file) void choose(file);
+    }}>
+      <Button variant="secondary" className="tf-opt rec">
+        <Icon name="camera" size="md" /> عکس رسید
+      </Button>
+    </FileTrigger>
+    <SkipButton icon="arrow-left" onPress={skip}>بدون عکس</SkipButton>
+  </div>;
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { FieldInput } from "@/components/FieldInput";
 import CharCount from "@/components/CharCount";
 import { TASK_TITLE_MAX } from "@/lib/charCount";
@@ -20,8 +22,9 @@ export default function AddReminder({
   onAdded?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [dueDate, setDueDate] = useState("");
-  const [message, setMessage] = useState("");
+  const draft = useBusinessFormDraft("reminder-entry.v1", `${entityType}:${entityId}`, () => ({ dueDate: "", message: "" }));
+  const [dueDate, setDueDate] = draft.field("dueDate");
+  const [message, setMessage] = draft.field("message");
   const [saving, setSaving] = useState(false);
   const toast = useToast();
   /* On a phone the button opens the tap flow instead of the inline form. The flow stays mounted
@@ -32,6 +35,7 @@ export default function AddReminder({
   async function submit() {
     if (!dueDate || !message.trim()) return;
     if (entityType === "customer" && Array.from(message.trim()).length > TASK_TITLE_MAX) return;
+    const revision = draft.revision();
     setSaving(true);
     try {
       // A customer reminder is a task (kind='reminder') so it shows in the member's
@@ -40,7 +44,7 @@ export default function AddReminder({
         entityType === "customer"
           ? await fetch("/api/tasks", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: { "Content-Type": "application/json", ...draft.requestHeaders(revision) },
               body: JSON.stringify({
                 title: message.trim(),
                 kind: "reminder",
@@ -51,7 +55,7 @@ export default function AddReminder({
             })
           : await fetch("/api/reminders", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: { "Content-Type": "application/json", ...draft.requestHeaders(revision) },
               body: JSON.stringify({
                 entity_type: entityType,
                 entity_id: entityId,
@@ -61,8 +65,7 @@ export default function AddReminder({
             });
       if (!res.ok) throw new Error();
       toast("یادآوری ثبت شد.", "success");
-      setDueDate("");
-      setMessage("");
+      draft.clearSubmitted(revision);
       setOpen(false);
       onAdded?.();
     } catch {

@@ -8,7 +8,10 @@ import { postJSON } from "./net";
 export async function queueIfOffline(url: string, body: Record<string, unknown>): Promise<boolean> {
   if (typeof navigator === "undefined" || navigator.onLine !== false) return false;
   try {
-    const r = await postJSON(url, body, getSyncEngine().outbox);
+    const engine = getSyncEngine();
+    if (!engine.scope) return false;
+    const r = await postJSON(url, body, engine.outbox);
+    if (engine.store.memoryOnly && r.client_uuid) { await engine.store.remove(r.client_uuid); return false; }
     return r.queued === true;
   } catch {
     return false;

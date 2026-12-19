@@ -1,3 +1,6 @@
+import { isCompanyOwner } from "@/lib/roles";
+import LaunchReconciliation from "@/components/admin/LaunchReconciliation";
+import LaunchCenter from "@/components/admin/LaunchCenter";
 import IntegrationCorrectionInbox from "@/components/admin/IntegrationCorrectionInbox";
 import { pendingIntegrationCorrections } from "@/lib/repo/integrationCorrections";
 import HistoricalSaleApprovals from "@/components/admin/HistoricalSaleApprovals";
@@ -32,6 +35,9 @@ export default async function DataPage() {
   return (
     <>
       <PageHeader route="/admin/data" />
+      {isCompanyOwner(session.role) && session.actorId === undefined &&
+        <LaunchCenter owner staging={process.env.ROUTEFLOW_ENABLE_LAUNCH_ACTIVATION === "1"} />}
+      {isCompanyOwner(session.role) && session.actorId === undefined && <LaunchReconciliation owner />}
       <HistoricalEntrySettings initial={await historicalEntryPolicy(session.organizationId)} />
       {org !== null && session.actorId === undefined && <IntegrationKeysPanel owner
         initialEnabled={await integrationsEnabled(org)} initialKeys={await integrationKeys(org, null)} />}

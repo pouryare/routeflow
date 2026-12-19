@@ -56,6 +56,7 @@ export default function VisitPlanFlow({
   );
 
   const { state, setState, onSaved } = useFlowHost(visitPlanFlow, ctx, {
+    draft:{ form:"visit-plan.v1",record:selectedDate },
     send: async (st) => {
       const request = visitPlanRequest(ctx, st);
       const res = await fetch("/api/visit-plans", {

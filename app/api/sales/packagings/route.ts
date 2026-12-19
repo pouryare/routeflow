@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { NextRequest, NextResponse } from "next/server";
 import { orgScopeId, requireRole } from "@/lib/session";
 import { addPackaging, productInOrg } from "@/lib/repo/catalogueAdmin";
@@ -5,7 +6,7 @@ import { OWNER_ROLES } from "@/lib/roles";
 import { logProductChange } from "@/lib/repo/productLog";
 import { isUniqueViolation } from "@/lib/database/errors";
 
-export async function POST(req: NextRequest) {
+async function post(req: NextRequest) {
   const guard = await requireRole(req, OWNER_ROLES);
   if (!guard.ok) return guard.response;
 
@@ -56,3 +57,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: message }, { status: 400 });
   }
 }
+
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));

@@ -1,3 +1,4 @@
+import { syncAccount } from "@/lib/repo/syncAccount";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { hasSyncClient } from "@/lib/roles";
@@ -16,6 +17,12 @@ export async function GET(req: NextRequest) {
   if (!hasSyncClient(session.role)) {
     return NextResponse.json({ ok: false, error: "این حساب همگام‌سازی ندارد" }, { status: 403 });
   }
+  const requestedScope = req.headers.get("x-routeflow-sync-scope");
+  const scope = await syncAccount(session);
+  if ((scope.requiresScope || requestedScope !== null) && requestedScope !== scope.key) {
+    return NextResponse.json({ ok: false, error: "حساب همگام‌سازی تغییر کرده است" }, { status: 409 });
+  }
+
 
   const since = req.nextUrl.searchParams.get("since");
   // ?limit=N pages the answer (with ?after= and ?at= from the previous page); without it, everything at once.

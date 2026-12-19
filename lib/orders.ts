@@ -172,7 +172,12 @@ export async function nextOrderNo(db: Db, orderDate: string, organizationId: num
   // reached, which both wastes numbers and tells one company how many orders another has
   // taken this year.
   const row = await db
-    .prepare("SELECT MAX(order_no) AS latest FROM orders WHERE order_no LIKE ? AND organization_id = ?")
+    .prepare(`WITH target AS (SELECT ?::text AS pattern, ?::bigint AS org)
+      SELECT MAX(number) AS latest FROM (
+        SELECT o.order_no AS number FROM orders o,target t WHERE o.organization_id = t.org AND o.order_no LIKE t.pattern
+        UNION ALL SELECT a.record_data->>'order_no' FROM launch_archive_records a,target t
+          WHERE a.organization_id = t.org AND a.record_kind = 'orders' AND a.record_data->>'order_no' LIKE t.pattern
+      ) numbered`)
     .get(`${prefix}%`, organizationId) as { latest: string | null };
 
   const previous = row.latest ? Number(row.latest.slice(prefix.length)) : 0;

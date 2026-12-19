@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { placeHref } from "@/lib/entryPlace";
 import Link from "next/link";
 import BooksButton from "@/components/accounting/BooksButton";
@@ -41,18 +43,19 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
   const [total, setTotal] = useState(0);
   const [pageCount, setPageCount] = useState(1);
   const [unfiltered, setUnfiltered] = useState(0);
-  const [customerId, setCustomerId] = useState(() => {
-    if (typeof window === "undefined") return "";
-    const q = new URLSearchParams(window.location.search).get("customer_id");
-    return q && /^\d+$/.test(q) ? q : "";
+  const paymentDraft = useBusinessFormDraft("receipt-entry.v1", "new", () => {
+    const selected = typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("customer_id") ?? "";
+    return { customerId: /^\d+$/.test(selected) ? selected : "", amount: "", method: "CASH",
+      historicalSource: "", receivedAt: tehranTodayIso(), reference: "", note: "" };
   });
-  const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState("CASH");
-  const [historicalSource, setHistoricalSource] = useState("");
-  const [receivedAt, setReceivedAt] = useState(() => tehranTodayIso());
-  const [reference, setReference] = useState("");
+  const [customerId, setCustomerId] = paymentDraft.field("customerId");
+  const [amount, setAmount] = paymentDraft.field("amount");
+  const [method, setMethod] = paymentDraft.field("method");
+  const [historicalSource, setHistoricalSource] = paymentDraft.field("historicalSource");
+  const [receivedAt, setReceivedAt] = paymentDraft.field("receivedAt");
+  const [reference, setReference] = paymentDraft.field("reference");
+  const [note, setNote] = paymentDraft.field("note");
   const historical = receivedAt < tehranTodayIso();
-  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -234,9 +237,14 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
       return;
     }
     setBusy(true);
+    const revision = paymentDraft.revision();
     const res = await fetch("/api/payments", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...idem.headers() },
+      headers: {
+        "Content-Type": "application/json",
+        ...(revision ? { "Idempotency-Key": revision } : idem.headers()),
+        ...(paymentDraft.scope ? { "x-routeflow-sync-scope": paymentDraft.scope } : {}),
+      },
       body: JSON.stringify({
         customer_id: Number(customerId),
         amount_toman: amt,
@@ -255,10 +263,9 @@ export default function PaymentsPanel({ customers, canSeeBooks = false, canAlloc
     }
     idem.renew();
     flash();
-    setAmount("");
-    setReference("");
-    setNote("");
-    setHistoricalSource("");
+    paymentDraft.clearSubmitted(revision, {
+      customerId, method, receivedAt, amount: "", historicalSource: "", reference: "", note: "",
+    });
     void load();
   }
 

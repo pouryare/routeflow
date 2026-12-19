@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { useState } from "react";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import { ChipGroup } from "@/components/mobile/ChipGroup";
@@ -19,19 +21,24 @@ export default function PaymentTermsSheet({ open, onClose, customerId, name, kin
   days: number;
   onDone: () => void;
 }) {
-  const [k, setK] = useState<TermKind>(isTermKind(kind) ? kind : "days");
-  const [n, setN] = useState(String(days));
+  const draft = useBusinessFormDraft("customer-payment-terms.v1", String(customerId), () => ({
+    kind: (isTermKind(kind) ? kind : "days") as TermKind, days: String(days),
+  }));
+  const [k, setK] = draft.field("kind");
+  const [n, setN] = draft.field("days");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const daysN = k === "cod" ? 0 : toNumber(n);
 
   async function save() {
+    const revision = draft.revision();
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/customers/${customerId}/terms`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: k, days: daysN }) }).catch(() => null);
+    const res = await fetch(`/api/customers/${customerId}/terms`, { method: "PUT", headers: { "Content-Type": "application/json", ...draft.requestHeaders(revision) }, body: JSON.stringify({ kind: k, days: daysN }) }).catch(() => null);
     const j = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
     setBusy(false);
     if (res?.ok) {
+      draft.clearSubmitted(revision, { kind: k, days: String(daysN) });
       onDone();
       onClose();
     } else setError(friendlyError(j?.error, "ذخیره نشد؛ دوباره تلاش کنید"));

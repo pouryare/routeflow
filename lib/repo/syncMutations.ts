@@ -7,16 +7,22 @@ import { fileComplaint, type ComplaintCategory, type ComplaintSeverity } from "@
 const COMPLAINT_CATEGORIES: ComplaintCategory[] = ["spoilage", "packaging", "foreign_object", "short_weight", "wrong_product", "other"];
 const COMPLAINT_SEVERITIES: ComplaintSeverity[] = ["low", "medium", "high", "critical"];
 import { getDb } from "@/lib/db";
-import { createOrder, addLine, submitOrder, OrderError } from "@/lib/orders";
+import { createOrder, addLine, submitOrder } from "@/lib/orders";
 import { advanceOrder } from "@/lib/repo/orders";
-import { recordPayment, PaymentError } from "@/lib/repo/payments";
-import { completeDelivery, DeliveryError } from "@/lib/delivery";
+import { recordPayment } from "@/lib/repo/payments";
+import { completeDelivery } from "@/lib/delivery";
 import { isOfflineOp, type OfflineOp } from "@/lib/offline/safety";
 import { toServerTime } from "@/lib/offline/clock";
 import type { OrderRole } from "@/lib/orderStateMachine";
 import { everySeq } from "@/lib/seq";
 
 export class SyncError extends Error {}
+
+class RejectedMutation extends Error {
+  constructor(readonly verdict: Extract<MutationResult, { status: "failed" }>) {
+    super(verdict.error);
+  }
+}
 
 export interface IncomingMutation {
   client_uuid: string;
@@ -198,73 +204,79 @@ export async function applyMutations(
 
   for (const mut of toposort(muts)) {
     const cu = mut.client_uuid;
+    const result = await db.tx(async () => {
+      await db.prepare("SELECT pg_advisory_xact_lock(hashtextextended(?::text, 0))").get(`device-mutation:${organizationId}:${cu}`);
 
-    // Idempotency: a client_uuid already decided is returned as its stored verdict.
-    const prior = await db
-      .prepare(
-        "SELECT status, result_json FROM sync_mutations WHERE organization_id = ? AND client_uuid = ?"
-      )
-      .get(organizationId, cu) as { status: string; result_json: string | null } | undefined;
-    if (prior && (prior.status === "applied" || prior.status === "duplicate")) {
-      let sid: number | null = null;
-      try {
-        sid = prior.result_json ? (JSON.parse(prior.result_json).server_id ?? null) : null;
-      } catch {
-        /* ignore */
+      // Idempotency: a client_uuid already decided is returned as its stored verdict.
+      const prior = await db
+        .prepare(
+          "SELECT status, result_json, user_id, op, payload_json FROM sync_mutations WHERE organization_id = ? AND client_uuid = ?"
+        )
+        .get(organizationId, cu) as { status: string; result_json: string | null; user_id: number; op: string; payload_json: string } | undefined;
+      if (prior && (prior.user_id !== userId || prior.op !== mut.op || prior.payload_json !== JSON.stringify(mut.payload))) {
+        return { status: "conflict", reason: "این شناسه قبلاً برای درخواست دیگری ثبت شده است" } satisfies MutationResult;
       }
-      if (sid !== null) resolved.set(cu, sid);
-      out[cu] = { status: "duplicate", server_id: sid };
-      continue;
-    }
+      if (prior && (prior.status === "applied" || prior.status === "duplicate")) {
+        let sid: number | null = null;
+        try {
+          sid = prior.result_json ? (JSON.parse(prior.result_json).server_id ?? null) : null;
+        } catch {
+          /* ignore */
+        }
+        if (sid !== null) resolved.set(cu, sid);
+        return { status: "duplicate", server_id: sid } satisfies MutationResult;
+      }
 
-    // Record receipt (or reset a prior failed/conflict row for a retry).
-    await db.prepare(
-      `INSERT INTO sync_mutations
-         (organization_id, client_uuid, user_id, device_id, op, payload_json, occurred_at,
-          clock_skew_ms, received_at, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'received')
-       ON CONFLICT (organization_id, client_uuid) DO UPDATE SET
-         status = 'received', result_json = NULL, error = NULL, received_at = excluded.received_at`
-    ).run(
-      organizationId,
-      cu,
-      userId,
-      mut.device_id ?? null,
-      mut.op,
-      JSON.stringify(mut.payload),
-      mut.occurred_at,
-      mut.clock_skew_ms,
-      now()
-    );
+      // Record receipt (or reset a prior failed/conflict row for a retry).
+      await db.prepare(
+        `INSERT INTO sync_mutations
+           (organization_id, client_uuid, user_id, device_id, op, payload_json, occurred_at,
+            clock_skew_ms, received_at, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'received')
+         ON CONFLICT (organization_id, client_uuid) DO UPDATE SET
+           status = 'received', result_json = NULL, error = NULL, received_at = excluded.received_at`
+      ).run(
+        organizationId,
+        cu,
+        userId,
+        mut.device_id ?? null,
+        mut.op,
+        JSON.stringify(mut.payload),
+        mut.occurred_at,
+        mut.clock_skew_ms,
+        now()
+      );
 
-    let result: MutationResult;
-    try {
-      result = await applyOne(db, organizationId, userId, auth.roles, auth.primary, mut, resolved, actorId);
-    } catch (e) {
-      result =
-        e instanceof OrderError || e instanceof PaymentError || e instanceof DeliveryError
-          ? { status: "failed", error: e.message }
+      let result: MutationResult;
+      try {
+        result = await db.savepoint(async () => {
+          const outcome = await applyOne(db, organizationId, userId, auth.roles, auth.primary, mut, resolved, actorId);
+          if (outcome.status === "failed") throw new RejectedMutation(outcome);
+          // A delivery conflict can deliberately record a review reminder.
+          return outcome;
+        });
+      } catch (e) {
+        result = e instanceof RejectedMutation ? e.verdict
           : { status: "failed", error: e instanceof Error ? e.message : "خطای ناشناخته" };
-    }
-
-    if (result.status === "applied" && result.server_id !== null) {
-      resolved.set(cu, result.server_id);
-    }
-    await db.prepare(
-      `UPDATE sync_mutations SET status = ?, applied_at = ?, result_json = ?, error = ?
-        WHERE organization_id = ? AND client_uuid = ?`
-    ).run(
-      result.status,
-      result.status === "applied" ? now() : null,
-      JSON.stringify(result),
-      result.status === "failed"
-        ? result.error
-        : result.status === "conflict"
-          ? result.reason
-          : null,
-      organizationId,
-      cu
-    );
+      }
+      await db.prepare(
+        `UPDATE sync_mutations SET status = ?, applied_at = ?, result_json = ?, error = ?
+          WHERE organization_id = ? AND client_uuid = ?`
+      ).run(
+        result.status,
+        result.status === "applied" ? now() : null,
+        JSON.stringify(result),
+        result.status === "failed"
+          ? result.error
+          : result.status === "conflict"
+            ? result.reason
+            : null,
+        organizationId,
+        cu
+      );
+      return result;
+    });
+    if (result.status === "applied" && result.server_id !== null) resolved.set(cu, result.server_id);
     out[cu] = result;
   }
 
@@ -397,6 +409,7 @@ async function apply_payment_record(c: MutationContext): Promise<MutationResult>
     received_by: userId,
     delivery_stop_id: (p.delivery_stop_id as number | null) ?? null,
     note: (p.note as string | null) ?? null,
+    reference: (p.reference as string | null) ?? null,
     client_uuid: mut.client_uuid,
     source: "offline",
     allocations,

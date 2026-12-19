@@ -111,6 +111,7 @@ function CountOne({
   );
 
   const { state, setState, onSaved } = useFlowHost(stockCountFlow, ctx, {
+    draft:{ form:"physical-count.v1",record:`${facility.id}:${row.product_id}` },
     send: async (st) => {
       const movement = countMovement(ctx, st);
       if (!movement) return { ok: true };

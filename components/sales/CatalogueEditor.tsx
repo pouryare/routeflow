@@ -1,9 +1,10 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { FieldInput } from "@/components/FieldInput";
 import { usePostAction } from "@/lib/usePostAction";
 import { tehranTodayIso } from "@/lib/jalali";
-import { useState } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import JalaliDatePicker from "@/components/JalaliDatePicker";
 import { toToman } from "@/lib/money";
@@ -50,21 +51,24 @@ export default function CatalogueEditor({
 }) {
   const { busy, message, send } = usePostAction("تغییر کالا ثبت نشد؛ دوباره تلاش کنید");
 
-  // --- product ---
-  const [pName, setPName] = useState("");
-  const [pUnit, setPUnit] = useState("عدد");
-  const [pKg, setPKg] = useState("");
+  const catalogueRecord = selectedProductId?.toString() ?? "all";
+  const productDraft = useBusinessFormDraft("catalogue-product.v1", catalogueRecord, () => ({ name: "", unit: "عدد", kg: "" }));
+  const [pName, setPName] = productDraft.field("name");
+  const [pUnit, setPUnit] = productDraft.field("unit");
+  const [pKg, setPKg] = productDraft.field("kg");
 
-  // --- packaging ---
-  const [kProduct, setKProduct] = useState(selectedProductId?.toString() ?? "");
-  const [kName, setKName] = useState("");
-  const [kQty, setKQty] = useState("");
+  const packagingDraft = useBusinessFormDraft("catalogue-packaging.v1", catalogueRecord, () => ({ product: selectedProductId?.toString() ?? "", name: "", qty: "" }));
+  const [kProduct, setKProduct] = packagingDraft.field("product");
+  const [kName, setKName] = packagingDraft.field("name");
+  const [kQty, setKQty] = packagingDraft.field("qty");
 
-  // --- price ---
-  const [rProduct, setRProduct] = useState(selectedProductId?.toString() ?? "");
-  const [rPackaging, setRPackaging] = useState("");
-  const [rPrice, setRPrice] = useState("");
-  const [rFrom, setRFrom] = useState(() => tehranTodayIso());
+  const priceDraft = useBusinessFormDraft("catalogue-price.v1", catalogueRecord, () => ({
+    product: selectedProductId?.toString() ?? "", packaging: "", price: "", from: tehranTodayIso(),
+  }));
+  const [rProduct, setRProduct] = priceDraft.field("product");
+  const [rPackaging, setRPackaging] = priceDraft.field("packaging");
+  const [rPrice, setRPrice] = priceDraft.field("price");
+  const [rFrom, setRFrom] = priceDraft.field("from");
 
   const parsedPrice = toToman(rPrice);
   const packagingsOf = products.find((p) => String(p.id) === rProduct)?.packagings ?? [];
@@ -90,15 +94,13 @@ export default function CatalogueEditor({
         className="grid gap-[var(--space-3)] md:grid-cols-4"
         onSubmit={async (e) => {
           e.preventDefault();
+          const revision = productDraft.revision();
           const ok = await send(
             "/api/sales/products",
             { name: pName, base_unit: pUnit, kg_per_base_unit: Number(pKg) },
-            "کالا اضافه شد"
+            "کالا اضافه شد", "POST", productDraft.requestHeaders(revision)
           );
-          if (ok) {
-            setPName("");
-            setPKg("");
-          }
+          if (ok) productDraft.clearSubmitted(revision, { name: "", unit: pUnit, kg: "" });
         }}
       >
         <div className="md:col-span-2">
@@ -153,15 +155,13 @@ export default function CatalogueEditor({
         className="grid gap-[var(--space-3)] md:grid-cols-4"
         onSubmit={async (e) => {
           e.preventDefault();
+          const revision = packagingDraft.revision();
           const ok = await send(
             "/api/sales/packagings",
             { product_id: Number(kProduct), name: kName, qty_per_pack: Number(kQty) },
-            "بسته‌بندی اضافه شد"
+            "بسته‌بندی اضافه شد", "POST", packagingDraft.requestHeaders(revision)
           );
-          if (ok) {
-            setKName("");
-            setKQty("");
-          }
+          if (ok) packagingDraft.clearSubmitted(revision, { product: kProduct, name: "", qty: "" });
         }}
       >
         <div className="md:col-span-2">
@@ -219,6 +219,7 @@ export default function CatalogueEditor({
         onSubmit={async (e) => {
           e.preventDefault();
           if (parsedPrice === null) return;
+          const revision = priceDraft.revision();
           const ok = await send(
             "/api/sales/prices",
             {
@@ -227,9 +228,9 @@ export default function CatalogueEditor({
               price_toman: parsedPrice,
               valid_from: rFrom,
             },
-            "قیمت تازه ثبت شد"
+            "قیمت تازه ثبت شد", "POST", priceDraft.requestHeaders(revision)
           );
-          if (ok) setRPrice("");
+          if (ok) priceDraft.clearSubmitted(revision, { product: rProduct, packaging: rPackaging, price: "", from: rFrom });
         }}
       >
         <div>

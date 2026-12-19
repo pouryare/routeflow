@@ -10,6 +10,7 @@
  *  keeps a record out of `nextBatch` until the thing it depends on is `applied`.
  */
 
+import type { DraftRevision } from "./draftStorage";
 import { uuidv7 } from "./uuidv7";
 import { mayQueueOffline, type OfflineOp } from "./safety";
 import { OUTBOX_HOLD_MS, RETRY_BASE_MS, RETRY_CAP_MS, MAX_ATTEMPTS } from "./constants";
@@ -34,6 +35,8 @@ export interface OutboxRecord {
   attempts: number;
   status: OutboxStatus;
   depends_on?: string[];
+  draft?: DraftRevision;
+  sentAt?: number;
   error?: string;
   /** epoch ms before which the engine should not retry a `failed` record */
   retry_after?: number;
@@ -66,16 +69,17 @@ export class Outbox {
   async enqueue(
     op: OfflineOp,
     payload: Record<string, unknown>,
-    opts: { depends_on?: string[]; occurred_at?: string; clock_skew_ms?: number } = {}
+    opts: { depends_on?: string[]; occurred_at?: string; clock_skew_ms?: number; draft?: DraftRevision } = {}
   ): Promise<OutboxRecord> {
     if (!mayQueueOffline(op)) {
       throw new OfflineError("این کار به اینترنت نیاز دارد و صف نمی‌شود");
     }
     const t = this.now();
     const rec: OutboxRecord = {
-      id: uuidv7(t),
+      id: opts.draft?.revision ?? uuidv7(t),
       op,
       payload,
+      draft: opts.draft,
       occurred_at: opts.occurred_at ?? new Date(t).toISOString(),
       clock_skew_ms: opts.clock_skew_ms ?? 0,
       queued_at: new Date(t).toISOString(),
@@ -83,6 +87,8 @@ export class Outbox {
       status: "held",
       depends_on: opts.depends_on,
     };
+    const prior = opts.draft ? await this.store.get(rec.id) : undefined;
+    if (prior) return prior;
     await this.store.put(rec);
     return rec;
   }
@@ -119,7 +125,7 @@ export class Outbox {
     const t = this.now();
 
     const ready = all.filter((r) => {
-      if (r.status === "pending") {
+      if (r.status === "pending" || (r.status === "sending" && t - (r.sentAt ?? 0) >= RETRY_CAP_MS)) {
         return (r.depends_on ?? []).every((d) => applied.has(d));
       }
       if (r.status === "failed") {
@@ -152,7 +158,7 @@ export class Outbox {
   async markSending(ids: string[]): Promise<void> {
     for (const id of ids) {
       const r = await this.store.get(id);
-      if (r) await this.store.put({ ...r, status: "sending" });
+      if (r) await this.store.put({ ...r, status: "sending", sentAt: this.now() });
     }
   }
 

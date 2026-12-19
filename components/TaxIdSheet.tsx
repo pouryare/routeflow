@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { useState } from "react";
 import BottomSheet from "@/components/mobile/BottomSheet";
 import { FieldInput } from "@/components/FieldInput";
@@ -15,17 +17,20 @@ export default function TaxIdSheet({ open, onClose, customerId, name, taxId, onD
   taxId: string | null;
   onDone: () => void;
 }) {
-  const [v, setV] = useState(taxId ?? "");
+  const draft = useBusinessFormDraft("customer-tax-id.v1", String(customerId), () => ({ value: taxId ?? "" }));
+  const [v, setV] = draft.field("value");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
+    const revision = draft.revision();
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/customers/${customerId}/tax-id`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ taxId: v }) }).catch(() => null);
+    const res = await fetch(`/api/customers/${customerId}/tax-id`, { method: "PUT", headers: { "Content-Type": "application/json", ...draft.requestHeaders(revision) }, body: JSON.stringify({ taxId: v }) }).catch(() => null);
     const j = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
     setBusy(false);
     if (res?.ok) {
+      draft.clearSubmitted(revision, { value: v });
       onDone();
       onClose();
     } else setError(friendlyError(j?.error, "ذخیره نشد؛ دوباره تلاش کنید"));

@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import CardTable from "@/components/CardTable";
 import { FieldInput } from "@/components/FieldInput";
 import DecisionDeck from "@/components/mobile/DecisionDeck";
@@ -75,14 +77,15 @@ export default function ComplaintsPanel({
   const historyRow = complaints?.find((row) => row.id === historyId);
   /* Phone entry is the tap flow, remounted per opening; the form below stays from md up. */
   const [flow, setFlow] = useState(() => autoOpenFlow("new", currentSearch()));
-  const [form, setForm] = useState(() => {
+  const localDraft = useBusinessFormDraft("complaint-entry.v1","new",() => {
     let customer_id = "";
     if (typeof window !== "undefined") {
       const q = new URLSearchParams(window.location.search).get("customer_id");
       if (q && /^\d+$/.test(q)) customer_id = q;
     }
-    return { customer_id, product_id: "", category: "spoilage", severity: "medium", description: "" };
+    return { form:{ customer_id, product_id: "", category: "spoilage", severity: "medium", description: "" } };
   });
+  const [form,setForm] = localDraft.field("form");
 
   const flowCustomers = useMemo(
     () => customers.map((c) => ({ id: c.id, business_name: c.business_name ?? c.name ?? "—" })),
@@ -115,6 +118,7 @@ export default function ComplaintsPanel({
   useRunAfterMount(load);
 
   async function file(e: React.FormEvent) {
+    const revision = localDraft.revision();
     e.preventDefault();
     setError(null);
     if (!form.description.trim()) {
@@ -123,7 +127,8 @@ export default function ComplaintsPanel({
     }
     const res = await fetch("/api/sales/complaints", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(revision ? { "Idempotency-Key":revision } : {}),
+        ...(localDraft.scope ? { "x-routeflow-sync-scope":localDraft.scope } : {}) },
       body: JSON.stringify({
         customer_id: form.customer_id ? Number(form.customer_id) : null,
         product_id: form.product_id ? Number(form.product_id) : null,
@@ -137,7 +142,7 @@ export default function ComplaintsPanel({
       setError(friendlyError(body?.error, "شکایت ثبت نشد؛ دوباره تلاش کنید"));
       return;
     }
-    setForm((f) => ({ ...f, description: "" }));
+    localDraft.clearSubmitted(revision,{ form:{ ...form,description:"" } });
     void load();
   }
 

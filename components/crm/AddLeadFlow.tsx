@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { FieldInput } from "@/components/FieldInput";
 import { AnswerButton, GoButton } from "@/components/tapflow/Answer";
 import { friendlyError } from "@/lib/userMessage";
@@ -47,8 +49,7 @@ function summaryChips({ acc, values }: FlowState) {
   ].filter((x): x is string => !!x);
 }
 
-function ReferralStep({ api }: { api: CustomStepApi }) {
-  const [name, setName] = useState("");
+function ReferralStep({ api, name, setName }: { api: CustomStepApi; name: string; setName: (name: string) => void }) {
   return (
     <>
       {api.step.options.filter((option) => option.id !== "name").map((option) => (
@@ -72,31 +73,33 @@ export default function AddLeadFlow({
   const toast = useToast();
   const { position } = useMyPosition();
   const { hold, cancel, flush } = useHeldSave();
-  const [contextAttempt, setContextAttempt] = useState(0);
-  const [contextFailed, setContextFailed] = useState(false);
-  const [ctx, setCtx] = useState<FlowContext | null>(null);
-  const [state, setState] = useState<FlowState | null>(null);
+  const { ctx, initial, contextFailed, retryContext } = useIntakeContext();
+  const draft = useBusinessFormDraft("crm-intake.v1",prefillPhone ?? "new",() => ({
+    flow: null as FlowState | null, basics: null as NonNullable<ComponentProps<typeof BasicsStep>["input"]> | null, referral: "", link: "",
+  }));
+  const [progress,setState] = draft.field("flow");
+  const [basicsInput,setBasicsInput] = draft.field("basics");
+  const [referral,setReferral] = draft.field("referral");
+  const [url,setUrl] = draft.field("link");
+  const [saved,setSaved] = useState<FlowState | null>(null);
+  const state = saved ?? progress ?? initial;
+  const localDraft = useRef(draft);
+  useEffect(() => { localDraft.current = draft; });
   const [created, setCreated] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const saveId = useRef<string | null>(null);
+  const inFlight = useRef(false);
   useEffect(() => () => { void flush(); }, [flush]);
 
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/crm/add-lead/context")
-      .then((r) => r.json())
-      .then((j: { ok: boolean; ctx?: FlowContext }) => {
-        if (!j.ok || !j.ctx) throw new Error("Could not load the CRM flow");
-        if (alive) { setCtx(j.ctx); setState(startFlow(crmIntakeFlow, j.ctx)); }
-      })
-      .catch(() => { if (alive) setContextFailed(true); });
-    return () => { alive = false; };
-  }, [contextAttempt]);
+
 
   const post = useCallback(async (st: FlowState, clientUuid: string): Promise<number | null> => {
     try {
+      const scope = localDraft.current.scope;
       const res = await fetch("/api/crm/businesses", {
-        method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+        method: "POST", keepalive: true, headers: {
+          "Content-Type": "application/json", "Idempotency-Key": clientUuid, ...(scope ? { "x-routeflow-sync-scope": scope } : {}),
+        },
         body: JSON.stringify({ answers: st.answers, client_uuid: clientUuid }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: number; error?: string };
@@ -109,15 +112,35 @@ export default function AddLeadFlow({
   }, [toast]);
 
   const persist = useCallback(async (st: FlowState, uuid: string) => {
-    const id = await post(st, uuid);
+    if (inFlight.current) return;
+    inFlight.current = true;
+    const id = await post(st, uuid).finally(() => { inFlight.current = false; });
     if (!id) { setFailed(true); return; }
+    setSaved(st);
+    localDraft.current.clearSubmitted(uuid);
     setCreated(id);
     onFinished(id);
     if (st.acc.handoff === "talked_now") { onHide(); onTalkedNow(id); }
   }, [post, onFinished, onHide, onTalkedNow]);
 
+  useEffect(() => {
+    if (!progress?.saved || created !== null) return;
+    const retry = () => {
+      const uuid = localDraft.current.revision();
+      if (!uuid || !navigator.onLine) return;
+      saveId.current = uuid;
+      void persist(progress, uuid);
+    };
+    const timer = draft.status === "restored" ? window.setTimeout(retry, 0) : undefined;
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [created, draft.status, persist, progress]);
+
   const onSaved = (st: FlowState) => {
-    const uuid = crypto.randomUUID();
+    const uuid = draft.revision() ?? crypto.randomUUID();
     saveId.current = uuid;
     setFailed(false);
     if (st.acc.handoff === "talked_now") {
@@ -131,21 +154,7 @@ export default function AddLeadFlow({
     });
   };
 
-  if (!ctx || !state) {
-    return (
-      <BottomSheet open={open} title={TITLE} onClose={onHide} closeLabel="بستن فرم" scrollKey="loading" live>
-        {contextFailed ? (
-          <>
-            <p role="alert">فرم باز نشد. اتصال را بررسی کنید.</p>
-            <GoButton icon="refresh" onPress={() => {
-              setContextFailed(false);
-              setContextAttempt((attempt) => attempt + 1);
-            }}>تلاش دوباره</GoButton>
-          </>
-        ) : <p role="status">در حال باز کردن فرم…</p>}
-      </BottomSheet>
-    );
-  }
+  if (!ctx || !state) return <IntakeLoading open={open} onHide={onHide} failed={contextFailed} retry={retryContext} />;
   const v = state.values;
   const acc = state.acc;
   const title = acc.current_customer === undefined ? TITLE : acc.current_customer ? "افزودن مشتری فعلی" : "افزودن سرنخ تازه";
@@ -154,23 +163,15 @@ export default function AddLeadFlow({
   const after = (then: (id: number) => void) => {
     if (created !== null) { onHide(); then(created); }
   };
-  const actions = (
-    <>
-      {phone && !acc.current_customer ? <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn solid" onClick={() => after((id) => onCallNow(id, phone))}>
-      <Icon name="phone" size="md" />
-      تماس همین حالا</button> : null}
-      <button type="button" className="inline-flex items-center justify-center gap-[var(--space-2)] btn ghost" onClick={() => after(onOpenBusiness)}>
-      <Icon name="external-link" size="md" />
-      باز کردن پرونده</button>
-    </>
-  );
+  const actions = <IntakeActions phone={phone} lead={!acc.current_customer}
+    call={() => { if (phone) after(id => onCallNow(id, phone)); }} open={() => after(onOpenBusiness)} />;
   const here = position ? { lat: position.lat, lng: position.lng } : null;
 
   const renderCustom = (api: CustomStepApi) => {
     switch (api.step.kind) {
-      case "referral": return <ReferralStep api={api} />;
-      case "link": return <LinkStep api={api} />;
-      case "basics": return <BasicsStep api={api} prefillPhone={prefillPhone} onOpenExisting={(id) => { onHide(); onOpenExisting(id); }} onRequested={onHide} />;
+      case "referral": return <ReferralStep api={api} name={referral} setName={setReferral} />;
+      case "link": return <LinkStep api={api} url={url} setUrl={setUrl} />;
+      case "basics": return <BasicsStep api={api} prefillPhone={prefillPhone} input={basicsInput} setInput={setBasicsInput} onOpenExisting={(id) => { onHide(); onOpenExisting(id); }} onRequested={onHide} />;
       case "hours": return <HoursPicker api={api} />;
       case "pin": return <PinStep api={api} allowApprox={api.step.id === "pin"} initial={pinOf(api.state.values) ?? (api.step.id === "here" || api.state.acc.pin_mode === "gps" ? here : null)} />;
       default: return null;
@@ -190,14 +191,15 @@ export default function AddLeadFlow({
         renderCustom={renderCustom}
         done={created !== null ? (
           <FlowDone key={created} chips={summaryChips(state)} next={nextLabelFor(ctx, state)} actions={actions} onReturn={onHide}
-            onAnother={() => { setCreated(null); setState(startFlow(crmIntakeFlow, ctx)); }} />
-        ) : failed ? (
+            onAnother={() => { setSaved(null); setCreated(null); setState(startFlow(crmIntakeFlow, ctx)); }} />
+        ) : failed || draft.status === "restored" ? (
           <>
             <p role="alert">پرونده ذخیره نشد.</p>
             <GoButton icon="refresh" onPress={() => {
-              if (!saveId.current) return;
+              const uuid = saveId.current ?? draft.revision();
+              if (!uuid) return;
               setFailed(false);
-              void persist(state, saveId.current);
+              void persist(state, uuid);
             }}>تلاش دوباره</GoButton>
             <AnswerButton onPress={() => setState(backStep(crmIntakeFlow, ctx, state))}>بازگشت به فرم</AnswerButton>
           </>
@@ -205,4 +207,46 @@ export default function AddLeadFlow({
       />
     </BottomSheet>
   );
+}
+
+
+function useIntakeContext() {
+  const [contextAttempt,setContextAttempt] = useState(0);
+  const [contextFailed,setContextFailed] = useState(false);
+  const [ctx,setCtx] = useState<FlowContext | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/crm/add-lead/context")
+      .then((r) => r.json())
+      .then((j: { ok: boolean; ctx?: FlowContext }) => {
+        if (!j.ok || !j.ctx) throw new Error("Could not load the CRM flow");
+        if (alive) setCtx(j.ctx);
+      })
+      .catch(() => { if (alive) setContextFailed(true); });
+    return () => { alive = false; };
+  }, [contextAttempt]);
+  return { ctx, initial: ctx && startFlow(crmIntakeFlow, ctx), contextFailed, retryContext: () => {
+    setContextFailed(false);
+    setContextAttempt(attempt => attempt + 1);
+  } };
+}
+
+function IntakeActions({ phone, lead, call, open }: { phone: string | null; lead: boolean; call: () => void; open: () => void }) {
+  return <>
+    {phone && lead && <button type="button" className="btn solid inline-flex items-center gap-[var(--space-2)]" onClick={call}>
+      <Icon name="phone" size="md" /> تماس همین حالا
+    </button>}
+    <button type="button" className="btn ghost inline-flex items-center gap-[var(--space-2)]" onClick={open}>
+      <Icon name="external-link" size="md" /> باز کردن پرونده
+    </button>
+  </>;
+}
+
+function IntakeLoading({ open,onHide,failed,retry }: { open:boolean;onHide:() => void;failed:boolean;retry:() => void }) {
+  return <BottomSheet open={open} title={TITLE} onClose={onHide} closeLabel="بستن فرم" scrollKey="loading" live>
+    {failed ? <>
+      <p role="alert">فرم باز نشد. اتصال را بررسی کنید.</p>
+      <GoButton icon="refresh" onPress={retry}>تلاش دوباره</GoButton>
+    </> : <p role="status">در حال باز کردن فرم…</p>}
+  </BottomSheet>;
 }

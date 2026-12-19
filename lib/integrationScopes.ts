@@ -21,6 +21,8 @@ export const INTEGRATION_SCOPES = {
   "events:write": "مدیریت وب‌هوک‌ها",
   "events:read": "خواندن رویدادهای شرکت",
   [PERMANENT_DELETE_SCOPE]: "حذف همیشگی رکوردها",
+  "launch:read": "مشاهده آماده‌سازی و تطبیق دوره",
+  "launch:prepare": "آماده‌سازی مانده و مدارک دوره",
   "customers:read": "جستجوی مشتریان",
   "orders:read": "مشاهدهٔ سفارش و تحویل",
   "finance:reconcile": "تطبیق حساب مشتریان",
@@ -45,6 +47,7 @@ export function mcpScopesFor(role: Role) {
 }
 
 export const MCP_SCOPES: IntegrationScope[] = [
+  "launch:read", "launch:prepare",
   "customers:read", "orders:read", "finance:reconcile", "operations:read", "payroll:read",
   "drafts:sales", "history:proposals", "history:notes", "history:sales-preview",
 ];

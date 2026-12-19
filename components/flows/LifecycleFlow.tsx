@@ -38,6 +38,7 @@ export default function LifecycleFlow({
   );
 
   const { state, setState, onSaved } = useFlowHost(lifecycleFlow, ctx, {
+    draft:{ form:"customer-lifecycle.v1",record:String(customer.id) },
     send: async (st) => {
       const res = await fetch(`/api/customers/${customer.id}/lifecycle`, {
         method: "PATCH",

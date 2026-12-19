@@ -5,6 +5,7 @@ import { MANAGE_ROLES } from "@/lib/roles";
 import { BULK_MAX } from "@/lib/bulkEdit";
 import { matchingBusinessIds } from "@/lib/repo/crm/businesses";
 import { segmentSpec } from "@/lib/repo/customerSegments";
+import { onceDraft } from "@/lib/repo/idempotency";
 import { createLead } from "@/lib/repo/crm/write";
 import { CRM_ROLES, crmErrorResponse } from "@/lib/repo/crm/http";
 import { isOneOf } from "@/lib/crm/vocab";
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ ok: true, rows, counts: sp.get("counts") === "skip" ? undefined : await viewCounts(guard.session), next_offset: nextOffset });
 }
 
-export async function POST(req: NextRequest) {
+async function post(req: NextRequest) {
   const guard = await requireRole(req, [...CRM_ROLES]);
   if (!guard.ok) return guard.response;
   const b = (await req.json().catch(() => null)) as { answers?: unknown; client_uuid?: string } | null;
@@ -39,3 +40,5 @@ export async function POST(req: NextRequest) {
     return crmErrorResponse(e);
   }
 }
+
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));

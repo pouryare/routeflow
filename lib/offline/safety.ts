@@ -58,5 +58,5 @@ export function mayQueueOffline(op: OfflineOp): boolean {
 }
 
 export function isOfflineOp(value: string): value is OfflineOp {
-  return value in OFFLINE_OPS;
+  return Object.hasOwn(OFFLINE_OPS, value);
 }

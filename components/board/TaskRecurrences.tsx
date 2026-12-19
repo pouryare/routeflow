@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { useState } from "react";
 import { Radio, RadioGroup } from "@heroui/react";
 import BottomSheet from "@/components/mobile/BottomSheet";
@@ -32,11 +34,15 @@ function describeRule(rule: string) {
 export default function TaskRecurrences({ initial, selfId }: { initial: Template[]; selfId: number }) {
   const [rows, setRows] = useState(initial);
   const [editing, setEditing] = useState<Template | "new" | null>(null);
-  const [title, setTitle] = useState("");
-  const [frequency, setFrequency] = useState<Frequency>("daily");
-  const [weekday, setWeekday] = useState("sat");
-  const [day, setDay] = useState("1");
-  const [active, setActive] = useState(true);
+  const [scheduled, value] = (editing && editing !== "new" ? editing.rrule : "daily").split(":");
+  const draft = useBusinessFormDraft("task-recurrence.v1", editing === null ? "" : editing === "new" ? "new" : String(editing.id), () => ({
+    title: editing && editing !== "new" ? editing.title : "", frequency: frequencies.find(option => option.value === scheduled)?.value ?? "daily", weekday: scheduled === "weekly" ? value : "sat", day: scheduled === "monthly" ? value : "1", active: !editing || editing === "new" || Boolean(editing.active),
+  }));
+  const [title, setTitle] = draft.field("title");
+  const [frequency, setFrequency] = draft.field("frequency");
+  const [weekday, setWeekday] = draft.field("weekday");
+  const [day, setDay] = draft.field("day");
+  const [active, setActive] = draft.field("active");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -45,12 +51,6 @@ export default function TaskRecurrences({ initial, selfId }: { initial: Template
   const rule = frequency === "daily" ? "daily" : frequency === "weekly" ? `weekly:${weekday}` : `monthly:${monthDay}`;
 
   function start(row: Template | "new") {
-    const [scheduled, value] = (row === "new" ? "daily" : row.rrule).split(":");
-    setTitle(row === "new" ? "" : row.title);
-    setFrequency(frequencies.find((option) => option.value === scheduled)?.value ?? "daily");
-    setWeekday(scheduled === "weekly" ? value : "sat");
-    setDay(scheduled === "monthly" ? value : "1");
-    setActive(row === "new" || Boolean(row.active));
     setError("");
     setMessage("");
     setEditing(row);
@@ -60,6 +60,7 @@ export default function TaskRecurrences({ initial, selfId }: { initial: Template
     event.preventDefault();
     if (editing === null || saving || !title.trim() || (frequency === "monthly" && !validDay)) return;
     const adding = editing === "new";
+    const revision = draft.revision();
     setError("");
     setSaving(true);
     try {
@@ -71,6 +72,7 @@ export default function TaskRecurrences({ initial, selfId }: { initial: Template
       if (!response.ok || !data.recurrence) throw new Error(friendlyError(data.error, "زمان‌بندی ذخیره نشد."));
       const row = data.recurrence as Template;
       setRows((current) => adding ? [...current, row] : current.map((item) => item.id === row.id ? row : item));
+      draft.clearSubmitted(revision);
       setEditing(null);
       setMessage("زمان‌بندی ذخیره شد.");
     } catch (reason) {

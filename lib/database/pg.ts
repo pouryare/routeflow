@@ -86,12 +86,19 @@ class TxConn {
   private last: Promise<unknown> = Promise.resolve();
   private readonly client: pg.PoolClient;
   private armed = false;
+  private savepointId = 0;
   constructor(client: pg.PoolClient) {
     this.client = client;
   }
 
+  private queue<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.last.then(fn);
+    this.last = next.catch(() => undefined);
+    return next;
+  }
+
   run(text: string, params?: unknown[]): Promise<pg.QueryResult> {
-    const next = this.last.then(async () => {
+    return this.queue(async () => {
       if (!this.armed) {
         await this.client.query("SAVEPOINT rf_stmt");
         this.armed = true;
@@ -106,8 +113,30 @@ class TxConn {
       await this.client.query("RELEASE SAVEPOINT rf_stmt; SAVEPOINT rf_stmt");
       return r;
     });
-    this.last = next.catch(() => undefined);
-    return next;
+  }
+
+  async savepoint<T>(fn: () => Promise<T>): Promise<T> {
+    const name = `rf_unit_${++this.savepointId}`;
+    await this.queue(async () => {
+      // Release the statement guard first so moving it cannot discard the unit savepoint.
+      if (this.armed) await this.client.query("RELEASE SAVEPOINT rf_stmt");
+      this.armed = false;
+      await this.client.query(`SAVEPOINT ${name}`);
+    });
+    try {
+      const value = await fn();
+      await this.queue(async () => {
+        await this.client.query(`RELEASE SAVEPOINT ${name}`);
+        this.armed = false;
+      });
+      return value;
+    } catch (error) {
+      await this.queue(async () => {
+        await this.client.query(`ROLLBACK TO SAVEPOINT ${name}; RELEASE SAVEPOINT ${name}`);
+        this.armed = false;
+      });
+      throw error;
+    }
   }
 }
 
@@ -189,6 +218,11 @@ export function pgDb(url: string, ready: () => Promise<void> = async () => {}): 
       } finally {
         client.release();
       }
+    },
+    async savepoint<T>(fn: () => Promise<T>): Promise<T> {
+      const inTx = txClient.getStore();
+      if (!inTx) throw new Error("A savepoint requires an open transaction");
+      return await inTx.savepoint(fn);
     },
     async close() {
       const p = pool;

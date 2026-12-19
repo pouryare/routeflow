@@ -22,13 +22,13 @@ export function usePostAction(errorFallback = "ثبت نشد؛ دوباره تل
   const [message, setMessage] = useState<ActionMessage | null>(null);
 
   const send = useCallback(
-    async (url: string, body: unknown, okText: string, method: "POST" | "PATCH" = "POST"): Promise<boolean> => {
+    async (url: string, body: unknown, okText: string, method: "POST" | "PATCH" = "POST", headers?: Record<string, string>): Promise<boolean> => {
       setBusy(true);
       setMessage(null);
       try {
         const res = await fetch(url, {
           method,
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...headers },
           body: JSON.stringify(body),
         });
         const json = await res.json().catch(() => ({}));

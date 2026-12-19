@@ -6,11 +6,11 @@ import { FieldArea } from "@/components/FieldInput";
 import { Icon } from "@/components/meridian/Icon";
 import { onLive, onLiveOpen } from "@/lib/live/client";
 import { faJalaliDateTime } from "@/lib/jalali";
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
 import { friendlyError } from "@/lib/userMessage";
 import { adjustChatRanges, MAX_CHAT_CHARS, type ChatMessage, type ChatRecord, type ChatTextStyle, type ChatRange } from "@/lib/chat";
 
 const BTN = "inline-flex min-h-[44px] items-center justify-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--border)] px-[var(--space-4)] text-[length:var(--text-sm)]";
-const newKey = () => `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
 
 function FormattedText({ body, ranges }: { body: string; ranges: ChatRange[] }) {
   return <>{ranges.map((range, index) => {
@@ -63,14 +63,16 @@ export default function RecordChat({ type, id, name }: { type: ChatRecord; id: n
   const [unread, setUnread] = useState(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [me, setMe] = useState<number | null>(null);
-  const [text, setText] = useState("");
-  const [textStyle, setTextStyle] = useState<ChatTextStyle | null>(null);
-  const [ranges, setRanges] = useState<ChatRange[]>([]);
+  const draft = useBusinessFormDraft("record-chat.v1", `${type}:${id}`, () => ({
+    text: "", textStyle: null as ChatTextStyle | null, ranges: [] as ChatRange[],
+  }));
+  const [text, setText] = draft.field("text");
+  const [textStyle, setTextStyle] = draft.field("textStyle");
+  const [ranges, setRanges] = draft.field("ranges");
   const [selection, setSelection] = useState({ start: 0, end: 0 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadState, setLoadState] = useState<"pending" | "ready" | "failed">("pending");
-  const draftKey = useRef<{ text: string; id: string } | null>(null);
   const sending = useRef(false);
   const lastId = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -161,16 +163,15 @@ export default function RecordChat({ type, id, name }: { type: ChatRecord; id: n
     const body = text.trim();
     const trimStart = text.length - text.trimStart().length;
     const bodyRanges = ranges.map((range) => ({ ...range, start: Math.max(0, range.start - trimStart), end: Math.min(body.length, range.end - trimStart) })).filter((range) => range.end > range.start);
-    const draftIdentity = JSON.stringify([body, textStyle, bodyRanges]);
-    if (draftKey.current?.text !== draftIdentity) draftKey.current = { text: draftIdentity, id: newKey() };
+    const revision = draft.revision();
     setBusy(true);
     setError(null);
-    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body, textStyle, ranges: bodyRanges, clientKey: draftKey.current.id }) }).catch(() => null);
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...draft.requestHeaders(revision) },
+      body: JSON.stringify({ body, textStyle, ranges: bodyRanges, clientKey: revision }) }).catch(() => null);
     const j = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
     setBusy(false);
     sending.current = false;
-    if (res?.ok) { draftKey.current = null; setText(""); setTextStyle(null); setRanges([]); setSelection({ start: 0, end: 0 }); void load(); }
+    if (res?.ok) { draft.clearSubmitted(revision); setSelection({ start: 0, end: 0 }); void load(); }
     else setError(friendlyError(j?.error, "ارسال نشد؛ اتصال را بررسی و دوباره تلاش کنید"));
   }
 

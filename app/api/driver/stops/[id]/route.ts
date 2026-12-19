@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { recordCodeResult } from "@/lib/repo/deliveryCode";
 import { NextRequest, NextResponse } from "next/server";
 import { isId } from "@/lib/inputChecks";
@@ -14,7 +15,7 @@ import { markStopLate, deferOwnedStop, findOwnedStop, invoiceTotal, recordStopDe
  *  increment, so a queued request that the phone could not confirm can simply be sent
  *  again -- which is what makes the offline queue possible without a dedupe table.
  */
-export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+async function recordStop(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const guard = await requireRole(req, ["field_rep", "delivery_driver"]);
   if (!guard.ok) return guard.response;
 
@@ -131,3 +132,5 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     throw e;
   }
 }
+
+export const POST = (req:NextRequest,ctx:{ params:Promise<{id:string}> }) => onceDraft(req,() => recordStop(req,ctx));

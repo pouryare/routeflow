@@ -20,6 +20,8 @@ function expose<T>(path: string, load: () => Promise<T>, scopes: Partial<Record<
   }
 }
 
+expose("launch/prepare", () => import("@/app/api/launch/prepare/route"), { GET: "launch:read", POST: "launch:prepare" });
+
 expose("crm/businesses", () => import("@/app/api/crm/businesses/route"), { GET: "customers:read", POST: "customers:write" });
 expose("crm/businesses/[id]", () => import("@/app/api/crm/businesses/[id]/route"), { GET: "customers:read", PATCH: "customers:write" });
 expose("crm/businesses/[id]/timeline", () => import("@/app/api/crm/businesses/[id]/timeline/route"), { GET: "customers:read", POST: "customers:write" });

@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { FieldInput } from "@/components/FieldInput";
 import { ProgressBar } from "@heroui/react";
 import SmartPicker from "@/components/mobile/SmartPicker";
@@ -59,14 +61,15 @@ export default function BatchesPanel({ products, canManageProducts = false }: { 
      question (no dialog, nothing moves), and only «بله» sends. */
   const [recallArmed, setRecallArmed] = useState<number | null>(null);
   const [trace, setTrace] = useState<TraceDelivery[] | null>(null);
-  const [form, setForm] = useState({
+  const draft = useBusinessFormDraft("batch-entry.v1", "new", () => ({ form: {
     product_id: "",
     batch_code: "",
     supplier_batch_ref: "",
     produced_at: "",
     expiry_date: "",
     qty_received_base: "",
-  });
+  } }));
+  const [form, setForm] = draft.field("form");
 
   const productName = useMemo(() => {
     const m = new Map(products.map((p) => [p.id, p.name]));
@@ -97,9 +100,10 @@ export default function BatchesPanel({ products, canManageProducts = false }: { 
       setError("کالا و مقدار دریافتی لازم است");
       return;
     }
+    const revision = draft.revision();
     const res = await fetch("/api/sales/batches", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...draft.requestHeaders(revision) },
       body: JSON.stringify({
         product_id: Number(form.product_id),
         batch_code: form.batch_code || null,
@@ -114,7 +118,7 @@ export default function BatchesPanel({ products, canManageProducts = false }: { 
       setError(friendlyError(body?.error, "سری ساخت ثبت نشد؛ دوباره تلاش کنید"));
       return;
     }
-    setForm((f) => ({ ...f, batch_code: "", supplier_batch_ref: "", qty_received_base: "" }));
+    draft.clearSubmitted(revision, { form: { ...form, batch_code: "", supplier_batch_ref: "", qty_received_base: "" } });
     void load();
   }
 

@@ -153,6 +153,7 @@ export default function OrderQuickFlow({
   }, [customers, who, last, today, minOrderToman]);
 
   const { state, setState, onSaved, flush } = useFlowHost(orderQuickFlow, ctx, {
+    draft:{ form:"order-quick.v1",record:String(customerId ?? "new") },
     send: async (st) => {
       const res = await fetch("/api/sales/orders", {
         method: "POST",

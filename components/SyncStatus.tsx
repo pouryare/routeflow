@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState, useCallback, useSyncExternalStore } from "react";
 import { Icon } from "@/components/meridian/Icon";
-import { getSyncEngine } from "@/lib/offline/syncEngine";
+import { bindSyncEngine, getSyncEngine, watchSyncEngine } from "@/lib/offline/syncEngine";
 import { OFFLINE_OPS } from "@/lib/offline/safety";
 import { faNum } from "@/lib/format";
 import type { OutboxRecord, OutboxStatus } from "@/lib/offline/outbox";
@@ -58,21 +58,25 @@ export function useSyncState() {
   }, []);
 
   useEffect(() => {
-    const eng = getSyncEngine();
-    let alive = true;
-    const onChange = () => {
-      void eng.outbox.list().then((list) => {
-        if (!alive) return;
-        setRecords(list);
-        setLastSynced(eng.lastSyncedAt());
-      });
+    let dispose = () => {};
+    const attach = () => {
+      dispose();
+      const eng = getSyncEngine();
+      let alive = true;
+      const onChange = () => {
+        void eng.outbox.list().then(list => {
+          if (!alive) return;
+          setRecords(list);
+          setLastSynced(eng.lastSyncedAt());
+        });
+      };
+      eng.addEventListener("change", onChange);
+      onChange();
+      dispose = () => { alive = false; eng.removeEventListener("change", onChange); };
     };
-    eng.addEventListener("change", onChange);
-    onChange();
-    return () => {
-      alive = false;
-      eng.removeEventListener("change", onChange);
-    };
+    const unwatch = watchSyncEngine(attach);
+    attach();
+    return () => { unwatch(); dispose(); };
   }, []);
 
   const pending = records.filter((r) => r.status === "held" || r.status === "pending" || r.status === "sending").length;
@@ -112,14 +116,12 @@ export function syncBadge(s: {
   return null;
 }
 
-export default function SyncStatus() {
+export default function SyncStatus({ scope }: { scope: string }) {
   const { online, records, lastSynced, pending, trouble, refresh } = useSyncState();
   const [open, setOpen] = useState(false);
 
   /* This component owns the engine's lifetime: mounted once per surface. */
-  useEffect(() => {
-    getSyncEngine().start();
-  }, []);
+  useEffect(() => bindSyncEngine(scope), [scope]);
 
   const badge = syncBadge({ online, pending, trouble });
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { Icon } from "@/components/meridian/Icon";
 
 import { useState } from "react";
@@ -10,16 +12,18 @@ import PersianDateField from "@/components/PersianDateField";
 
 export default function HistoricalReturnForm({ orderId, lines }: { orderId: number; lines: { id: number; label: string; remaining: number }[] }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"full" | "partial" | "refund">(lines.length ? "full" : "refund");
-  const [amount, setAmount] = useState("");
-  const [tax, setTax] = useState("");
-  const [payment, setPayment] = useState("");
-  const [picked, setPicked] = useState<Record<number, string>>({});
-  const [date, setDate] = useState("");
-  const [source, setSource] = useState("");
+  const draft = useBusinessFormDraft("historical-return.v1", String(orderId), () => ({
+    mode: (lines.length ? "full" : "refund") as "full" | "partial" | "refund", amount: "", tax: "", payment: "", picked: {} as Record<number, string>, date: "", source: "",
+  }));
+  const [mode, setMode] = draft.field("mode");
+  const [amount, setAmount] = draft.field("amount");
+  const [tax, setTax] = draft.field("tax");
+  const [payment, setPayment] = draft.field("payment");
+  const [picked, setPicked] = draft.field("picked");
+  const [date, setDate] = draft.field("date");
+  const [source, setSource] = draft.field("source");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
-  const [retry, setRetry] = useState<{ body: string; key: string } | null>(null);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -30,8 +34,8 @@ export default function HistoricalReturnForm({ orderId, lines }: { orderId: numb
           .map(line => ({ lineId: line.id, packs: toNumber(picked[line.id]) })),
       } : undefined };
     const body = JSON.stringify(payload);
-    const key = retry?.body === body ? retry.key : crypto.randomUUID();
-    setRetry({ body, key });
+    const revision = draft.revision();
+    const key = revision ?? crypto.randomUUID();
     setBusy(true);
     setStatus("");
     try {
@@ -40,8 +44,7 @@ export default function HistoricalReturnForm({ orderId, lines }: { orderId: numb
       });
       if (!response.ok) throw new Error((await response.json()).error);
       setStatus(mode === "refund" ? "استرداد ثبت شد" : "برگشت ثبت شد");
-      setPicked({});
-      setSource("");
+      draft.clearSubmitted(revision);
       router.refresh();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "ثبت برگشت انجام نشد");

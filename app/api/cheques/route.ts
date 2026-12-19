@@ -2,7 +2,7 @@ import { validHistoricalDay } from "@/lib/historicalEntry";
 import { LedgerError } from "@/lib/repo/ledgerCore";
 import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { boundedText, isDayWithin, isTimestampWithin } from "@/lib/inputChecks";
-import { once } from "@/lib/repo/idempotency";
+import { onceDraft } from "@/lib/repo/idempotency";
 import { parsePlace } from "@/lib/entryPlace";
 import { saveEntryPlace } from "@/lib/repo/entryPlaces";
 import { isToman } from "@/lib/money";
@@ -94,4 +94,4 @@ async function post(req: NextRequest) {
 }
 
 /** Z2: a repeat with the same Idempotency-Key returns the first answer and saves nothing. */
-export const POST = (req: NextRequest) => once(req, () => post(req));
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));

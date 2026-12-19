@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { NextRequest, NextResponse } from "next/server";
 import { requireRole } from "@/lib/session";
 import {
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ ok: true, representatives: await listWithCustomer(org) });
 }
 
-export async function POST(req: NextRequest) {
+async function post(req: NextRequest) {
   const guard = await requireRole(req, ["platform_owner", "owner", "rep_manager"]);
   if (!guard.ok) return guard.response;
 
@@ -51,3 +52,5 @@ export async function POST(req: NextRequest) {
     throw e;
   }
 }
+
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));

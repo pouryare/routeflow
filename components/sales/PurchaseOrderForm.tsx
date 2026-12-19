@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/meridian/Icon";
@@ -22,13 +24,14 @@ export default function PurchaseOrderForm({ suppliers, products }: { suppliers: 
   const router = useRouter();
   const [idem] = useState(idemKeeper);
   const [open, setOpen] = useState(false);
-  const [supplier, setSupplier] = useState("");
-  const [day, setDay] = useState("");
-  const [note, setNote] = useState("");
-  const [lines, setLines] = useState<Line[]>([]);
-  const [product, setProduct] = useState("");
-  const [qty, setQty] = useState("");
-  const [cost, setCost] = useState("");
+  const draft = useBusinessFormDraft("purchase-order.v1","new",() => ({ supplier:"",day:"",note:"",lines:[] as Line[],product:"",qty:"",cost:"" }));
+  const [supplier,setSupplier] = draft.field("supplier");
+  const [day, setDay] = draft.field("day");
+  const [note, setNote] = draft.field("note");
+  const [lines, setLines] = draft.field("lines");
+  const [product, setProduct] = draft.field("product");
+  const [qty, setQty] = draft.field("qty");
+  const [cost, setCost] = draft.field("cost");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const q = toNumber(qty) ?? 0;
@@ -41,17 +44,19 @@ export default function PurchaseOrderForm({ suppliers, products }: { suppliers: 
   }
 
   async function save(send: boolean) {
+    const revision = draft.revision();
     setBusy(true); setError(null);
     const res = await fetch("/api/sales/purchase-orders", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...idem.headers() },
+      headers: { "Content-Type": "application/json", ...(revision ? { "Idempotency-Key":revision } : idem.headers()),
+        ...(draft.scope ? { "x-routeflow-sync-scope":draft.scope } : {}) },
       body: JSON.stringify({ supplier_id: Number(supplier), expected_date: day || null, notes: note, send, lines: lines.map((l) => ({ product_id: Number(l.product_id), base_qty: l.base_qty, unit_cost_toman: l.unit_cost_toman })) }),
     }).catch(() => null);
     const j = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
     setBusy(false);
     if (!res?.ok) return setError(friendlyError(j?.error, "ثبت نشد؛ دوباره تلاش کنید"));
     idem.renew();
-    setOpen(false); setSupplier(""); setDay(""); setNote(""); setLines([]);
+    setOpen(false); draft.clearSubmitted(revision);
     router.refresh();
   }
 

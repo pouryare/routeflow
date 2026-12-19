@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import CardTable from "@/components/CardTable";
 import { FieldInput } from "@/components/FieldInput";
 import { ChipGroup } from "@/components/mobile/FilterChips";
@@ -59,8 +61,9 @@ async function fetchAll(): Promise<Loaded> {
 export default function RepDefinitions() {
   const [reps, setReps] = useState<RepRow[] | null>(null);
   const [candidates, setCandidates] = useState<WholesaleCustomer[]>([]);
-  const [customerId, setCustomerId] = useState("");
-  const [repCode, setRepCode] = useState("");
+  const draft = useBusinessFormDraft("sales-representative.v1", "new", () => ({ customerId: "", code: "" }));
+  const [customerId, setCustomerId] = draft.field("customerId");
+  const [repCode, setRepCode] = draft.field("code");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -100,17 +103,17 @@ export default function RepDefinitions() {
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (!customerId || !repCode.trim()) return;
+    const revision = draft.revision();
     setBusy(true);
     setError(null);
     const res = await fetch("/api/admin/representatives", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...draft.requestHeaders(revision) },
       body: JSON.stringify({ customer_id: Number(customerId), rep_code: repCode.trim() }),
     });
     setBusy(false);
     if (res.ok) {
-      setCustomerId("");
-      setRepCode("");
+      draft.clearSubmitted(revision);
       await load();
     } else {
       setError(friendlyError((await res.json().catch(() => null))?.error, "نماینده ثبت نشد؛ دوباره تلاش کنید"));

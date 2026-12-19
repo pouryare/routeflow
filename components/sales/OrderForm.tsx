@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { FieldInput } from "@/components/FieldInput";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -126,10 +128,15 @@ export default function OrderForm({
   const [done, flash] = useDoneFlash();
   const [error, setError] = useState<string | null>(null);
 
-  const [customerId, setCustomerId] = useState<number | null>(initialCustomerId);
-  const [belowReason, setBelowReason] = useState("");
-  const [waiveUplift, setWaiveUplift] = useState("");
-  const [orderDate, setOrderDate] = useState(() => tehranTodayIso());
+  const orderDraft = useBusinessFormDraft("order-entry.v1", String(initialCustomerId ?? "new"), () => ({
+    customerId: initialCustomerId, belowReason: "", waiveUplift: "", orderDate: tehranTodayIso(),
+    requestedMode: "soonest" as RequestedKind, requestedDate: "", sellerId: "", notes: "", channel: "",
+    discount: emptyDraft() as DiscountDraft, lines: [] as Draft[], pickProduct: "", pickPackaging: "", packs: "1",
+  }));
+  const [customerId, setCustomerId] = orderDraft.field("customerId");
+  const [belowReason, setBelowReason] = orderDraft.field("belowReason");
+  const [waiveUplift, setWaiveUplift] = orderDraft.field("waiveUplift");
+  const [orderDate, setOrderDate] = orderDraft.field("orderDate");
   /* Phase 1 (mixed-route planning): the day the customer ASKED for, which is a different
    * question from the day the slip was typed. Defaults to «soonest» — uncommitted — because
    * that is the honest state for a slip nobody has yet agreed a delivery day with the
@@ -138,15 +145,15 @@ export default function OrderForm({
    * `requestedDate` holds the concrete day; for a week offset it is derived by
    * `resolveRequestedDay` at submit time, so the stored day is always a real date and the
    * stored kind still remembers that the reader said "next week" rather than naming a day. */
-  const [requestedMode, setRequestedMode] = useState<RequestedKind>("soonest");
-  const [requestedDate, setRequestedDate] = useState("");
+  const [requestedMode, setRequestedMode] = orderDraft.field("requestedMode");
+  const [requestedDate, setRequestedDate] = orderDraft.field("requestedDate");
   const requestedWeeks = "1";
-  const [sellerId, setSellerId] = useState("");
-  const [notes, setNotes] = useState("");
-  const [channel, setChannel] = useState("");
-  const [discount, setDiscount] = useState<DiscountDraft>(emptyDraft);
+  const [sellerId, setSellerId] = orderDraft.field("sellerId");
+  const [notes, setNotes] = orderDraft.field("notes");
+  const [channel, setChannel] = orderDraft.field("channel");
+  const [discount, setDiscount] = orderDraft.field("discount");
 
-  const [lines, setLines] = useState<Draft[]>([]);
+  const [lines, setLines] = orderDraft.field("lines");
   const toast = useToast();
   /* Removing a line crumples it away; the toast brings it back to the same place (undo, not "are you sure?"). */
   const removeLine = (key: number, name: string) => {
@@ -160,9 +167,9 @@ export default function OrderForm({
       onClick: () => setLines((cur) => (cur.some((l) => l.key === key) ? cur : [...cur.slice(0, at), gone, ...cur.slice(at)])),
     });
   };
-  const [pickProduct, setPickProduct] = useState("");
-  const [pickPackaging, setPickPackaging] = useState("");
-  const [packs, setPacks] = useState("1");
+  const [pickProduct, setPickProduct] = orderDraft.field("pickProduct");
+  const [pickPackaging, setPickPackaging] = orderDraft.field("pickPackaging");
+  const [packs, setPacks] = orderDraft.field("packs");
 
   const customer = customers.find((c) => c.id === customerId) ?? null;
 
@@ -195,23 +202,21 @@ export default function OrderForm({
   const product = products.find((p) => String(p.id) === pickProduct) ?? null;
   const packaging = product?.packagings.find((k) => String(k.id) === pickPackaging) ?? null;
 
-  const resolved = useMemo(
-    () =>
-      lines.map((line) => {
-        const p = products.find((x) => x.id === line.product_id)!;
-        const k = p.packagings.find((x) => x.id === line.packaging_id)!;
-        const uplift = upliftPercentFor(line.packs, { smallPacks: k.small_packs ?? null, percent: k.small_uplift_percent ?? null }, waiveUplift !== "");
-        return {
-          ...line,
-          product: p,
-          packaging: k,
-          uplift,
-          total: roundToman(line.packs * upliftedPrice(k.price_toman ?? 0, uplift)),
-          kg: line.packs * k.qty_per_pack * p.kg_per_base_unit,
-        };
-      }),
-    [lines, products, waiveUplift]
-  );
+  const resolved = lines.flatMap((line) => {
+    const p = products.find((item) => item.id === line.product_id);
+    const k = p?.packagings.find((pack) => pack.id === line.packaging_id);
+    if (!p || !k) return [];
+    const uplift = upliftPercentFor(line.packs, { smallPacks: k.small_packs ?? null, percent: k.small_uplift_percent ?? null }, waiveUplift !== "");
+    return [{
+      ...line,
+      product: p,
+      packaging: k,
+      uplift,
+      total: roundToman(line.packs * upliftedPrice(k.price_toman ?? 0, uplift)),
+      kg: line.packs * k.qty_per_pack * p.kg_per_base_unit,
+    }];
+  });
+  const unavailableLines = resolved.length !== lines.length;
 
   const total = resolved.reduce((sum, l) => sum + l.total, 0);
   const singleLinePacks = resolved.length === 1 ? resolved[0].packs : 0;
@@ -274,7 +279,7 @@ export default function OrderForm({
   const dayLoad = loadOf && loadOf.day === resolvedRequestedDay ? loadOf : null;
 
   async function submit(allowDuplicate = false) {
-    if (!customer || lines.length === 0) return;
+    if (!customer || lines.length === 0 || unavailableLines) return;
     if (belowMin(total, minOrderToman) && !belowReason) {
       setError("جمع سفارش از حداقل کمتر است؛ دلیل را انتخاب کنید");
       return;
@@ -290,9 +295,14 @@ export default function OrderForm({
     setBusy(true);
     setError(null);
     try {
+      const revision = orderDraft.revision();
       const res = await fetch("/api/sales/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(revision ? { "Idempotency-Key": revision } : {}),
+          ...(orderDraft.scope ? { "x-routeflow-sync-scope": orderDraft.scope } : {}),
+        },
         body: JSON.stringify({
           customer_id: customer.id,
           order_date: orderDate,
@@ -322,6 +332,7 @@ export default function OrderForm({
         setError(friendlyError(json.error, "سفارش ثبت نشد؛ دوباره تلاش کنید"));
         return;
       }
+      orderDraft.clearSubmitted(revision);
       flash();
       if (json.first_today) void celebrate();
       void flyTo("/sales/orders"); // the new order flies into its tab (owner, 2026-11-05)
@@ -563,7 +574,16 @@ export default function OrderForm({
         ) : null}
       </section>
 
-      {lines.length > 0 && (
+      {unavailableLines && (
+        <div role="alert" className="rounded-[var(--radius-md)] border border-[var(--danger)] p-[var(--space-3)]">
+          <p>برخی کالاها یا بسته‌های این پیش‌نویس دیگر در دسترس نیستند.</p>
+          <button type="button" className="btn ghost inline-flex items-center gap-[var(--space-2)]"
+            onClick={() => setLines(resolved.map(({ key, product_id, packaging_id, packs, preorder }) => ({ key, product_id, packaging_id, packs, preorder })))}>
+            <Icon name="trash" size="md" /> حذف اقلام ناموجود
+          </button>
+        </div>
+      )}
+      {resolved.length > 0 && (
         <DiscountSection draft={discount} onChange={setDiscount} total={total} singleLinePacks={singleLinePacks} payers={payers} needsApproval={!canDiscountFreely} />
       )}
 
@@ -628,7 +648,7 @@ export default function OrderForm({
         <button
           type="button"
           onClick={() => submit()}
-          disabled={busy || !customer || lines.length === 0}
+          disabled={busy || !customer || lines.length === 0 || unavailableLines}
           className="inline-flex items-center justify-center gap-[var(--space-2)] rounded-[var(--radius-md)] border border-[var(--accent)] bg-[var(--accent)] px-[var(--space-5)] py-[var(--space-3)] text-[length:var(--text-base)] font-medium text-accent-ink transition-[filter,transform] duration-[var(--dur-base)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40"
         >
           <BusyIcon busy={busy} done={done} name="check" />
