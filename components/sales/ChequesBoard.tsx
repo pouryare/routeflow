@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import BooksButton from "@/components/accounting/BooksButton";
 import { FieldInput } from "@/components/FieldInput";
 import { chequeBulk, toggleId } from "@/lib/selection";
@@ -54,14 +56,15 @@ export default function ChequesBoard({ customers, canSeeBooks = false, canRecord
   const [error, setError] = useState<string | null>(null);
   /* Phone entry is the tap flow, remounted per opening; the form below stays from md up. */
   const [flow, setFlow] = useState({ key: 0, open: false });
-  const [form, setForm] = useState({
+  const localDraft = useBusinessFormDraft("cheque-entry.v1","new",() => ({ form:{
     customer_id: "",
     amount_toman: "",
     cheque_no: "",
     bank_name: "",
     due_date: tehranTodayIso(),
     received_at: tehranTodayIso(),
-  });
+  } }));
+  const [form,setForm] = localDraft.field("form");
 
   const customerName = useMemo(() => {
     const m = new Map(customers.map((c) => [c.id, c.business_name]));
@@ -79,6 +82,7 @@ export default function ChequesBoard({ customers, canSeeBooks = false, canRecord
   const today = tehranTodayIso();
 
   async function record(e: React.FormEvent) {
+    const revision = localDraft.revision();
     e.preventDefault();
     setError(null);
     const amt = toToman(form.amount_toman);
@@ -96,7 +100,8 @@ export default function ChequesBoard({ customers, canSeeBooks = false, canRecord
     }
     const res = await fetch("/api/cheques", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...idem.headers() },
+      headers: { "Content-Type": "application/json", ...(revision ? { "Idempotency-Key":revision } : idem.headers()),
+        ...(localDraft.scope ? { "x-routeflow-sync-scope":localDraft.scope } : {}) },
       body: JSON.stringify({
         customer_id: Number(form.customer_id),
         amount_toman: amt,
@@ -112,7 +117,7 @@ export default function ChequesBoard({ customers, canSeeBooks = false, canRecord
       return;
     }
     idem.renew();
-    setForm((f) => ({ ...f, amount_toman: "", cheque_no: "", bank_name: "" }));
+    localDraft.clearSubmitted(revision,{ form:{ ...form,amount_toman:"",cheque_no:"",bank_name:"" } });
     void load();
   }
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FieldInput } from "@/components/FieldInput";
 import { AnswerButton, GoButton } from "@/components/tapflow/Answer";
@@ -75,7 +77,13 @@ export default function AddLeadFlow({
   const [contextAttempt, setContextAttempt] = useState(0);
   const [contextFailed, setContextFailed] = useState(false);
   const [ctx, setCtx] = useState<FlowContext | null>(null);
-  const [state, setState] = useState<FlowState | null>(null);
+  const draft = useBusinessFormDraft("crm-intake.v1",prefillPhone ?? "new",() => ({ flow:null as FlowState | null }));
+  const [progress,setState] = draft.field("flow");
+  const [initial,setInitial] = useState<FlowState | null>(null);
+  const [saved,setSaved] = useState<FlowState | null>(null);
+  const state = saved ?? progress ?? initial;
+  const localDraft = useRef(draft);
+  useEffect(() => { localDraft.current = draft; });
   const [created, setCreated] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const saveId = useRef<string | null>(null);
@@ -87,7 +95,7 @@ export default function AddLeadFlow({
       .then((r) => r.json())
       .then((j: { ok: boolean; ctx?: FlowContext }) => {
         if (!j.ok || !j.ctx) throw new Error("Could not load the CRM flow");
-        if (alive) { setCtx(j.ctx); setState(startFlow(crmIntakeFlow, j.ctx)); }
+        if (alive) { setCtx(j.ctx); setInitial(startFlow(crmIntakeFlow, j.ctx)); }
       })
       .catch(() => { if (alive) setContextFailed(true); });
     return () => { alive = false; };
@@ -111,13 +119,15 @@ export default function AddLeadFlow({
   const persist = useCallback(async (st: FlowState, uuid: string) => {
     const id = await post(st, uuid);
     if (!id) { setFailed(true); return; }
+    setSaved(st);
+    localDraft.current.clearSubmitted(uuid);
     setCreated(id);
     onFinished(id);
     if (st.acc.handoff === "talked_now") { onHide(); onTalkedNow(id); }
   }, [post, onFinished, onHide, onTalkedNow]);
 
   const onSaved = (st: FlowState) => {
-    const uuid = crypto.randomUUID();
+    const uuid = draft.revision() ?? crypto.randomUUID();
     saveId.current = uuid;
     setFailed(false);
     if (st.acc.handoff === "talked_now") {
@@ -190,7 +200,7 @@ export default function AddLeadFlow({
         renderCustom={renderCustom}
         done={created !== null ? (
           <FlowDone key={created} chips={summaryChips(state)} next={nextLabelFor(ctx, state)} actions={actions} onReturn={onHide}
-            onAnother={() => { setCreated(null); setState(startFlow(crmIntakeFlow, ctx)); }} />
+            onAnother={() => { setSaved(null); setCreated(null); setState(startFlow(crmIntakeFlow, ctx)); }} />
         ) : failed ? (
           <>
             <p role="alert">پرونده ذخیره نشد.</p>
