@@ -2,7 +2,7 @@ import { isIsoDay } from "@/lib/inputChecks";
 import { toNumber } from "@/lib/money";
 import { openingMoney, validId, validUuid } from "./inputs";
 
-export const COMPARISON_METRICS = ["sales","receipts","deliveries","stock"] as const;
+const COMPARISON_METRICS = ["sales","receipts","deliveries","stock"] as const;
 export type Metric = typeof COMPARISON_METRICS[number];
 export const ISSUE_STATES = ["open","investigating","waiting","corrected","accepted"] as const;
 export type IssueState = typeof ISSUE_STATES[number];

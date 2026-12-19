@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { LaunchError, launchSetup, lockLaunchDraft } from "@/lib/repo/launchSetup";
 
-export type Choice = { id: string; label: string };
-export type OpeningSummary = { id: string; kind: string; value: number | null; label: string; note: string | null; corrected: number | null };
+type Choice = { id: string; label: string };
+type OpeningSummary = { id: string; kind: string; value: number | null; label: string; note: string | null; corrected: number | null };
 
 export async function launchWorkspace(org: number, user: number, owner: boolean) {
   const db = getDb();

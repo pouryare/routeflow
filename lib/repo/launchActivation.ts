@@ -46,7 +46,7 @@ export async function launchActivation(org: number, user: number, id: string, re
         ('DRAFT','PENDING_REVIEW','PENDING_CREDIT','ON_HOLD','CONFIRMED','PLANNED','READY','OUT_FOR_DELIVERY') LIMIT 1`).get(org);
       if (open) throw new LaunchError("ابتدا تکلیف سفارش‌های باز را مشخص کنید");
       await approveLaunchSetup(org,user,id,revision);
-      const archiveRecords = await capture(org,id);
+      const archiveRecords = Number(await capture(org,id));
       await db.prepare("UPDATE launch_setups SET activated_at = now(), activated_by = ? WHERE organization_id = ? AND id = ?::uuid")
         .run(user,org,id);
       await db.prepare("DELETE FROM sales_daily WHERE organization_id = ?").run(org);

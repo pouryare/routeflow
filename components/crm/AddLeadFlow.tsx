@@ -141,21 +141,10 @@ export default function AddLeadFlow({
     });
   };
 
-  if (!ctx || !state) {
-    return (
-      <BottomSheet open={open} title={TITLE} onClose={onHide} closeLabel="بستن فرم" scrollKey="loading" live>
-        {contextFailed ? (
-          <>
-            <p role="alert">فرم باز نشد. اتصال را بررسی کنید.</p>
-            <GoButton icon="refresh" onPress={() => {
-              setContextFailed(false);
-              setContextAttempt((attempt) => attempt + 1);
-            }}>تلاش دوباره</GoButton>
-          </>
-        ) : <p role="status">در حال باز کردن فرم…</p>}
-      </BottomSheet>
-    );
-  }
+  if (!ctx || !state) return <IntakeLoading open={open} onHide={onHide} failed={contextFailed} retry={() => {
+    setContextFailed(false);
+    setContextAttempt(attempt => attempt + 1);
+  }} />;
   const v = state.values;
   const acc = state.acc;
   const title = acc.current_customer === undefined ? TITLE : acc.current_customer ? "افزودن مشتری فعلی" : "افزودن سرنخ تازه";
@@ -215,4 +204,14 @@ export default function AddLeadFlow({
       />
     </BottomSheet>
   );
+}
+
+
+function IntakeLoading({ open,onHide,failed,retry }: { open:boolean;onHide:() => void;failed:boolean;retry:() => void }) {
+  return <BottomSheet open={open} title={TITLE} onClose={onHide} closeLabel="بستن فرم" scrollKey="loading" live>
+    {failed ? <>
+      <p role="alert">فرم باز نشد. اتصال را بررسی کنید.</p>
+      <GoButton icon="refresh" onPress={retry}>تلاش دوباره</GoButton>
+    </> : <p role="status">در حال باز کردن فرم…</p>}
+  </BottomSheet>;
 }

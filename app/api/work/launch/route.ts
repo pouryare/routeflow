@@ -1,3 +1,4 @@
+import { isCompanyOwner } from "@/lib/roles";
 import { NextRequest, NextResponse } from "next/server";
 import { cutoverInstant, openingEntry, validId, validUuid } from "@/lib/launch/inputs";
 import { launchActivation } from "@/lib/repo/launchActivation";
@@ -15,7 +16,7 @@ const forbidden = () => NextResponse.json({ ok: false }, { status: 403 });
 export async function GET(req: NextRequest) {
   const session = await getSession(req);
   if (!session || session.actorId !== undefined) return forbidden();
-  const org = session.organizationId, owner = session.role === "owner";
+  const org = session.organizationId, owner = isCompanyOwner(session.role);
   const kind = req.nextUrl.searchParams.get("archiveKind");
   if (kind === null) return NextResponse.json({ ok: true, ...await launchWorkspace(org,session.user.id,owner) });
   if (!owner) return forbidden();
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const session = await getSession(req);
   if (!session || session.actorId !== undefined) return forbidden();
-  const org = session.organizationId, by = session.user.id, owner = session.role === "owner";
+  const org = session.organizationId, by = session.user.id, owner = isCompanyOwner(session.role);
   const body = await req.json().catch(() => null) as Record<string,unknown> | null;
   if (!body || Array.isArray(body)) return invalid();
   try {

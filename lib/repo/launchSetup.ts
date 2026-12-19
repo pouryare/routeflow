@@ -5,7 +5,7 @@ import type { OpeningEntry } from "@/lib/launch/inputs";
 
 export class LaunchError extends Error {}
 
-export interface LaunchSetup {
+interface LaunchSetup {
   id: string;
   cutoverAt: Date | string;
   revision: number;

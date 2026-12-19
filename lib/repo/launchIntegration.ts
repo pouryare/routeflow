@@ -1,3 +1,4 @@
+import { isCompanyOwner } from "@/lib/roles";
 import type { Session } from "@/lib/session";
 import { isIsoDay } from "@/lib/inputChecks";
 import { weekStart, historyEvidence, observation } from "@/lib/launch/reconciliation";
@@ -6,8 +7,8 @@ import { stageLaunchEvidence } from "@/lib/repo/launchHistory";
 import { launchComparisonRows,liveComparisonFigures,saveLaunchComparison } from "@/lib/repo/launchReconciliation";
 import { LaunchError,launchSetup,stageOpeningEntry } from "@/lib/repo/launchSetup";
 
-export function requireLaunchOwner(session:Session) {
-  if (session.role !== "owner" || session.actorId !== undefined) throw new LaunchError("مالک شرکت باید این عملیات را انجام دهد");
+function requireLaunchOwner(session:Session) {
+  if (!isCompanyOwner(session.role) || session.actorId !== undefined) throw new LaunchError("مالک شرکت باید این عملیات را انجام دهد");
 }
 
 export async function launchIntegrationRead(session:Session, through?:unknown) {

@@ -1,3 +1,4 @@
+import { isCompanyOwner } from "@/lib/roles";
 import { NextRequest,NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { validId,validUuid } from "@/lib/launch/inputs";
@@ -16,7 +17,7 @@ const forbidden = () => NextResponse.json({ ok:false },{ status:403 });
 export async function GET(req:NextRequest) {
   const session = await getSession(req);
   if (!session || session.actorId !== undefined) return forbidden();
-  const org = session.organizationId, by = session.user.id, owner = session.role === "owner";
+  const org = session.organizationId, by = session.user.id, owner = isCompanyOwner(session.role);
   const issue = req.nextUrl.searchParams.get("issue");
   try {
     if (issue !== null) {
@@ -45,7 +46,7 @@ export async function GET(req:NextRequest) {
 export async function POST(req:NextRequest) {
   const session = await getSession(req);
   if (!session || session.actorId !== undefined) return forbidden();
-  const org = session.organizationId, by = session.user.id, owner = session.role === "owner";
+  const org = session.organizationId, by = session.user.id, owner = isCompanyOwner(session.role);
   const body = await req.json().catch(() => null) as Record<string,unknown> | null;
   if (!body || Array.isArray(body)) return invalid();
   try {

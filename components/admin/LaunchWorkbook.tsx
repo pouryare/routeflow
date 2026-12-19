@@ -1,5 +1,6 @@
 "use client";
 
+import { useDraftFile } from "@/lib/useDraftFile";
 import { useState } from "react";
 import { sendUpload } from "@/lib/uploads/send";
 import { faNum } from "@/lib/format";
@@ -9,14 +10,16 @@ import type { OpeningEntry } from "@/lib/launch/inputs";
 type Preview = { fingerprint:string; revision:number; count:number; issues:string[]; rows:OpeningEntry[] };
 
 export default function LaunchWorkbook({ setupId,onStaged }: { setupId:string; onStaged:() => Promise<void> }) {
-  const [file,setFile] = useState<File | null>(null);
+  const localFile = useDraftFile("launch-workbook.v1",setupId);
+  const file = localFile.selection?.file;
   const [preview,setPreview] = useState<Preview | null>(null);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState("");
   const path = "/api/work/launch/workbook";
 
   async function upload(stage:boolean) {
-    if (!file || busy || (stage && !preview)) return;
+    if (!file || !localFile.selection || busy || (stage && !preview)) return;
+    const revision = localFile.selection.revision;
     setBusy(true);
     setMessage("");
     try {
@@ -31,7 +34,7 @@ export default function LaunchWorkbook({ setupId,onStaged }: { setupId:string; o
       const response = await sendUpload(path,form);
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.ok) { setMessage(friendlyError(result?.error,"فایل ثبت نشد")); return; }
-      if (stage) { setFile(null); setPreview(null); setMessage(`${faNum(result.count)} ردیف آماده بررسی شد`); await onStaged(); }
+      if (stage) { await localFile.clear(revision); setPreview(null); setMessage(`${faNum(result.count)} ردیف آماده بررسی شد`); await onStaged(); }
       else setPreview(result);
     } catch { setMessage("ارسال فایل انجام نشد"); }
     finally { setBusy(false); }
@@ -41,9 +44,12 @@ export default function LaunchWorkbook({ setupId,onStaged }: { setupId:string; o
     <div className="grid gap-2">
       <a className="btn ghost touch justify-self-start" href={`${path}?setupId=${setupId}`}>دانلود قالب و شناسه‌ها</a>
       <label className="grid gap-1">فایل اکسل<input type="file" accept=".xlsx" disabled={busy} onChange={e => {
-        setFile(e.target.files?.[0] ?? null); setPreview(null); e.target.value="";
+        const chosen = e.target.files?.[0];
+        if (chosen) void localFile.choose(chosen);
+        setPreview(null); e.target.value="";
       }} /></label>
       {file && <span>{file.name}</span>}
+      {localFile.message && <p role="status">{localFile.message}</p>}
       <button type="button" className="btn ghost touch justify-self-start" disabled={busy || !file} onClick={() => void upload(false)}>پیش‌نمایش فایل</button>
       {preview && <>
         <p>{faNum(preview.count)} ردیف خوانده شد</p>

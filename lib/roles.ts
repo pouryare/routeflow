@@ -83,6 +83,7 @@ export const PIN_POOL_ROLES: Role[] = [...MANAGE_ROLES, "rep_manager"];
  *
  *  Kept separate rather than folded in so a future sweep cannot make the same swap: the
  *  name says which is which, and `OWNER_ROLES` reads as owner-only at the call site. */
+const COMPANY_OWNER_ROLES: readonly Role[] = ["owner"];
 export const OWNER_ROLES: Role[] = ["platform_owner", "owner"];
 
 /** H3: who reads every accounting page and may post, reverse and close: the owners and the accountant.
@@ -104,6 +105,7 @@ export const isAccountantPath = (pathname: string) => {
  *  this exists to prevent: it is correct for everything except `platform_owner`, who is a
  *  strict superset and would be locked out of the accounting section by a gate that reads
  *  right, tests green, and looks deliberate. */
+export const isCompanyOwner = (role: string) => COMPANY_OWNER_ROLES.some(owner => owner === role);
 export const isOwner = (role: string) => OWNER_ROLES.some((ownerRole) => ownerRole === role);
 export const isDeputy = (role: string) => role === "rep_manager";
 

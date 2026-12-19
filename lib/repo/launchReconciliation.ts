@@ -163,7 +163,7 @@ export async function launchInvestigationDetails(org: number,issue: string,assig
       WHERE m.organization_id = t.org AND m.facility_id = t.facility AND m.product_id = t.product
         AND left(m.occurred_at,10) BETWEEN (t.at::date-1)::text AND (t.at::date+1)::text
       ORDER BY abs(abs(m.base_qty)-t.qty),m.occurred_at DESC,m.id LIMIT 12
-    `).all(org,row.facility,row.product,row.at?.toISOString(),row.diff);
+    `).all(org,row.facility,row.product,row.at?.toISOString() ?? null,row.diff);
     return { history,suggestions };
   }
   return { history,suggestions:[] };
