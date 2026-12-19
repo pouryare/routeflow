@@ -5,6 +5,7 @@ import { ChipGroup } from "@/components/mobile/FilterChips";
 import SmartPicker from "@/components/mobile/SmartPicker";
 import KeypadField from "@/components/mobile/KeypadField";
 import { planToEditable, type PlanSource } from "@/lib/commission/copyPlan";
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
 import { usePostAction } from "@/lib/usePostAction";
 import { tehranTodayIso } from "@/lib/jalali";
 import { useMemo, useState } from "react";
@@ -95,20 +96,21 @@ export default function CommissionEditor({
   const router = useRouter();
   const { busy, message, send } = usePostAction("تنظیمات پورسانت ثبت نشد؛ دوباره تلاش کنید");
   const [payDone, flashPay] = useDoneFlash();
-  const [rateKind, setRateKind] = useState<Kind>("sales");
-  const [payKind, setPayKind] = useState<Kind>("sales");
-
   const today = () => tehranTodayIso();
   const peopleFor = (k: Kind) => (k === "sales" ? sellers : k === "driver" ? drivers : managers);
   const idFieldFor = (k: Kind) => (k === "sales" ? "salesperson_user_id" : k === "driver" ? "driver_user_id" : "manager_user_id");
 
-  const [rateSeller, setRateSeller] = useState("");
-  const [rateValue, setRateValue] = useState("");
-  const [rateFrom, setRateFrom] = useState(today);
+  const rateDraft = useBusinessFormDraft("commission-rate.v1", "new", () => ({ kind: "sales" as Kind, person: "", amount: "", from: today() }));
+  const [rateKind, setRateKind] = rateDraft.field("kind");
+  const [rateSeller, setRateSeller] = rateDraft.field("person");
+  const [rateValue, setRateValue] = rateDraft.field("amount");
+  const [rateFrom, setRateFrom] = rateDraft.field("from");
 
-  const [paySeller, setPaySeller] = useState("");
-  const [payAmount, setPayAmount] = useState("");
-  const [payOn, setPayOn] = useState(today);
+  const paymentDraft = useBusinessFormDraft("commission-payment.v1", "new", () => ({ kind: "sales" as Kind, person: "", amount: "", day: today() }));
+  const [payKind, setPayKind] = paymentDraft.field("kind");
+  const [paySeller, setPaySeller] = paymentDraft.field("person");
+  const [payAmount, setPayAmount] = paymentDraft.field("amount");
+  const [payOn, setPayOn] = paymentDraft.field("day");
 
   const parsedRate = rateKind === "manager" ? toPercent(rateValue) : toToman(rateValue);
   const rateValid =
@@ -225,6 +227,7 @@ export default function CommissionEditor({
           onSubmit={async (e) => {
             e.preventDefault();
             if (!rateValid || parsedRate === null) return;
+            const revision = rateDraft.revision();
             const ok = await send(
               "/api/sales/commission/" + (rateKind === "manager" ? "manager-overrides" : "rates"),
               rateKind === "manager"
@@ -232,7 +235,7 @@ export default function CommissionEditor({
                 : { kind: rateKind, [idFieldFor(rateKind)]: rateSeller === "" ? null : Number(rateSeller), rate_per_kg_toman: parsedRate, valid_from: rateFrom },
               "نرخ تازه ثبت شد"
             );
-            if (ok) setRateValue("");
+            if (ok) rateDraft.clearSubmitted(revision, { kind: rateKind, person: rateSeller, amount: "", from: rateFrom });
           }}
         >
           <div>
@@ -297,13 +300,14 @@ export default function CommissionEditor({
           onSubmit={async (e) => {
             e.preventDefault();
             if (parsedPay === null || paySeller === "") return;
+            const revision = paymentDraft.revision();
             const ok = await send(
               "/api/sales/commission/payments",
               { kind: payKind, [idFieldFor(payKind)]: Number(paySeller), amount_toman: parsedPay, paid_on: payOn },
               "پرداخت ثبت شد"
             );
             if (ok) {
-              setPayAmount("");
+              paymentDraft.clearSubmitted(revision, { kind: payKind, person: paySeller, amount: "", day: payOn });
               flashPay();
             }
           }}
