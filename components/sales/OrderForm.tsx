@@ -1,5 +1,7 @@
 "use client";
 
+import { useBusinessFormDraft } from "@/lib/useFormDraft";
+
 import { FieldInput } from "@/components/FieldInput";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -126,10 +128,15 @@ export default function OrderForm({
   const [done, flash] = useDoneFlash();
   const [error, setError] = useState<string | null>(null);
 
-  const [customerId, setCustomerId] = useState<number | null>(initialCustomerId);
-  const [belowReason, setBelowReason] = useState("");
-  const [waiveUplift, setWaiveUplift] = useState("");
-  const [orderDate, setOrderDate] = useState(() => tehranTodayIso());
+  const orderDraft = useBusinessFormDraft("order-entry.v1", String(initialCustomerId ?? "new"), () => ({
+    customerId: initialCustomerId, belowReason: "", waiveUplift: "", orderDate: tehranTodayIso(),
+    requestedMode: "soonest" as RequestedKind, requestedDate: "", sellerId: "", notes: "", channel: "",
+    discount: emptyDraft() as DiscountDraft, lines: [] as Draft[], pickProduct: "", pickPackaging: "", packs: "1",
+  }));
+  const [customerId, setCustomerId] = orderDraft.field("customerId");
+  const [belowReason, setBelowReason] = orderDraft.field("belowReason");
+  const [waiveUplift, setWaiveUplift] = orderDraft.field("waiveUplift");
+  const [orderDate, setOrderDate] = orderDraft.field("orderDate");
   /* Phase 1 (mixed-route planning): the day the customer ASKED for, which is a different
    * question from the day the slip was typed. Defaults to «soonest» — uncommitted — because
    * that is the honest state for a slip nobody has yet agreed a delivery day with the
@@ -138,15 +145,15 @@ export default function OrderForm({
    * `requestedDate` holds the concrete day; for a week offset it is derived by
    * `resolveRequestedDay` at submit time, so the stored day is always a real date and the
    * stored kind still remembers that the reader said "next week" rather than naming a day. */
-  const [requestedMode, setRequestedMode] = useState<RequestedKind>("soonest");
-  const [requestedDate, setRequestedDate] = useState("");
+  const [requestedMode, setRequestedMode] = orderDraft.field("requestedMode");
+  const [requestedDate, setRequestedDate] = orderDraft.field("requestedDate");
   const requestedWeeks = "1";
-  const [sellerId, setSellerId] = useState("");
-  const [notes, setNotes] = useState("");
-  const [channel, setChannel] = useState("");
-  const [discount, setDiscount] = useState<DiscountDraft>(emptyDraft);
+  const [sellerId, setSellerId] = orderDraft.field("sellerId");
+  const [notes, setNotes] = orderDraft.field("notes");
+  const [channel, setChannel] = orderDraft.field("channel");
+  const [discount, setDiscount] = orderDraft.field("discount");
 
-  const [lines, setLines] = useState<Draft[]>([]);
+  const [lines, setLines] = orderDraft.field("lines");
   const toast = useToast();
   /* Removing a line crumples it away; the toast brings it back to the same place (undo, not "are you sure?"). */
   const removeLine = (key: number, name: string) => {
@@ -160,9 +167,9 @@ export default function OrderForm({
       onClick: () => setLines((cur) => (cur.some((l) => l.key === key) ? cur : [...cur.slice(0, at), gone, ...cur.slice(at)])),
     });
   };
-  const [pickProduct, setPickProduct] = useState("");
-  const [pickPackaging, setPickPackaging] = useState("");
-  const [packs, setPacks] = useState("1");
+  const [pickProduct, setPickProduct] = orderDraft.field("pickProduct");
+  const [pickPackaging, setPickPackaging] = orderDraft.field("pickPackaging");
+  const [packs, setPacks] = orderDraft.field("packs");
 
   const customer = customers.find((c) => c.id === customerId) ?? null;
 
@@ -290,9 +297,14 @@ export default function OrderForm({
     setBusy(true);
     setError(null);
     try {
+      const revision = orderDraft.revision();
       const res = await fetch("/api/sales/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(revision ? { "Idempotency-Key": revision } : {}),
+          ...(orderDraft.scope ? { "x-routeflow-sync-scope": orderDraft.scope } : {}),
+        },
         body: JSON.stringify({
           customer_id: customer.id,
           order_date: orderDate,
@@ -322,6 +334,7 @@ export default function OrderForm({
         setError(friendlyError(json.error, "سفارش ثبت نشد؛ دوباره تلاش کنید"));
         return;
       }
+      orderDraft.clearSubmitted(revision);
       flash();
       if (json.first_today) void celebrate();
       void flyTo("/sales/orders"); // the new order flies into its tab (owner, 2026-11-05)

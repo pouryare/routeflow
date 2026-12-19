@@ -2,7 +2,7 @@ import { validHistoricalDay } from "@/lib/historicalEntry";
 import { recordHistoricalReceipt } from "@/lib/repo/historicalReceipts";
 import { LedgerError } from "@/lib/repo/ledgerCore";
 import { compressedJson } from "@/lib/httpCache";
-import { onceAtomic } from "@/lib/repo/idempotency";
+import { onceDraft } from "@/lib/repo/idempotency";
 import { NextRequest, NextResponse } from "next/server";
 import { parsePlace } from "@/lib/entryPlace";
 import { entryPlacesFor, saveEntryPlace } from "@/lib/repo/entryPlaces";
@@ -170,4 +170,4 @@ async function post(req: NextRequest) {
 }
 
 /** Z2: a repeat with the same Idempotency-Key returns the first answer and saves nothing. */
-export const POST = (req: NextRequest) => onceAtomic(req, () => post(req));
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));

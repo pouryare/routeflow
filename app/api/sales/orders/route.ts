@@ -1,3 +1,4 @@
+import { onceDraft } from "@/lib/repo/idempotency";
 import { historicalDateRefusal } from "@/lib/historicalEntryHttp";
 import { compressedJson } from "@/lib/httpCache";
 import { cleanReason } from "@/lib/minOrder";
@@ -83,7 +84,7 @@ export async function GET(req: NextRequest) {
   return compressedJson(req, { ok: true, orders, products, prices, usual, recent_open, onboarding });
 }
 
-export async function POST(req: NextRequest) {
+async function post(req: NextRequest) {
   const guard = await requireRole(req, [...CAN_SELL]);
   if (!guard.ok) return guard.response;
   const session = guard.session;
@@ -225,3 +226,5 @@ export async function POST(req: NextRequest) {
     throw e;
   }
 }
+
+export const POST = (req: NextRequest) => onceDraft(req, () => post(req));
