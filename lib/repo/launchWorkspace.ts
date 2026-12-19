@@ -8,7 +8,7 @@ export type OpeningSummary = { id: string; kind: string; value: number | null; l
 export async function launchWorkspace(org: number, user: number, owner: boolean) {
   const db = getDb();
   const setup = await launchSetup(org);
-  if (!setup || (!owner && setup.activatedAt)) return { setup: null };
+  if (!setup) return { setup: null };
   const access = [org, setup.id, owner, user] as const;
   const [customers, facilities, products, packaging, staff, entries, archive, assignments] = await Promise.all([
     db.prepare(`WITH t AS (SELECT ?::bigint AS org, ?::uuid AS setup, ?::boolean AS owner, ?::bigint AS actor)

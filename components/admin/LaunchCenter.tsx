@@ -208,7 +208,7 @@ export default function LaunchCenter({ owner = false, staging = false }: { owner
   }
 
   const book = data?.setup ? data as Book : null;
-  if (!owner && (!book || (!book.customers.length && !book.facilities.length))) return null;
+  if (!owner && (!book || book.setup.activatedAt || (!book.customers.length && !book.facilities.length))) return null;
   const setup = book?.setup;
   return <section className="card mb-4 grid gap-3 p-4">
     <SectionHead title={owner ? "مرکز شروع دوره عملیاتی" : "شمارش و مانده‌های واگذارشده"} />

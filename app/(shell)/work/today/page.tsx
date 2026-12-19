@@ -1,3 +1,4 @@
+import LaunchReconciliation from "@/components/admin/LaunchReconciliation";
 import LaunchCenter from "@/components/admin/LaunchCenter";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -105,7 +106,10 @@ export default async function SalesTodayPage() {
         )}
       </div>
 
-      {session.actorId === undefined && <LaunchCenter />}
+      {session.actorId === undefined && <>
+        <LaunchCenter />
+        <LaunchReconciliation />
+      </>}
 
       <BriefingHero
         data={data}

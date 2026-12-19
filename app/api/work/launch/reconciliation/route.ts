@@ -33,7 +33,7 @@ export async function GET(req:NextRequest) {
       owner ? liveComparisonFigures(org,weekStart(day),day) : null,
       owner ? launchReminderPreferences(org,by) : null,
       owner ? launchHistory(org,setup.id) : null,
-      owner ? launchWorkspace(org,by,true) : null,
+      launchWorkspace(org,by,owner),
     ]);
     return NextResponse.json({ ok:true,active:true,setupId:setup.id,rows,figures,weekly,prefs,history,book });
   } catch (error) {
