@@ -1112,6 +1112,135 @@ export interface KpiSnapshots {
   value: number;
 }
 
+export interface LaunchArchiveRecords {
+  organization_id: number;
+  record_data: Json;
+  record_key: string;
+  record_kind: string;
+  setup_id: string;
+}
+
+export interface LaunchAssignments {
+  assigned_by: number;
+  assignee_id: number;
+  customer_id: number | null;
+  facility_id: number | null;
+  id: string;
+  organization_id: number;
+  setup_id: string;
+}
+
+export interface LaunchComparisons {
+  assigned_to: number | null;
+  business_day: Timestamp;
+  counted_at: Timestamp | null;
+  expected: Numeric;
+  facility_id: number | null;
+  id: string;
+  metric: string;
+  observed: Numeric;
+  organization_id: number;
+  period: Generated<string>;
+  product_id: number | null;
+  recorded_at: Generated<Timestamp>;
+  recorded_by: number;
+  setup_id: string;
+  source: string;
+  status: Generated<string>;
+}
+
+export interface LaunchCreditAllocations {
+  amount_toman: number;
+  customer_id: number;
+  order_id: number;
+  organization_id: number;
+  setup_id: string;
+}
+
+export interface LaunchHistoryEvidence {
+  business_day: Timestamp;
+  customer_id: number | null;
+  decision_note: string | null;
+  evidence: string;
+  facility_id: number | null;
+  id: string;
+  kind: string;
+  organization_id: number;
+  product_id: number | null;
+  reference: string;
+  reviewed_at: Timestamp | null;
+  reviewed_by: number | null;
+  setup_id: string;
+  signed_qty: Numeric;
+  status: Generated<string>;
+  submitted_at: Generated<Timestamp>;
+  submitted_by: number;
+}
+
+export interface LaunchInvestigationEvents {
+  actor: number;
+  assignee: number | null;
+  comparison_id: string;
+  evidence: string | null;
+  id: string;
+  note: string;
+  occurred_at: Generated<Timestamp>;
+  organization_id: number;
+  status: string;
+}
+
+export interface LaunchOpeningCorrections {
+  after_qty: Numeric;
+  before_qty: Numeric;
+  id: string;
+  opening_id: string;
+  organization_id: number;
+  reason: string;
+  recorded_at: Generated<Timestamp>;
+  recorded_by: number;
+  setup_id: string;
+}
+
+export interface LaunchOpeningEntries {
+  counted_at: Timestamp | null;
+  customer_id: number | null;
+  entered_at: Generated<Timestamp>;
+  entered_by: number;
+  facility_id: number | null;
+  id: string;
+  kind: string;
+  note: string | null;
+  organization_id: number;
+  product_id: number | null;
+  quantity: Numeric | null;
+  setup_id: string;
+}
+
+export interface LaunchReconciliationPreferences {
+  daily_time: string | null;
+  organization_id: number;
+  push_enabled: Generated<boolean>;
+  user_id: number;
+  weekly_day: number | null;
+  weekly_time: string | null;
+}
+
+export interface LaunchSetups {
+  activated_at: Timestamp | null;
+  activated_by: number | null;
+  activation_result: Json | null;
+  approved_at: Timestamp | null;
+  approved_by: number | null;
+  created_at: Generated<Timestamp>;
+  created_by: number;
+  cutover_at: Timestamp;
+  id: string;
+  organization_id: number;
+  retained_customers: ArrayType<number> | null;
+  revision: Generated<number>;
+  selected_products: Generated<ArrayType<number>>;
+}
+
 export interface LeadImportItems {
   address: string | null;
   duplicate_name: string | null;
@@ -2757,6 +2886,16 @@ export interface DB {
   journals: Journals;
   kpi_definitions: KpiDefinitions;
   kpi_snapshots: KpiSnapshots;
+  launch_archive_records: LaunchArchiveRecords;
+  launch_assignments: LaunchAssignments;
+  launch_comparisons: LaunchComparisons;
+  launch_credit_allocations: LaunchCreditAllocations;
+  launch_history_evidence: LaunchHistoryEvidence;
+  launch_investigation_events: LaunchInvestigationEvents;
+  launch_opening_corrections: LaunchOpeningCorrections;
+  launch_opening_entries: LaunchOpeningEntries;
+  launch_reconciliation_preferences: LaunchReconciliationPreferences;
+  launch_setups: LaunchSetups;
   lead_import_items: LeadImportItems;
   lead_import_jobs: LeadImportJobs;
   lead_list_items: LeadListItems;
