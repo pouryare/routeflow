@@ -7,7 +7,7 @@ import { runPillOf } from "@/lib/runPill";
 import { useRouter } from "next/navigation";
 import type { RunDetail, RunStop } from "@/lib/delivery";
 import { faToman, faNum } from "@/lib/format";
-import { flush, queueSize, sendDelivery, subscribe } from "@/lib/deliveryQueue";
+import { queueSize, subscribe } from "@/lib/deliveryQueue";
 import { buildReceipt } from "@/lib/deliveryReceipt";
 import DeliveryFlow from "@/components/flows/DeliveryFlow";
 import SwipeRow from "@/components/mobile/SwipeRow";
@@ -17,6 +17,8 @@ import { stopAtDoor } from "@/lib/arrival";
 import ReceiptPrinter from "@/components/sales/ReceiptPrinter";
 import type { InvoiceVia } from "@/lib/invoiceSent";
 import type { ReceiptData } from "@/lib/receiptLayout";
+import { useDraftScope } from "@/lib/useFormDraft";
+import { DRAFT_ACK,type DraftRevision } from "@/lib/offline/draftStorage";
 import { useHydrated } from "@/lib/useHydrated";
 import { tehranParts } from "@/lib/crm/due";
 import { tehranTodayIso } from "@/lib/jalali";
@@ -94,20 +96,17 @@ export default function DriverRun({
   // Both read through useSyncExternalStore: they are external state, and setting them
   // from an effect would cost an extra render pass every time the signal flickers.
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
-  const pending = useSyncExternalStore(subscribe, queueSize, () => 0);
+  const scope = useDraftScope();
+  const pending = useSyncExternalStore(subscribe,() => scope ? queueSize(scope) : 0,() => 0);
 
   useEffect(() => {
-    // Flush when the connection is up, including once on mount -- the phone may have
-    // regained signal while the app was closed.
-    if (!online) return;
-    let cancelled = false;
-    void flush(sendDelivery).then(({ sent }) => {
-      if (sent > 0 && !cancelled) router.refresh();
-    });
-    return () => {
-      cancelled = true;
+    if (!scope) return;
+    const onAck = (event:Event) => {
+      if ((event as CustomEvent<DraftRevision>).detail.key.startsWith(`routeflow.draft.driver-stop.v1:${scope}:`)) router.refresh();
     };
-  }, [online, router]);
+    window.addEventListener(DRAFT_ACK,onAck);
+    return () => window.removeEventListener(DRAFT_ACK,onAck);
+  },[router,scope]);
 
   return (
     <div className="flex flex-col gap-[var(--space-3)]">

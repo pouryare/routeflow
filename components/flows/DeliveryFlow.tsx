@@ -1,5 +1,7 @@
 "use client";
 
+import { useDraftScope } from "@/lib/useFormDraft";
+import { OUTBOX_HOLD_MS } from "@/lib/offline/constants";
 import { useMemo } from "react";
 import { Icon } from "@/components/meridian/Icon";
 import TapFlow from "@/components/tapflow/TapFlow";
@@ -81,21 +83,23 @@ export default function DeliveryFlow({
 }) {
   const ctx = useMemo(() => contextFor(stop, failReasons), [stop, failReasons]);
 
-  const { state, setState, onSaved, flush } = useFlowHost(deliveryFlow, ctx, {
-    send: async (st) => {
+  const scope = useDraftScope();
+  const { state, setState, onSaved, flush,draft } = useFlowHost(deliveryFlow, ctx, {
+    ...(stop.id > 0 ? { draft:{ form:"driver-stop.v1",record:String(stop.id),replay:true } } : {}),
+    send: async (st,submission) => {
       const body = deliveryPayload(ctx, st);
       let res: Response;
       try {
-        res = await sendDelivery(stop.id, body);
+        res = await sendDelivery(stop.id,body,scope ?? undefined,submission?.revision);
       } catch {
         return { ok: false, error: QUEUED }; // no signal: stays queued, retried on reconnect
       }
       if (res.ok) {
-        dequeue(stop.id);
+        if (scope) dequeue(stop.id,scope,submission?.revision);
         return { ok: true };
       }
       if (res.status >= 400 && res.status < 500) {
-        dequeue(stop.id); // the server refused the content; replaying it forever would help nobody
+        if (scope) dequeue(stop.id,scope,submission?.revision); // the server refused the content; replaying it forever would help nobody
         const json = (await res.json().catch(() => ({}))) as { error?: string };
         return { ok: false, error: json.error ?? REFUSED };
       }
@@ -105,13 +109,15 @@ export default function DeliveryFlow({
     failure: REFUSED,
     onFinished: onRecorded,
     onReopen: () => {
-      dequeue(stop.id);
+      if (scope) dequeue(stop.id,scope);
       onReopen?.();
     },
   });
 
   const save = (st: FlowState) => {
-    enqueue({ stopId: stop.id, body: deliveryPayload(ctx, st), recordedAt: new Date().toISOString() });
+    const revision = draft.revision();
+    if (scope && draft.key && revision) enqueue({ stopId:stop.id,body:deliveryPayload(ctx,st),recordedAt:new Date().toISOString(),
+      draft:{ key:draft.key,revision },sendAfter:Date.now()+OUTBOX_HOLD_MS },scope);
     onSaved(st);
   };
 

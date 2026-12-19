@@ -1,3 +1,4 @@
+import { flush as flushDeliveries,sendDelivery } from "@/lib/deliveryQueue";
 /** The sync engine: wakes on the usual triggers, drains the outbox to /api/sync/push,
  *  folds the results back, then pulls /api/sync/pull and writes the snapshot.
  *
@@ -5,13 +6,13 @@
  *  applyResults, uuidv7, clock) is pure and covered.
  */
 
-import { acknowledgeDraft } from "./draftStorage";
+import { acknowledgeDraft, type DraftRevision } from "./draftStorage";
 import { Outbox } from "./outbox";
 import type { MutationResult } from "./outbox";
 import { IdbOutboxStore } from "./idbStore";
-import { noteServerTime } from "./net";
+import { currentSkew, matchOfflineOp, noteServerTime } from "./net";
 import { snapshotDeletes } from "./snapshotDeletes";
-import { SYNC_INTERVAL_MS } from "./constants";
+import { OUTBOX_HOLD_MS, SYNC_INTERVAL_MS } from "./constants";
 
 interface PushResponse {
   ok: boolean;
@@ -124,6 +125,17 @@ export class SyncEngine extends EventTarget {
     this.dispatchEvent(new Event("change"));
   }
 
+  async queueDraft(url: string, payload: Record<string,unknown>, draft: DraftRevision) {
+    const op = matchOfflineOp(url);
+    if (!op || !this.scope || !this.controller || !draft.key.includes(`:${this.scope}:`)) return false;
+    const record = await this.outbox.enqueue(op,payload,{ draft,clock_skew_ms:currentSkew() });
+    if (this.store.memoryOnly) { await this.store.remove(record.id); return false; }
+    if (record.status === "applied") acknowledgeDraft(draft);
+    this.emitChange();
+    if (navigator.onLine) window.setTimeout(() => void this.runCycle().catch(() => {}),OUTBOX_HOLD_MS + 100);
+    return true;
+  }
+
   private localKey(key: string): string {
     return `${key}:${this.scope}`;
   }
@@ -134,6 +146,10 @@ export class SyncEngine extends EventTarget {
     const headers = { "x-routeflow-sync-scope": this.scope };
     this.running = true;
     try {
+      for (const record of await this.store.all()) {
+        if (record.status === "applied" && record.draft) acknowledgeDraft(record.draft);
+      }
+      await flushDeliveries(sendDelivery,this.scope,signal);
       await this.outbox.releaseHeld();
       const batch = await this.outbox.nextBatch();
       if (batch.length > 0) {

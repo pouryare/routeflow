@@ -1,4 +1,4 @@
-import { accountScope } from "@/lib/offline/accountScope";
+import { syncAccount } from "@/lib/repo/syncAccount";
 import DraftScope from "@/components/meridian/DraftScope";
 import { cookies } from "next/headers";
 import { COOKIE_NAME } from "@/lib/auth";
@@ -12,7 +12,7 @@ export default async function SyncIsland() {
   const jar = await cookies();
   const session = await getSessionFromCookies(jar.get(COOKIE_NAME)?.value);
   if (!session) return null;
-  const scope = accountScope(session);
+  const scope = (await syncAccount(session)).key;
   return <>
     <DraftScope scope={scope} />
     {hasSyncClient(session.role) && <SyncStatus scope={scope} />}

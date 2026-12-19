@@ -28,7 +28,7 @@ const OFFLINE_ENDPOINTS: { test: RegExp; op: OfflineOp }[] = [
   { test: /\/api\/sales\/complaints$/, op: "complaint.record" },
 ];
 
-function matchOfflineOp(url: string): OfflineOp | null {
+export function matchOfflineOp(url: string): OfflineOp | null {
   for (const e of OFFLINE_ENDPOINTS) if (e.test.test(url)) return e.op;
   return null;
 }

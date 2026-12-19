@@ -1,6 +1,6 @@
 import LaunchReconciliation from "@/components/admin/LaunchReconciliation";
 import LaunchCenter from "@/components/admin/LaunchCenter";
-import { accountScope } from "@/lib/offline/accountScope";
+import { syncAccount } from "@/lib/repo/syncAccount";
 import DraftScope from "@/components/meridian/DraftScope";
 import { tehranTodayIso, faJalaliLong, faJalaliDate, toJalali, jalaliToIsoDate } from "@/lib/jalali";
 import MaintenanceBanner from "@/components/meridian/MaintenanceBanner";
@@ -90,6 +90,7 @@ export default async function DriverPage() {
     redirect("/crm/coverage-map");
   }
 
+  const scope = (await syncAccount(session)).key;
   const sections = driverDaySections(session.role);
   const today = tehranTodayIso();
 
@@ -107,8 +108,8 @@ export default async function DriverPage() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-2xl px-[var(--space-4)] py-[var(--space-5)]">
-      <DraftScope scope={accountScope(session)} />
-      <SyncStatus scope={accountScope(session)} />
+      <DraftScope scope={scope} />
+      <SyncStatus scope={scope} />
       {session.actorId === undefined && <>
         <LaunchCenter />
         <LaunchReconciliation />

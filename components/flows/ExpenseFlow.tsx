@@ -76,6 +76,7 @@ export default function ExpenseFlow({
   const receipt = useRef<File | null>(null);
   const { position } = useMyPosition();
   const { state, setState, onSaved, restart } = useFlowHost(expenseFlow, ctx, {
+    draft:{ form:"expense-entry.v1",record:historical?.date ?? "new" },
     send: async (st) => {
       writeLastMethod("expense", st.values.method);
       const entry = expenseRequest(ctx, st);

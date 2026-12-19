@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { accountScope } from "@/lib/offline/accountScope";
+import { syncAccount } from "@/lib/repo/syncAccount";
 /* Z2: no double save. A money form sends an `Idempotency-Key` header (one per form opening). The first request
  * with a key runs and its answer is kept; a repeat gets that answer and saves nothing. A repeat that arrives while
  * the first is still running gets 409. A failed first try (status >= 400) forgets the key so the user can fix and
@@ -101,7 +101,7 @@ export async function onceDraft(req: NextRequest, run: () => Promise<NextRespons
   if (scope) {
     const session = await getSession(req);
     if (!session) return NextResponse.json({ ok: false }, { status: 401 });
-    if (accountScope(session) !== scope) {
+    if ((await syncAccount(session)).key !== scope) {
       return NextResponse.json({ ok: false, error: "حساب فرم تغییر کرده است" }, { status: 409 });
     }
   }

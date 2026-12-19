@@ -404,6 +404,7 @@ async function apply_payment_record(c: MutationContext): Promise<MutationResult>
     received_by: userId,
     delivery_stop_id: (p.delivery_stop_id as number | null) ?? null,
     note: (p.note as string | null) ?? null,
+    reference: (p.reference as string | null) ?? null,
     client_uuid: mut.client_uuid,
     source: "offline",
     allocations,

@@ -34,7 +34,7 @@ export function useDraftScope() {
 
 export function useBusinessFormDraft<T extends object>(form: string, record: string, initialValues: () => T) {
   const scope = useDraftScope();
-  const key = scope && !isPretending() ? `routeflow.draft.${form}:${scope}:${record}` : undefined;
+  const key = form && scope && !isPretending() ? `routeflow.draft.${form}:${scope}:${record}` : undefined;
   const [initial] = useState(initialValues);
   const [view, setView] = useState<View<T>>(() => ({ key, values: initial, status: "empty" }));
   const current = useRef<View<T> | null>(null);

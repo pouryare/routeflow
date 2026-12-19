@@ -64,6 +64,7 @@ export default function OrderActionFlow({
   );
 
   const { state, setState, onSaved } = useFlowHost(orderActionFlow, ctx, {
+    draft:{ form:"order-action.v1",record:`${orderId}:${action}` },
     send: async (st) => {
       const res = await fetch(`/api/sales/orders/${orderId}/transition`, {
         method: "POST",

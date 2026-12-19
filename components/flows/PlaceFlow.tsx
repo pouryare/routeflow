@@ -26,6 +26,7 @@ export default function PlaceFlow({
   const ctx = useMemo<FlowContext>(() => ({ ...EMPTY_CONTEXT, entry: "place" }), []);
 
   const { state, setState, onSaved } = useFlowHost(placeFlow, ctx, {
+    draft:{ form:"new-facility.v1",record:"new" },
     send: async (st) => {
       const res = await fetch("/api/facilities", {
         method: "POST",

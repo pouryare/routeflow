@@ -1,4 +1,4 @@
-import { accountScope } from "@/lib/offline/accountScope";
+import { syncAccount } from "@/lib/repo/syncAccount";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { hasSyncClient } from "@/lib/roles";
@@ -17,7 +17,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "این حساب همگام‌سازی ندارد" }, { status: 403 });
   }
   const requestedScope = req.headers.get("x-routeflow-sync-scope");
-  if (requestedScope !== null && requestedScope !== accountScope(session)) {
+  const scope = await syncAccount(session);
+  if ((scope.requiresScope || requestedScope !== null) && requestedScope !== scope.key) {
     return NextResponse.json({ ok: false, error: "حساب همگام‌سازی تغییر کرده است" }, { status: 409 });
   }
 

@@ -55,6 +55,7 @@ export default function DoorSaleFlow({ open, customers, items, customerId, onClo
   }, [customers, items, who]);
 
   const { state, setState, onSaved } = useFlowHost(doorSaleFlow, ctx, {
+    draft:{ form:"door-sale.v1",record:String(customerId ?? "new") },
     send: async (st) => {
       if (typeof navigator !== "undefined" && navigator.onLine === false) return { ok: false, error: "اینترنت قطع است" };
       const req = doorRequest(ctx, st, uuid.current);

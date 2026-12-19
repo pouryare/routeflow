@@ -1,5 +1,7 @@
 "use client";
 
+import { getSyncEngine } from "@/lib/offline/syncEngine";
+
 import { useMyPosition } from "@/components/MyPositionProvider";
 import { withPlace } from "@/lib/entryPlace";
 import { useEffect, useMemo, useState } from "react";
@@ -73,8 +75,16 @@ export default function PaymentFlow({
   const toast = useToast();
   const { position } = useMyPosition();
   const { state, setState, onSaved, restart } = useFlowHost(paymentFlow, ctx, {
-    send: async (st) => {
-      const req = withPlace(paymentRequest(ctx, st), position);
+    draft: { form:"mobile-payment.v1",record:`${customerId ?? ""}:${method ?? ""}`,replay:true },
+    send: async (st,submission) => {
+      const req = st.values.submission
+        ? JSON.parse(st.values.submission) as ReturnType<typeof paymentRequest>
+        : withPlace(paymentRequest(ctx, st), position);
+      if (submission) {
+        if (!await getSyncEngine().queueDraft(req.url,req.body,submission)) return { ok:false,error:"دریافت در صف ذخیره نشد" };
+        toast(QUEUED_MESSAGE,"info");
+        return { ok:true,queued:true };
+      }
       writeLastMethod("payment", st.values.method);
       /* With no signal a receipt or a cheque is a FACT that already happened: it goes into the device
          outbox and is sent when the connection returns. */
@@ -152,7 +162,11 @@ export default function PaymentFlow({
       ctx={viewCtx}
       state={state}
       onState={setState}
-      onSaved={onSaved}
+      onSaved={flow => {
+        const prepared = { ...flow, values:{ ...flow.values, submission:JSON.stringify(withPlace(paymentRequest(ctx,flow),position)) } };
+        setState(prepared);
+        onSaved(prepared);
+      }}
       onClose={onClose}
       renderCustom={renderCustom}
       done={<FlowDone key={state.answers.length} chips={paymentChips(viewCtx, state)} coin={paymentRequest(viewCtx, state).body.method === "CASH"} onReturn={onClose} onAnother={restart} />}
