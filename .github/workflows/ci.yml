@@ -147,11 +147,11 @@ jobs:
         run: npm run perf:smoke
 
       - name: Verify mobile and desktop draft recovery
-        if: ${{ contains(github.event.pull_request.body, '<!-- routeflow-form-drafts -->') && !contains(github.event.pull_request.body, '<!-- routeflow-skip-perf-smoke -->') }}
+        if: ${{ contains(github.event.pull_request.body, '<!-- routeflow-form-drafts -->') }}
         env:
-          DATABASE_URL: postgres://postgres:ci@localhost:5432/rf_perf_smoke
-          PG_APP_ROLE: routeflow_app
           ROUTEFLOW_SMOKE_PORT: "3110"
         run: |
           npx playwright install --with-deps chromium
-          npm run test:smoke -- tests/smoke/launch-drafts.test.ts
+          npm run seed:demo -- --scale=smoke --db=rf_draft_smoke --force
+          DATABASE_URL=postgres://postgres:ci@localhost:5432/rf_draft_smoke \
+            PG_APP_ROLE=routeflow_app npm run test:smoke -- tests/smoke/launch-drafts.test.ts
