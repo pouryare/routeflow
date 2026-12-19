@@ -1,3 +1,4 @@
+import { queueLaunchReminders } from "@/lib/repo/launchReminders";
 import { drainEvents } from "@/lib/repo/events";
 import { runSweepRules, escalateStaleRuns, flushAllNotifications } from "@/lib/repo/rules";
 import { queueMorningDigests } from "@/lib/repo/morningDigest";
@@ -31,6 +32,7 @@ export async function sweepCompanyRules(organizationId: number) {
   const soldOut = await retireSoldOut(organizationId);
   // F16: the owner's morning digest rides the same flush, once a day from 07:00 Tehran.
   await queueMorningDigests(organizationId);
+  await queueLaunchReminders(organizationId);
   await flushAllNotifications(organizationId);
   return { organization_id: organizationId, events_redriven: redriven, fired, escalated, drafts_cancelled: draftsCancelled, sold_out: soldOut };
 }
