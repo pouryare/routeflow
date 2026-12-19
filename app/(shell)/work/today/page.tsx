@@ -1,3 +1,4 @@
+import LaunchCenter from "@/components/admin/LaunchCenter";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import CreditDeckEntry from "@/components/flows/CreditDeckEntry";
@@ -103,6 +104,8 @@ export default async function SalesTodayPage() {
           <SweepButton endpoint="/api/rules/run" idleLabel="به‌روزرسانی کارها" />
         )}
       </div>
+
+      {session.actorId === undefined && <LaunchCenter />}
 
       <BriefingHero
         data={data}

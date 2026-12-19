@@ -1,3 +1,4 @@
+import LaunchCenter from "@/components/admin/LaunchCenter";
 import { accountScope } from "@/lib/offline/accountScope";
 import DraftScope from "@/components/meridian/DraftScope";
 import { tehranTodayIso, faJalaliLong, faJalaliDate, toJalali, jalaliToIsoDate } from "@/lib/jalali";
@@ -107,6 +108,7 @@ export default async function DriverPage() {
     <main className="mx-auto min-h-screen w-full max-w-2xl px-[var(--space-4)] py-[var(--space-5)]">
       <DraftScope scope={accountScope(session)} />
       <SyncStatus scope={accountScope(session)} />
+      {session.actorId === undefined && <LaunchCenter />}
       <LiveRefresh topics={["runs", "orders"]} />
       {maintenance && phase !== "none" ? <MaintenanceBanner m={maintenance} phase={phase} syncFirst /> : null}
       <VerifyVisits />
