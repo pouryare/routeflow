@@ -16,9 +16,9 @@ const DB_VERSION = 1;
 const OUTBOX = "outbox";
 const SNAPSHOT = "snapshot";
 
-function openDb(): Promise<IDBDatabase> {
+function openDb(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    const req = indexedDB.open(name, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(OUTBOX)) db.createObjectStore(OUTBOX, { keyPath: "id" });
@@ -66,10 +66,12 @@ export class IdbOutboxStore implements OutboxStore {
   /** True once any IndexedDB op has failed -- from then on this is memory-only. */
   memoryOnly = false;
 
+  constructor(private readonly namespace: string | null = null) {}
+
   private async db(): Promise<IDBDatabase | null> {
-    if (this.memoryOnly) return null;
+    if (this.memoryOnly || !this.namespace) { this.memoryOnly = true; return null; }
     try {
-      if (!this.dbP) this.dbP = openDb();
+      if (!this.dbP) this.dbP = openDb(`${DB_NAME}:${this.namespace}`);
       return await this.dbP;
     } catch {
       this.memoryOnly = true;
@@ -104,7 +106,7 @@ export class IdbOutboxStore implements OutboxStore {
     const db = await this.db();
     if (!db) return;
     try {
-      await tx(db, OUTBOX, "readwrite", (s) => s.put(r));
+      await txBatch(db, OUTBOX, (s) => void s.put(r));
     } catch {
       this.memoryOnly = true;
     }
@@ -115,7 +117,7 @@ export class IdbOutboxStore implements OutboxStore {
     const db = await this.db();
     if (!db) return;
     try {
-      await tx(db, OUTBOX, "readwrite", (s) => s.delete(id));
+      await txBatch(db, OUTBOX, (s) => void s.delete(id));
     } catch {
       this.memoryOnly = true;
     }

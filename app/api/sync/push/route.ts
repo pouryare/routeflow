@@ -1,3 +1,4 @@
+import { accountScope } from "@/lib/offline/accountScope";
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { hasSyncClient } from "@/lib/roles";
@@ -15,6 +16,11 @@ export async function POST(req: NextRequest) {
   if (!hasSyncClient(session.role)) {
     return NextResponse.json({ ok: false, error: "این حساب همگام‌سازی ندارد" }, { status: 403 });
   }
+  const requestedScope = req.headers.get("x-routeflow-sync-scope");
+  if (requestedScope !== null && requestedScope !== accountScope(session)) {
+    return NextResponse.json({ ok: false, error: "حساب همگام‌سازی تغییر کرده است" }, { status: 409 });
+  }
+
 
   const body = (await req.json().catch(() => null)) as {
     device_id?: string;

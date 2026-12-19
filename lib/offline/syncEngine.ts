@@ -5,6 +5,7 @@
  *  applyResults, uuidv7, clock) is pure and covered.
  */
 
+import { acknowledgeDraft } from "./draftStorage";
 import { Outbox } from "./outbox";
 import type { MutationResult } from "./outbox";
 import { IdbOutboxStore } from "./idbStore";
@@ -38,18 +39,18 @@ interface PullProgress {
   after: string;
 }
 /** Where an interrupted pull stopped, if it was a pull from the same watermark we are about to ask from. */
-function readProgress(since: string | null): PullProgress | null {
+function readProgress(key: string, since: string | null): PullProgress | null {
   try {
-    const p = JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? "null") as PullProgress | null;
+    const p = JSON.parse(localStorage.getItem(key) ?? "null") as PullProgress | null;
     return p && p.since === since && typeof p.at === "string" && typeof p.after === "string" ? p : null;
   } catch {
     return null;
   }
 }
-function saveProgress(p: PullProgress | null): void {
+function saveProgress(key: string, p: PullProgress | null): void {
   try {
-    if (p) localStorage.setItem(PROGRESS_KEY, JSON.stringify(p));
-    else localStorage.removeItem(PROGRESS_KEY);
+    if (p) localStorage.setItem(key, JSON.stringify(p));
+    else localStorage.removeItem(key);
   } catch {
     /* ignore */
   }
@@ -61,14 +62,17 @@ const LAST_SYNC_KEY = "routeflow.sync.last";
 export const unsentCount = (records: readonly { status: string }[]): number => records.filter((r) => r.status !== "applied").length;
 
 export class SyncEngine extends EventTarget {
-  readonly store = new IdbOutboxStore();
-  readonly outbox = new Outbox(this.store);
+  readonly store: IdbOutboxStore;
+  readonly outbox: Outbox;
+  private controller: AbortController | null = null;
   private timer: number | null = null;
   private running = false;
   deviceId = "";
 
-  constructor() {
+  constructor(readonly scope: string | null = null) {
     super();
+    this.store = new IdbOutboxStore(scope);
+    this.outbox = new Outbox(this.store);
     try {
       this.deviceId =
         localStorage.getItem("routeflow.device") ??
@@ -83,14 +87,18 @@ export class SyncEngine extends EventTarget {
   }
 
   start(): void {
-    const kick = () => void this.runCycle();
-    window.addEventListener("online", kick);
+    if (!this.scope || this.controller) return;
+    const controller = new AbortController();
+    this.controller = controller;
+    const signal = controller.signal;
+    const kick = () => { if (!signal.aborted) void this.runCycle().catch(() => {}); };
+    window.addEventListener("online", kick, { signal });
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") kick();
-    });
+    }, { signal });
     navigator.serviceWorker?.addEventListener?.("message", (e: MessageEvent) => {
       if ((e.data as { type?: string })?.type === "flush") kick();
-    });
+    }, { signal });
     this.timer = window.setInterval(() => {
       if (navigator.onLine) kick();
     }, SYNC_INTERVAL_MS);
@@ -102,10 +110,12 @@ export class SyncEngine extends EventTarget {
       else setTimeout(kick, 1500);
     };
     if (document.readyState === "complete") first();
-    else window.addEventListener("load", first, { once: true });
+    else window.addEventListener("load", first, { once: true, signal });
   }
 
   stop(): void {
+    this.controller?.abort();
+    this.controller = null;
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
   }
@@ -114,8 +124,14 @@ export class SyncEngine extends EventTarget {
     this.dispatchEvent(new Event("change"));
   }
 
+  private localKey(key: string): string {
+    return `${key}:${this.scope}`;
+  }
+
   async runCycle(): Promise<void> {
-    if (this.running || !navigator.onLine) return;
+    if (!this.scope || !this.controller || this.running || !navigator.onLine) return;
+    const signal = this.controller.signal;
+    const headers = { "x-routeflow-sync-scope": this.scope };
     this.running = true;
     try {
       await this.outbox.releaseHeld();
@@ -124,7 +140,8 @@ export class SyncEngine extends EventTarget {
         await this.outbox.markSending(batch.map((r) => r.id));
         const res = await fetch("/api/sync/push", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
+          signal,
           body: JSON.stringify({
             device_id: this.deviceId,
             mutations: batch.map((r) => ({
@@ -136,29 +153,36 @@ export class SyncEngine extends EventTarget {
               depends_on: r.depends_on,
             })),
           }),
-        });
-        if (res.ok) {
+        }).catch(() => null);
+        if (res?.ok) {
           const j = (await res.json()) as PushResponse;
           noteServerTime(j.server_time);
           await this.outbox.applyResults(j.results);
+          for (const record of batch) {
+            const status = j.results[record.id]?.status;
+            if (record.draft && (status === "applied" || status === "duplicate")) acknowledgeDraft(record.draft);
+          }
         } else {
           // leave them `sending` -> a later cycle re-picks after markSending timeout;
           // simplest safe behaviour is to flip them back to pending.
-          for (const r of batch) await this.store.put({ ...r, status: "pending" });
+          for (const r of batch) {
+            const latest = await this.store.get(r.id);
+            if (latest?.status === "sending") await this.store.put({ ...latest, status: "pending" });
+          }
         }
       }
 
       // pull
       let since: string | null = null;
       try {
-        since = localStorage.getItem(WATERMARK_KEY);
+        since = localStorage.getItem(this.localKey(WATERMARK_KEY));
       } catch {
         /* ignore */
       }
       // The pull comes in pages of PULL_PAGE rows (issue #60, G). Each page is written as it arrives and the
       // place reached is kept, so a line that drops at 80% resumes at 80%; the watermark is saved only after
       // the last page, and it is the first page's, so nothing changed meanwhile is lost.
-      let progress = readProgress(since);
+      let progress = readProgress(this.localKey(PROGRESS_KEY), since);
       for (let guard = 0; guard < MAX_PULL_PAGES; guard++) {
         const q = new URLSearchParams({ limit: String(PULL_PAGE) });
         if (since) q.set("since", since);
@@ -166,7 +190,7 @@ export class SyncEngine extends EventTarget {
           q.set("after", progress.after);
           q.set("at", progress.at);
         }
-        const pres = await fetch(`/api/sync/pull?${q}`);
+        const pres = await fetch(`/api/sync/pull?${q}`, { headers, signal, cache: "no-store" });
         if (!pres.ok) break;
         const j = (await pres.json()) as PullResponse;
         noteServerTime(j.server_time);
@@ -176,16 +200,16 @@ export class SyncEngine extends EventTarget {
         );
         if (j.next) {
           progress = { since, at: j.watermark, after: j.next };
-          saveProgress(progress);
+          saveProgress(this.localKey(PROGRESS_KEY), progress);
           continue;
         }
         try {
-          localStorage.setItem(WATERMARK_KEY, j.watermark);
-          localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
+          localStorage.setItem(this.localKey(WATERMARK_KEY), j.watermark);
+          localStorage.setItem(this.localKey(LAST_SYNC_KEY), new Date().toISOString());
         } catch {
           /* ignore */
         }
-        saveProgress(null);
+        saveProgress(this.localKey(PROGRESS_KEY), null);
         break;
       }
     } finally {
@@ -201,9 +225,9 @@ export class SyncEngine extends EventTarget {
     if (unsent > 0) return { ok: false, unsent };
     await this.store.clearSnapshot();
     try {
-      localStorage.removeItem(WATERMARK_KEY);
-      localStorage.removeItem(LAST_SYNC_KEY);
-      localStorage.removeItem(PROGRESS_KEY);
+      localStorage.removeItem(this.localKey(WATERMARK_KEY));
+      localStorage.removeItem(this.localKey(LAST_SYNC_KEY));
+      localStorage.removeItem(this.localKey(PROGRESS_KEY));
     } catch {
       /* the watermark could not be read either */
     }
@@ -212,7 +236,7 @@ export class SyncEngine extends EventTarget {
 
   lastSyncedAt(): string | null {
     try {
-      return localStorage.getItem(LAST_SYNC_KEY);
+      return localStorage.getItem(this.localKey(LAST_SYNC_KEY));
     } catch {
       return null;
     }
@@ -223,4 +247,26 @@ let singleton: SyncEngine | null = null;
 export function getSyncEngine(): SyncEngine {
   if (!singleton) singleton = new SyncEngine();
   return singleton;
+}
+
+
+const changes = new EventTarget();
+
+export function watchSyncEngine(change: () => void) {
+  changes.addEventListener("change", change);
+  return () => changes.removeEventListener("change", change);
+}
+
+export function bindSyncEngine(scope: string) {
+  singleton?.stop();
+  const engine = new SyncEngine(scope);
+  singleton = engine;
+  engine.start();
+  changes.dispatchEvent(new Event("change"));
+  return () => {
+    if (singleton !== engine) return;
+    engine.stop();
+    singleton = null;
+    changes.dispatchEvent(new Event("change"));
+  };
 }

@@ -1,3 +1,5 @@
+import { accountScope } from "@/lib/offline/accountScope";
+import DraftScope from "@/components/meridian/DraftScope";
 import { tehranTodayIso, faJalaliLong, faJalaliDate, toJalali, jalaliToIsoDate } from "@/lib/jalali";
 import MaintenanceBanner from "@/components/meridian/MaintenanceBanner";
 import { maintenanceFor } from "@/lib/repo/maintenance";
@@ -103,7 +105,8 @@ export default async function DriverPage() {
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-2xl px-[var(--space-4)] py-[var(--space-5)]">
-      <SyncStatus />
+      <DraftScope scope={accountScope(session)} />
+      <SyncStatus scope={accountScope(session)} />
       <LiveRefresh topics={["runs", "orders"]} />
       {maintenance && phase !== "none" ? <MaintenanceBanner m={maintenance} phase={phase} syncFirst /> : null}
       <VerifyVisits />
