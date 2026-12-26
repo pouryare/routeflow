@@ -5,11 +5,14 @@ import { historyEvidence,observation } from "@/lib/launch/reconciliation";
 import { decideLaunchEvidence,launchHistory,stageLaunchEvidence } from "@/lib/repo/launchHistory";
 import { saveLaunchComparison } from "@/lib/repo/launchReconciliation";
 import { openingEntry } from "@/lib/launch/inputs";
-import { correctLaunchEntry } from "@/lib/repo/launchCorrections";
+import { addActiveOpening, correctLaunchEntry } from "@/lib/repo/launchCorrections";
+import { completeLaunchPeriod, extendLaunchPeriod, periodComparison, setCashOpening } from "@/lib/repo/launchPeriods";
+import { recordMovementsTxn } from "@/lib/repo/stock";
 import { launchActivation } from "@/lib/repo/launchActivation";
 import { approveLaunchSetup,createLaunchSetup,launchSetup,selectLaunchRecords,stageOpeningEntry } from "@/lib/repo/launchSetup";
 import { onHand } from "@/lib/repo/stock";
-import { customerDebt } from "@/lib/repo/payments";
+import { applyCreditToOrder } from "@/lib/repo/onAccount";
+import { customerDebt, recordPaymentTxn } from "@/lib/repo/payments";
 import { seedTwoOrgs } from "./helpers/twoOrgs";
 
 it("rehearses and rolls back, then posts exactly one opening to the disposable company",async () => {
@@ -58,6 +61,49 @@ it("rehearses and rolls back, then posts exactly one opening to the disposable c
       expect.objectContaining({ amount:5000,opening:3000,customer:a.customerId }),
     ]);
     expect(await customerDebt(a.orgId,a.customerId)).toMatchObject({ total:3000 });
+    const extra = await db.prepare(`INSERT INTO customers (organization_id,customer_code,business_name,synced_at)
+      VALUES (?,'EXTRA','Extra customer',?) RETURNING id`).get(a.orgId,at) as {id:number};
+    const credit = openingEntry({id:crypto.randomUUID(),kind:"credit",customerId:extra.id,amount:400,currency:"toman"})!;
+    await addActiveOpening(a.orgId,setup.id,a.ownerId,credit);
+    await addActiveOpening(a.orgId,setup.id,a.ownerId,credit);
+    const extraOrder = await db.prepare(`INSERT INTO orders (organization_id,order_no,customer_id,order_date,status,
+      delivered_at,created_by,created_at,updated_at)
+      VALUES (?,'EXTRA-ORDER',?,'2026-02-04','DELIVERED','2026-02-04',?,?,?) RETURNING id`).get(a.orgId,extra.id,a.ownerId,at,at) as {id:number};
+    await db.prepare(`INSERT INTO order_lines (order_id,product_id,packaging_id,packs_ordered,packs_delivered,
+      unit_price_toman,unit_cost_toman,qty_per_pack,kg_per_base_unit,is_reversal,created_at)
+      VALUES (?,?,?,1,1,400,0,12,1,0,?)`).run(extraOrder.id,a.productId,carton.id,at);
+    await applyCreditToOrder(a.orgId,extraOrder.id);
+    const cash = await db.prepare("SELECT id FROM accounts WHERE code='1101'").get() as {id:number};
+    await setCashOpening(a.orgId,setup.id,a.ownerId,`${cash.id}:`,900);
+    const earlier = "2026-01-01T20:30:00.000Z";
+    await extendLaunchPeriod(a.orgId,setup.id,a.ownerId,earlier);
+    expect(await onHand(a.orgId,{ product_id:a.productId })).toBe(24);
+    expect(await customerDebt(a.orgId,a.customerId)).toMatchObject({ total:3000 });
+    expect(await periodComparison(a.orgId,setup.id)).toMatchObject({ differences:[] });
+    await correctLaunchEntry(a.orgId,setup.id,a.ownerId,{ id:crypto.randomUUID(), openingId:entry.id,value:30,reason:"Earlier verified opening" });
+    expect(await periodComparison(a.orgId,setup.id)).toMatchObject({ differences:[{kind:"stock",expected:24,actual:30}] });
+    await expect(completeLaunchPeriod(a.orgId,setup.id)).rejects.toThrow();
+    await recordMovementsTxn(db,a.orgId,[{facility_id:warehouse.id,product_id:a.productId,batch_id:null,base_qty:-6,
+      kind:"WRITE_OFF",ref_type:"historical_stock",occurred_at:"2026-01-15T12:00:00.000Z",created_by:a.ownerId}]);
+    await correctLaunchEntry(a.orgId,setup.id,a.ownerId,{id:crypto.randomUUID(),openingId:debt.id,value:3500,reason:"Earlier balance"});
+    await setCashOpening(a.orgId,setup.id,a.ownerId,`${cash.id}:`,0);
+    await db.tx(()=>recordPaymentTxn(db,a.orgId,{customer_id:a.customerId,amount_toman:500,method:"CASH",
+      received_at:"2026-01-15T12:00:00.000Z",received_by:a.ownerId,allocations:[{order_id:null,amount_toman:500}]},{historical:true}));
+    await correctLaunchEntry(a.orgId,setup.id,a.ownerId,{id:crypto.randomUUID(),openingId:credit.id,value:0,reason:"Earlier credit explained by receipt"});
+    await db.tx(()=>recordPaymentTxn(db,a.orgId,{customer_id:extra.id,amount_toman:400,method:"CASH",
+      received_at:"2026-01-15T12:00:00.000Z",received_by:a.ownerId,allocations:[{order_id:null,amount_toman:400}]},{historical:true}));
+    expect(await customerDebt(a.orgId,a.customerId)).toMatchObject({total:3000});
+    expect(await periodComparison(a.orgId,setup.id)).toMatchObject({ differences:[] });
+    await completeLaunchPeriod(a.orgId,setup.id);
+    expect(await periodComparison(a.orgId,setup.id)).toBeNull();
+    const paid = await db.prepare("SELECT paid_toman FROM orders WHERE id=?").get(extraOrder.id);
+    expect(paid).toMatchObject({paid_toman:400});
+    expect(await db.prepare("SELECT 1 FROM launch_credit_allocations WHERE order_id=?").get(extraOrder.id)).toBeUndefined();
+    expect(await onHand(a.orgId,{ product_id:a.productId })).toBe(24);
+    await extendLaunchPeriod(a.orgId,setup.id,a.ownerId,"2025-12-01T20:30:00.000Z");
+    expect(await periodComparison(a.orgId,setup.id)).toMatchObject({ differences:[] });
+    await completeLaunchPeriod(a.orgId,setup.id);
+    expect(await customerDebt(a.orgId,a.customerId)).toMatchObject({total:3000});
     const record = observation({ id:crypto.randomUUID(),metric:"receipts",day:"2026-02-03",
       amount:0,currency:"toman",source:"Parallel books" })!;
     const first = await saveLaunchComparison(a.orgId,a.ownerId,record,true);

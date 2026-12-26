@@ -49,7 +49,7 @@ function OpeningForm({ book, stock, save }: { book: Book; stock: boolean; save: 
     event.preventDefault();
     const revision = draft.revision();
     const id = revision ?? crypto.randomUUID();
-    const body = { action: "entry", setupId: book.setup.id, id, kind: stock ? "stock" : kind, customerId: Number(customer),
+    const body = { action: book.setup.activatedAt ? "active-entry" : "entry", setupId: book.setup.id, id, kind: stock ? "stock" : kind, customerId: Number(customer),
       facilityId: Number(facility), productId: Number(product), method, packagingId: Number(packaging), countedAt, note,
       amount: withAmount ? amount : undefined, currency };
     if (!openingEntry(body)) { setMessage("مقدار، تاریخ و موارد انتخابی را بررسی کنید"); return; }
@@ -62,7 +62,7 @@ function OpeningForm({ book, stock, save }: { book: Book; stock: boolean; save: 
       <SmartPicker scope="launch-facility" label="محل شمارش" value={facility} onChange={id => { setFacility(id); setAmount(""); }}
         items={book.facilities} />
       <SmartPicker scope="launch-product" label="کالا" value={product} onChange={id => { setProduct(id); setAmount(""); setPackaging(""); }}
-        items={book.products.filter(row => book.setup.products.includes(Number(row.id)))} />
+        items={book.products.filter(row => book.setup.activatedAt || book.setup.products.includes(Number(row.id)))} />
       <SmartPicker scope="launch-measure" label="واحد شمارش" value={method} onChange={id => { setMethod(id); setAmount(""); }}
         items={[{ id: "units", label: "واحد پایه" },{ id: "kg", label: "کیلوگرم" },{ id: "packages", label: "بسته‌بندی" }]} />
       {method === "packages" && <SmartPicker scope="launch-packaging" label="بسته‌بندی" value={packaging}
@@ -75,7 +75,7 @@ function OpeningForm({ book, stock, save }: { book: Book; stock: boolean; save: 
     {withAmount && <KeypadField label={stock ? "مقدار شمارش" : "مبلغ آغاز دوره"} value={amount} decimal={stock && method !== "packages"}
       onChange={value => { setAmount(value); if (stock) setCountedAt(new Date().toISOString()); }} />}
     <FieldInput aria-label="توضیح" placeholder="توضیح یا منبع رقم" value={note} maxLength={1000} onChange={event => setNote(event.target.value)} />
-    <button className="btn primary touch justify-self-start" type="submit"><Icon name="save" /> ذخیره در پیش‌نویس دوره</button>
+    <button className="btn primary touch justify-self-start" type="submit"><Icon name="save" /> {book.setup.activatedAt ? "ثبت مانده آغاز دوره" : "ذخیره در پیش‌نویس دوره"}</button>
     {message && <p role="status" className="m-0">{message}</p>}
   </form>;
 }
@@ -120,6 +120,50 @@ function Assignment({ book, save }: { book: Book; save: Save }) {
       value={targetId} onChange={setTargetId} />
     <SmartPicker scope="launch-assignee" label="همکار مسئول" items={book.staff} value={assignee} onChange={setAssignee} clearLabel="بدون مسئول" />
     <button type="submit" className="btn ghost touch" disabled={!targetId}><Icon name="save" /> ذخیره واگذاری</button>
+  </form>;
+}
+
+function CashOpening({book,save}: {book:Book;save:Save}) {
+  const [key,setKey] = useState("");
+  const [amount,setAmount] = useState("");
+  return <form className="grid gap-2" onSubmit={async event => {
+    event.preventDefault();
+    const value = toNumber(amount);
+    if (value!==null && await save({action:"cash-opening",setupId:book.setup.id,key,amount:value})) {
+      setKey(""); setAmount("");
+    }
+  }}>
+    <SmartPicker scope="launch-cash" label="صندوق یا حساب بانکی" items={book.cash} value={key}
+      onChange={id => {setKey(id);setAmount(String(book.cash.find(row => row.id===id)?.amount ?? 0));}} />
+    <FieldInput aria-label="مانده به تومان" inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} />
+    <button type="submit" className="btn primary touch" disabled={!key || !amount}><Icon name="save" /> ثبت مانده صندوق یا بانک</button>
+  </form>;
+}
+
+function EarlierPeriod({book,save}: {book:Book;save:Save}) {
+  const [day,setDay] = useState("");
+  const extension = book.extension;
+  if (extension) return <div className="grid gap-2">
+    <p>بازسازی از {faJalaliDateTime(extension.from)} تا آغاز {faJalaliDateTime(extension.through)} در جریان است.
+      مانده آغاز دوره را اصلاح و گردش‌های گذشته را ثبت کنید.</p>
+    {extension.differences.length > 0 ? <ul className="grid gap-1 max-h-80 overflow-auto">
+      {extension.differences.map(item => {
+        const [facility,product] = item.id.split(":");
+        const label = item.kind === "cash" ? book.cash.find(row => row.id===item.id)?.label : item.kind === "customer" ? book.customers.find(row => row.id===item.id)?.label
+          : [book.facilities.find(row => row.id===facility)?.label, book.products.find(row => row.id===product)?.label].filter(Boolean).join(" · ");
+        return <li key={item.kind+item.id}>{label || item.id} · انتظار {faNum(item.expected)} · محاسبه {faNum(item.actual)}</li>;
+      })}
+    </ul> : <p>مانده‌ها و موجودی با آغاز دوره بعد تطبیق دارند.</p>}
+    <button type="button" className="btn primary touch" disabled={extension.differences.length>0}
+      onClick={() => void save({action:"complete-extension",setupId:book.setup.id})}><Icon name="check" /> تأیید تطبیق دوره</button>
+  </div>;
+  return <form className="grid gap-2" onSubmit={async event => {
+    event.preventDefault();
+    if (await save({action:"extend",setupId:book.setup.id,day})) setDay("");
+  }}>
+    <p>مانده‌های فعلی به تاریخ جدید منتقل می‌شوند. پس از اصلاح مانده و ورود گردش‌ها، اختلاف با شروع قبلی را تطبیق دهید.</p>
+    <PersianDateField ariaLabel="تاریخ آغاز قدیمی‌تر" placeholder="تاریخ آغاز قدیمی‌تر" value={day} onChange={setDay} />
+    <button type="submit" className="btn primary touch" disabled={!day}><Icon name="plus" /> گسترش دوره به گذشته</button>
   </form>;
 }
 
@@ -246,6 +290,10 @@ export default function LaunchCenter({ owner = false, staging = false }: { owner
               void save({ action:"activate",setupId:setup.id,revision:setup.revision,confirmSetupId:setup.id })}><Icon name="check" /> فعال‌سازی دوره آزمایشی</button>}
           </div>}
         </> : owner && <>
+          <details open={!!book.extension}><summary className="min-h-11">گسترش دوره به گذشته و تطبیق</summary><EarlierPeriod book={book} save={save} /></details>
+          <details><summary className="min-h-11">مانده صندوق و بانک</summary><CashOpening book={book} save={save} /></details>
+          <details><summary className="min-h-11">ثبت مانده مشتری جدید</summary><OpeningForm book={book} stock={false} save={save} /></details>
+          <details><summary className="min-h-11">ثبت موجودی آغازین کالای جدید</summary><OpeningForm book={book} stock save={save} /></details>
           <details><summary className="min-h-11">اصلاح مانده و موجودی آغاز دوره</summary><Correction book={book} save={save} /></details>
           <details><summary className="min-h-11">بایگانی فقط‌خواندنی دوره قبلی</summary><Archive book={book} /></details>
         </>}

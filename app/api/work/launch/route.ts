@@ -1,8 +1,9 @@
 import { isCompanyOwner } from "@/lib/roles";
 import { NextRequest, NextResponse } from "next/server";
 import { cutoverInstant, openingEntry, validId, validUuid } from "@/lib/launch/inputs";
+import { completeLaunchPeriod, extendLaunchPeriod, setCashOpening } from "@/lib/repo/launchPeriods";
 import { launchActivation } from "@/lib/repo/launchActivation";
-import { correctLaunchEntry } from "@/lib/repo/launchCorrections";
+import { addActiveOpening, correctLaunchEntry } from "@/lib/repo/launchCorrections";
 import { approveLaunchSetup, createLaunchSetup, LaunchError, listLaunchArchive, selectLaunchRecords, stageOpeningEntry } from "@/lib/repo/launchSetup";
 import { assignLaunchEntry, launchWorkspace } from "@/lib/repo/launchWorkspace";
 import { LedgerError } from "@/lib/repo/ledgerCore";
@@ -65,7 +66,20 @@ export async function POST(req: NextRequest) {
     } else {
       const refusal = await guardStepUp(req,session,"owner_settings");
       if (refusal) return refusal;
-      if (body.action === "correct") {
+      if (body.action === "cash-opening") {
+        if (typeof body.key !== "string" || typeof body.amount !== "number" || !Number.isSafeInteger(body.amount)) return invalid();
+        await setCashOpening(org,setupId,by,body.key,body.amount);
+      } else if (body.action === "active-entry") {
+        const entry = openingEntry(body);
+        if (!entry) return invalid();
+        await addActiveOpening(org,setupId,by,entry);
+      } else if (body.action === "extend") {
+        const at = cutoverInstant(body.day);
+        if (!at) return invalid();
+        await extendLaunchPeriod(org,setupId,by,at);
+      } else if (body.action === "complete-extension") {
+        await completeLaunchPeriod(org,setupId);
+      } else if (body.action === "correct") {
         if (!validUuid(body.id) || !validUuid(body.openingId) || typeof body.value !== "number"
           || !Number.isSafeInteger(Math.round(body.value * 1_000_000)) || typeof body.reason !== "string"
           || body.reason.trim().length < 3 || body.reason.length > 1000) return invalid();

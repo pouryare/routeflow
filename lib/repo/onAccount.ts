@@ -12,7 +12,7 @@ export async function onAccountCredit(orgId: number, customerId: number): Promis
     .get(customerId, orgId)) as { s: number };
   const opening = await launchCredit(getDb(),orgId,customerId);
   return opening
-    ? Math.max(0,Number(r.s) - Math.max(0,opening.opening)) + Math.max(0,-opening.opening-opening.spent)
+    ? Math.max(0,Number(r.s) - Math.max(0,opening.opening+opening.spent)) + Math.max(0,-opening.opening-opening.spent)
     : Number(r.s);
 }
 
@@ -49,7 +49,7 @@ export async function applyCreditToOrder(orgId: number, orderId: number): Promis
         applied += taken;
       }
     }
-    let reserve = Math.max(0,opening?.opening ?? 0);
+    let reserve = Math.max(0,(opening?.opening ?? 0)+(opening?.spent ?? 0));
     for (const s of slices) {
       if (need <= 0) break;
       const reserved = Math.min(reserve,Number(s.amount_toman));

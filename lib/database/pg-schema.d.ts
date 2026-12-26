@@ -1234,6 +1234,7 @@ export interface LaunchSetups {
   created_at: Generated<Timestamp>;
   created_by: number;
   cutover_at: Timestamp;
+  extension_history: Generated<Json>;
   id: string;
   organization_id: number;
   retained_customers: ArrayType<number> | null;
