@@ -1,3 +1,4 @@
+import { cashOpenings, periodComparison } from "./launchPeriods";
 import { randomUUID } from "node:crypto";
 import { getDb } from "@/lib/db";
 import { LaunchError, launchSetup, lockLaunchDraft } from "@/lib/repo/launchSetup";
@@ -48,7 +49,7 @@ export async function launchWorkspace(org: number, user: number, owner: boolean)
       LEFT JOIN facilities f ON f.id = a.facility_id AND f.organization_id = a.organization_id
       WHERE a.organization_id = ? AND a.setup_id = ?::uuid ORDER BY label`).all(org,setup.id) : [],
   ]);
-  return { setup, customers: customers as Choice[], facilities: facilities as Choice[], products: products as Choice[],
+  return { setup, cash: owner && setup.activatedAt ? await cashOpenings(org) : [], extension: owner && setup.activatedAt ? await periodComparison(org,setup.id) : null, customers: customers as Choice[], facilities: facilities as Choice[], products: products as Choice[],
     packaging: packaging as (Choice & { productId: string })[], staff: staff as Choice[], entries: entries as OpeningSummary[],
     archive: archive as { id: string; count: number }[], assignments: assignments as { id: string; assignee: string; label: string }[] };
 }
