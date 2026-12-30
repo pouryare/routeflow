@@ -5,6 +5,7 @@
  *  indistinguishable from a real bug and costs an hour to diagnose.
  */
 
+import { appendFileSync } from "node:fs";
 import { getDb } from "@/lib/db";
 import { HEAVY, SMOKE, DAY_MS, type ScaleProfile, type SeedContext } from "./context";
 import { makeRng, seedFromDate } from "./rng";
@@ -52,7 +53,12 @@ export async function runSeed(opts: {
   /* A build always starts from nothing: stale rows would blend into the new build. This is
      also why INSERT OR IGNORE cannot be relied on anywhere: the seeds' unique keys are NULL
      on some rows, and NULL != NULL in a UNIQUE index. */
+  // Only emit fixed phase names and timings. The CLI summary also contains credentials.
+  const timings = process.env.ROUTEFLOW_SEED_TIMINGS;
+  const startedSetup = Date.now();
+  const phases: Record<string, number> = {};
   await opts.fresh();
+  phases.setup = Date.now() - startedSetup;
 
   const asOf = opts.asOf ?? new Date().toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) {
@@ -103,20 +109,26 @@ export async function runSeed(opts: {
       await mod.run(ctx);
       /* Only worth printing when slow — ten "0ms" lines bury the useful ones. */
       const took = Date.now() - began;
+      phases[label] = took;
       if (took > 500) console.log(`  (${label} took ${(took / 1000).toFixed(1)}s)`);
     }
     /* Assertions run last, against committed state. A failure deletes the file, so a demo
        that is full of rows and wrong is never left behind. */
+    const checking = Date.now();
     const { assertInvariants } = await import("./invariants");
     await assertInvariants(ctx);
+    phases.invariants = Date.now() - checking;
   } catch (err) {
     await opts.discard();
     console.error(`\nseed FAILED and the database was deleted — nothing was left behind.\n${String(err)}`);
     throw err;
   }
 
+  const summary = Date.now();
   await printSummary(ctx, Date.now() - started);
   await db.close(); // Let the seed CLI exit immediately after the last summary query.
+  phases.summary = Date.now() - summary;
+  if (timings) appendFileSync(timings, `Seed phases (ms) ${JSON.stringify(phases)}\n`);
 }
 
 async function printSummary(ctx: SeedContext, ms: number): Promise<void> {
