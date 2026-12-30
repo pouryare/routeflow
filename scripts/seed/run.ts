@@ -116,6 +116,7 @@ export async function runSeed(opts: {
   }
 
   await printSummary(ctx, Date.now() - started);
+  await db.close(); // Let the seed CLI exit immediately after the last summary query.
 }
 
 async function printSummary(ctx: SeedContext, ms: number): Promise<void> {
