@@ -97,7 +97,7 @@ class TxConn {
     return next;
   }
 
-  run(text: string, params?: unknown[]): Promise<pg.QueryResult> {
+  run(text: string | pg.QueryConfig, params?: unknown[]): Promise<pg.QueryResult> {
     return this.queue(async () => {
       if (!this.armed) {
         await this.client.query("SAVEPOINT rf_stmt");
@@ -176,9 +176,21 @@ export function pgDb(url: string, ready: () => Promise<void> = async () => {}): 
       client.release();
     }
   };
+  // The short-lived seed CLI repeats the same writer SQL across thousands of
+  // transactions. Reuse statement names per pool, never parameters or results.
+  const seedStatements = process.env.ROUTEFLOW_SEED_PREPARE === "1" ? new Map<string, pg.QueryConfig>() : null;
   const query = async (sql: string, params: unknown[]) => {
-    const text = withReturning(toPg(sql));
     const inTx = txClient.getStore();
+    if (seedStatements && inTx && params.length) {
+      const cached = seedStatements.get(sql);
+      if (cached) return inTx.run(cached, params);
+      if (seedStatements.size < 512) {
+        const statement = { name: `rf_seed_${seedStatements.size}`, text: withReturning(toPg(sql)) };
+        seedStatements.set(sql, statement);
+        return inTx.run(statement, params);
+      }
+    }
+    const text = withReturning(toPg(sql));
     return inTx ? inTx.run(text, params) : await once(text, params);
   };
 

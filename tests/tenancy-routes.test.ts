@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import fs from "node:fs";
+import pg from "pg";
 import path from "node:path";
 import os from "node:os";
 import { pathToFileURL } from "node:url";
@@ -22,6 +23,7 @@ process.env.ROUTEFLOW_DB_PATH = testDbPath;
 process.env.SESSION_SECRET = "test-secret";
 
 const { getDb } = await import("@/lib/db");
+const { databaseUrl } = await import("@/lib/database/connection");
 const { seedTwoOrgs } = await import("./helpers/twoOrgs");
 const { createSessionToken, COOKIE_NAME } = await import("@/lib/auth");
 const { NextRequest } = await import("next/server");
@@ -107,28 +109,18 @@ let aOwnerCookie = "";
 /** Which tables hold company B's rows: those with organization_id, and the child tables
  *  (product_prices, packagings, order_lines, ...) that belong to a company through a parent row.
  *  Read from the schema once; the probes below change rows, never tables. */
-let shape: Promise<{ tables: string[]; children: { t: string; from: string; parent: string }[] }> | null = null;
-function orgShape() {
-  return (shape ??= (async () => {
-    const all = await tableNames();
-    /* audit_log is append-only: every probe write adds a history row by design, so it cannot be restored
-       and is left out of the fingerprint (its reads are covered by audit-log.test.ts). */
-    const tables = await filterSeq(all.filter((name) => name !== "audit_log"), async (name) => (await tableInfo(name)).some((c) => c.name === "organization_id"));
-    const orgTableSet = new Set(tables);
-    const children: { t: string; from: string; parent: string }[] = [];
-    for (const t of all.filter((name) => !orgTableSet.has(name))) {
-      for (const fk of await foreignKeys(t)) {
-        if (orgTableSet.has(fk.table) && (fk.to === "id" || fk.to === null)) children.push({ t, from: fk.from, parent: fk.table });
-      }
+async function fingerprintSql() {
+  const all = await tableNames();
+  /* audit_log is append-only: every probe write adds a history row by design, so it cannot be restored
+     and is left out of the fingerprint (its reads are covered by audit-log.test.ts). */
+  const tables = await filterSeq(all.filter((name) => name !== "audit_log"), async (name) => (await tableInfo(name)).some((c) => c.name === "organization_id"));
+  const orgTableSet = new Set(tables);
+  const children: { t: string; from: string; parent: string }[] = [];
+  for (const t of all.filter((name) => !orgTableSet.has(name))) {
+    for (const fk of await foreignKeys(t)) {
+      if (orgTableSet.has(fk.table) && (fk.to === "id" || fk.to === null)) children.push({ t, from: fk.from, parent: fk.table });
     }
-    return { tables, children };
-  })());
-}
-
-/** Every row of company B's, hashed. */
-async function fingerprintOrgB(): Promise<string> {
-  const db = getDb();
-  const { tables, children } = await orgShape();
+  }
   const parts = [
     ...tables.map((t) => ({ key: t, from: `"${t}" x WHERE x.organization_id = 2` })),
     ...children.map((c) => ({
@@ -136,16 +128,17 @@ async function fingerprintOrgB(): Promise<string> {
       from: `"${c.t}" x WHERE x."${c.from}" IN (SELECT id FROM "${c.parent}" WHERE organization_id = 2)`,
     })),
   ];
-  /* One statement for the lot. The write probe takes a fingerprint after every call, thousands
-     of them, and a round trip per table made that run past its timeout. */
-  const row = await db
-    .prepare(
-      `SELECT md5(string_agg(h, '|' ORDER BY k)) AS f FROM (${parts
-        .map((p) => `SELECT '${p.key}' AS k, md5(COALESCE(string_agg(CAST(x AS text), ',' ORDER BY CAST(x AS text)), '')) AS h FROM ${p.from}`)
-        .join(" UNION ALL ")}) t`
-    )
-    .get() as { f: string };
-  return row.f;
+  return `SELECT md5(string_agg(h, '|' ORDER BY k)) AS f FROM (${parts
+    .map((p) => `SELECT '${p.key}' AS k, md5(COALESCE(string_agg(CAST(x AS text), ',' ORDER BY CAST(x AS text)), '')) AS h FROM ${p.from}`)
+    .join(" UNION ALL ")}) t`;
+}
+
+// Reuse the plan on one connection. Every probe gets a fresh snapshot of the same test clone.
+let observer: pg.Client;
+let fingerprintText: string;
+async function fingerprintOrgB(): Promise<string> {
+  const result = await observer.query<{ f: string }>({ name: "org-b-fingerprint", text: fingerprintText });
+  return result.rows[0].f;
 }
 
 async function markB(db: ReturnType<typeof getDb>) {
@@ -304,6 +297,11 @@ beforeAll(async () => {
   await db.prepare("INSERT INTO lead_lists (name, group_id, created_at, updated_at, organization_id) VALUES ('b list', NULL, '2026-01-01', '2026-01-01', 2)").run();
   await db.prepare("INSERT INTO saved_locations (name, maps_url, resolution, created_at, group_id, organization_id) VALUES ('b pin', 'https://maps.example/b-ungrouped', 'manual', '2026-01-01', NULL, 2)").run();
   await markB(db);
+  fingerprintText = await fingerprintSql();
+  observer = new pg.Client({ connectionString: await databaseUrl() });
+  await observer.connect();
+  // Match the fixture reader outside requests. Handlers still use their own scoped connections.
+  await observer.query("SET ROLE routeflow_app; SET rf.scope = 'system'; SET rf.actor = ''");
   aOwnerCookie = `${COOKIE_NAME}=${createSessionToken({ uid: a.ownerId, role: "owner", gid: null, oid: 1, tv: 0, name: "A" })}`;
 
   const bIds = Object.entries(b)
@@ -330,8 +328,9 @@ beforeAll(async () => {
   }
 }, 300_000);
 
-afterAll(() => {
+afterAll(async () => {
   vi.unstubAllGlobals();
+  await observer?.end();
   for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(`${testDbPath}${suffix}`, { force: true });
 });
 

@@ -6,7 +6,7 @@
 // (lib/database/pg.ts testDatabaseUrl), and runs vitest with the app's own role so row-level
 // security and the grants are what production gets. Extra arguments go to vitest, so
 // `npm test -- tests/orders.test.ts` runs one file.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, statfsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -67,6 +67,31 @@ const args = [
 // retain Vitest's normal filtering and can pass their own --shard argument.
 const directory = profile ? mkdtempSync(path.join(tmpdir(), "routeflow-test-timings-")) : null;
 const slowFiles = [];
+function vitest(extra, clones) {
+  return new Promise((resolve) => {
+    const child = spawn("npx", [...args, ...extra], {
+      cwd: ROOT,
+      stdio: "inherit",
+      env: {
+        ...process.env, ROUTEFLOW_PG_TEMPLATE: TEMPLATE, PG_APP_ROLE: APP_ROLE,
+        PG_POOL_MAX: process.env.PG_POOL_MAX ?? "3",
+        ...(clones ? { ROUTEFLOW_TEST_CLONE_PROFILE: clones } : {}),
+      },
+    });
+    child.on("error", (error) => console.error("Vitest could not start:", error));
+    child.on("close", (code, signal) => {
+      if (signal) console.error("Vitest terminated by signal:", signal);
+      resolve(code ?? 1);
+    });
+  });
+}
+
+// The CLI builds its own rf_demo_<pid> databases, outside shard cleanup (rf_t_*).
+// Run both reproducibility builds alongside the shards and require both exits.
+const demoFile = "tests/seed-demo-build.test.ts";
+const parallel = fullSuite && process.env.ROUTEFLOW_PARALLEL_DEMO === "true";
+const demo = parallel ? vitest(["--no-cache", demoFile]) : null;
+if (parallel) args.push("--exclude", demoFile);
 let status = 0;
 try {
   for (let batch = 1; batch <= batches; batch++) {
@@ -76,18 +101,8 @@ try {
     const profileArgs = report ? ["--reporter=json", `--outputFile.json=${report}`] : [];
     try {
       const start = performance.now();
-      const run = spawnSync("npx", [...args, ...shard, ...profileArgs], {
-        cwd: ROOT,
-        stdio: "inherit",
-        env: {
-          ...process.env, ROUTEFLOW_PG_TEMPLATE: TEMPLATE, PG_APP_ROLE: APP_ROLE,
-          PG_POOL_MAX: process.env.PG_POOL_MAX ?? "3",
-          ...(clones ? { ROUTEFLOW_TEST_CLONE_PROFILE: clones } : {}),
-        },
-      });
-      if (run.error) console.error("Vitest could not start:", run.error);
-      if (run.signal) console.error("Vitest terminated by signal:", run.signal);
-      status ||= run.status ?? 1;
+      const code = await vitest([...shard, ...profileArgs], clones);
+      status ||= code;
       timing(`Shard ${batch}/${batches} Vitest wall time: ${Math.round(performance.now() - start)}ms`);
       if (clones && existsSync(clones)) {
         const times = readFileSync(clones, "utf8").trim().split("\n").map(Number);
@@ -116,6 +131,8 @@ try {
     timing(`Slow test file: ${name} (${Math.round(duration)}ms)`);
   }
 } finally {
+  const demoStatus = await demo;
+  status ||= demoStatus ?? 0;
   if (directory) rmSync(directory, { recursive: true, force: true });
 }
 process.exit(status);
