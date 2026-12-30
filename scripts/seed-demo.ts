@@ -46,6 +46,7 @@ process.env.SESSION_SECRET ||= "demo-seed-not-a-real-secret-0123456789";
    synchronous_commit=off (this process's connections only; node-postgres reads PGOPTIONS). */
 process.env.PGOPTIONS = `${process.env.PGOPTIONS ?? ""} -c synchronous_commit=off`.trim();
 
+process.env.ROUTEFLOW_SEED_PREPARE = "1";
 const { runSeed } = await import("./seed/run");
 await runSeed({ scaleName, asOf: asOfArg ?? null, target, fresh, discard });
 

@@ -111,17 +111,18 @@ jobs:
           start=$SECONDS
           DATABASE_URL="$DATABASE_URL?host=$RUNNER_TEMP/pg/socket" npm test -- --maxWorkers=2
           cat "$ROUTEFLOW_SEED_TIMINGS" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "Vitest with 2 workers and $ROUTEFLOW_TEST_SHARDS shards: $((SECONDS - start)) seconds" >> "$GITHUB_STEP_SUMMARY"
+          echo "Vitest with 2 workers per shard ($ROUTEFLOW_TEST_SHARDS shards) plus the demo worker: $((SECONDS - start)) seconds" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Benchmark Vitest with four shards
         if: github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->')
         env:
+          ROUTEFLOW_PARALLEL_DEMO: "true"
           ROUTEFLOW_TEST_PROFILE: "true"
           ROUTEFLOW_TEST_SHARDS: "4"
         run: |
           start=$SECONDS
           DATABASE_URL="$DATABASE_URL?host=$RUNNER_TEMP/pg/socket" npm test -- --maxWorkers=2
-          echo "Vitest with 2 workers and 4 shards: $((SECONDS - start)) seconds" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Vitest with 2 workers per shard (4 shards) plus the demo worker: $((SECONDS - start)) seconds" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Kysely types match the database
         run: DATABASE_URL=postgres://postgres:ci@localhost:5432/rf_template npx kysely-codegen --verify

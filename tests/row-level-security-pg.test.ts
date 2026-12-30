@@ -84,6 +84,26 @@ describe.skipIf(!ON)("row-level security", () => {
     }
   });
 
+  it("reuses a seed statement across transactions without reusing scope or values", async () => {
+    const { databaseUrl } = await import("@/lib/database/connection");
+    const { pgDb } = await import("@/lib/database/pg");
+    const url = await databaseUrl();
+    vi.stubEnv("ROUTEFLOW_SEED_PREPARE", "1");
+    const db = pgDb(url);
+    try {
+      const read = db.prepare("SELECT business_name, ?::int AS marker FROM customers");
+      for (let i = 0; i < 12; i++) {
+        const org = i % 2 ? 2 : 1;
+        const rows = await withDbScope(`org:${org}`, () => db.tx(() => read.all(i)));
+        expect(rows).toEqual([{ business_name: org === 1 ? "a-shop" : "b-shop", marker: i }]);
+      }
+      expect(await db.prepare("SELECT name FROM pg_prepared_statements WHERE name LIKE 'rf_seed_%'").all()).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
+      await db.close();
+    }
+  });
+
   it("matches the company id exactly, not by prefix", async () => {
     /* rf_scope_allows reads the id with split_part (db/migrations/1762600300000_faster-scope-check.sql):
        org:12 must not see company 1 or 2, and a company with no rows sees none. */
