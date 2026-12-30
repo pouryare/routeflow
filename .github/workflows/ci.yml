@@ -103,6 +103,7 @@ jobs:
       - name: Unit tests on PostgreSQL
         # Bound concurrent workers to leave memory for PostgreSQL on hosted runners.
         env:
+          ROUTEFLOW_PARALLEL_DEMO: "true"
           ROUTEFLOW_TEST_PROFILE: ${{ github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') }}
           ROUTEFLOW_TEST_SHARDS: ${{ github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.body, '<!-- routeflow-benchmark -->') && '8' || '4' }}
         run: |
